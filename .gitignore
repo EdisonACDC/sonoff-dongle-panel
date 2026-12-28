@@ -1,0 +1,38 @@
+# Working notes, kept private
+PROMPT-*.md
+
+# Originals: the published copies are in the app folder
+/*.png
+
+# Secrets, options and device data
+.env
+.env.*
+*.pem
+*.key
+*.enc
+*.bak
+*.har
+*.log
+options.json
+secrets.yaml
+backup*/
+backups/
+
+# Firmware images
+*.bin
+*.gbl
+*.ota
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Editors and tools
+.claude/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
