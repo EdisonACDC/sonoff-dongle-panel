@@ -1,0 +1,16 @@
+configuration:
+  host:
+    name: Dongle address
+    description: Optional. Name or IP address, only if the dongle is not found by itself.
+  port:
+    name: Web port
+    description: Port of the dongle's console, normally 80.
+  log_level:
+    name: Log level
+    description: How detailed the app's log is.
+  auto_login:
+    name: Automatic login
+    description: >-
+      Optional. In "dongle" enter the dongle's name as shown in the log, for example
+      Dongle-M_1A2B. Warning: every Home Assistant administrator will enter without
+      a password, and the password is included in Home Assistant backups.

@@ -1,0 +1,16 @@
+configuration:
+  host:
+    name: Indirizzo dell'antenna
+    description: Facoltativo. Nome o IP, solo se l'antenna non viene trovata da sola.
+  port:
+    name: Porta web
+    description: Porta della console dell'antenna, normalmente 80.
+  log_level:
+    name: Livello del registro
+    description: Quanto è dettagliato il registro dell'app.
+  auto_login:
+    name: Accesso automatico
+    description: >-
+      Facoltativo. In "dongle" scrivi il nome dell'antenna che vedi nel registro,
+      per esempio Dongle-M_1A2B. Attenzione: ogni amministratore di Home Assistant
+      entrerà senza password, e la password finisce nei backup di Home Assistant.

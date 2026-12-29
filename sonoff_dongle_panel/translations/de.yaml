@@ -1,0 +1,17 @@
+configuration:
+  host:
+    name: Adresse des Dongles
+    description: Optional. Name oder IP-Adresse, nur wenn der Dongle nicht gefunden wird.
+  port:
+    name: Web-Port
+    description: Port der Konsole des Dongles, normalerweise 80.
+  log_level:
+    name: Protokollstufe
+    description: Wie ausführlich das Protokoll der App ist.
+  auto_login:
+    name: Automatische Anmeldung
+    description: >-
+      Optional. Trage bei "dongle" den Namen aus dem Protokoll ein, zum Beispiel
+      Dongle-M_1A2B. Achtung: Jeder Administrator von Home Assistant kommt ohne
+      Passwort hinein, und das Passwort ist in den Backups von Home Assistant
+      enthalten.
