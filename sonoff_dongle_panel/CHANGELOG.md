@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.3.0
+
+Versione sperimentale / Experimental version
+
+**Italiano**
+
+- Nuovo nome: **Zigbee Dongle Panel**. Nella barra laterale: **Antenne Zigbee**.
+  L'app installata si aggiorna normalmente.
+- Pagina iniziale **Le tue antenne**: marca, modello, nome, IP e stato. Si aggiorna
+  da sola.
+- Pulsante **← Antenne** sopra la console: chiude il collegamento e torna
+  all'elenco. Durante un aggiornamento o un backup avvisa e resta nella console.
+- Le antenne **SMLIGHT SLZB** compaiono nell'elenco, con i pulsanti per gestirle in
+  Home Assistant o aprirne la pagina. La loro console non è ancora disponibile qui.
+- Nessun nuovo permesso.
+
+**English**
+
+- New name: **Zigbee Dongle Panel**. In the sidebar: **Antenne Zigbee**. The
+  installed app updates as usual.
+- **Your dongles** home page: brand, model, name, IP and status. It updates by itself.
+- **← Dongles** button above the console: closes the connection and returns to the
+  list. During an update or a backup it warns you and stays in the console.
+- **SMLIGHT SLZB** dongles appear in the list, with buttons to manage them in Home
+  Assistant or open their page. Their console is not available here yet.
+- No new permissions.
+
 ## 0.2.0
 
 Versione sperimentale / Experimental version

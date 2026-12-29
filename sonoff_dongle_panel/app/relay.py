@@ -1,4 +1,4 @@
-"""Relays one open console to one dongle and, only if configured, signs in.
+"""Relays one open SONOFF console to its dongle and, only if configured, signs in.
 
 The dongle accepts very few connections, so a dead browser is noticed quickly and
 the old connection is always closed before a new one is opened.
@@ -28,14 +28,12 @@ DEAD_SECONDS = 30  # no sign of life from the browser: free the dongle
 PROBE_SECONDS = 4  # someone else is waiting: check faster
 CLOSE_SECONDS = 3
 SIGN_IN_SECONDS = 10
-UPLOAD_SECONDS = 60  # an upload is considered in progress this long after a chunk
+UPLOAD_SECONDS = 60  # an upload is considered in progress this long after a part
 FLASH_SECONDS = 300  # same, after the dongle reported that it is writing
 CHALLENGE = "Sys.AuthRequiredNotify"
-UPLOADS = {
-    "Device.UploadEsp32Firmware",
-    "Device.UploadMg24Firmware",
-    "Device.UploadBackup",
-}
+FIRMWARE = {"Device.UploadEsp32Firmware", "Device.UploadMg24Firmware"}
+BACKUP = {"Device.UploadBackup", "Device.DownloadBackup"}
+SAVE_SECONDS = 5  # time for the browser to save a downloaded backup
 
 Connect = Callable[[], Awaitable[aiohttp.ClientWebSocketResponse]]
 
@@ -155,6 +153,7 @@ class Relay:
         self._started = time.monotonic()
         self._last_seen = self._started
         self._updating_until = 0.0
+        self._transfer: tuple[object, bool] | None = None  # request, is it the last?
 
     @property
     def updating(self) -> bool:
@@ -229,11 +228,26 @@ class Relay:
             if msg.type is WSMsgType.PING:
                 await self._browser.pong(msg.data)
             elif msg.type in (WSMsgType.TEXT, WSMsgType.BINARY):
-                if _parse(msg).get("method") in UPLOADS:
-                    self._updating_until = time.monotonic() + UPLOAD_SECONDS
+                self._note_request(_parse(msg))
                 await self._send(self._dongle, msg)
             elif msg.type is not WSMsgType.PONG:
                 return
+
+    def _note_request(self, message: dict) -> None:
+        method = message.get("method")
+        if method in FIRMWARE or method in BACKUP:
+            self._updating_until = time.monotonic() + UPLOAD_SECONDS
+            last = message.get("chunk") == message.get("chunkTotal")
+            # After a firmware is sent, the dongle still has to write it.
+            self._transfer = message.get("seq"), last and method in BACKUP
+
+    def _note_answer(self, message: dict) -> None:
+        if not self._transfer or message.get("seq") != self._transfer[0]:
+            return
+        if message.get("error"):
+            self._updating_until = 0.0
+        elif self._transfer[1]:
+            self._updating_until = time.monotonic() + SAVE_SECONDS
 
     @staticmethod
     async def _send(target, msg: aiohttp.WSMessage) -> None:
@@ -278,6 +292,7 @@ class Relay:
             elif method == "Device.FlashNotify" and isinstance(data, dict):
                 writing = data.get("status") == "processing"
                 self._updating_until = time.monotonic() + FLASH_SECONDS if writing else 0.0
+            self._note_answer(message)
             await self._send(self._browser, msg)
         self._ended_by = "dongle"
         return False

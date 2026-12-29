@@ -1,13 +1,15 @@
-# SONOFF Dongle Panel
+# Zigbee Dongle Panel
 
 ⚠️ Versione sperimentale, in prova / Experimental version, under test.
 
 **Italiano**
 
-- Avvia l'app e apri **Antenna SONOFF** dalla barra laterale.
+- Avvia l'app e apri **Antenne Zigbee** dalla barra laterale: vedi l'elenco
+  delle antenne trovate.
+- **← Antenne**, sopra la console, chiude il collegamento e torna all'elenco.
 - `host`: facoltativo. Compilalo solo se l'antenna non viene trovata da sola.
 - `port`: porta web dell'antenna, normalmente 80.
-- `auto_login`: facoltativo, accesso automatico. **Ogni amministratore di Home
+- `auto_login`: facoltativo, accesso automatico alle SONOFF. **Ogni amministratore di Home
   Assistant entrerà senza password, e la password finisce nei backup di Home
   Assistant.** In `dongle` scrivi il nome che vedi nel registro, per esempio
   `Dongle-M_1A2B`.
@@ -19,10 +21,12 @@
 
 **English**
 
-- Start the app and open **Antenna SONOFF** from the sidebar.
+- Start the app and open **Antenne Zigbee** from the sidebar to see the dongles
+  found.
+- **← Dongles**, above the console, closes the connection and returns to the list.
 - `host`: optional. Fill it in only if the dongle is not found automatically.
 - `port`: the dongle's web port, normally 80.
-- `auto_login`: optional, automatic login. **Every Home Assistant administrator will
+- `auto_login`: optional, automatic login to SONOFF dongles. **Every Home Assistant administrator will
   enter without a password, and the password is included in Home Assistant
   backups.** In `dongle` enter the name shown in the log, for example
   `Dongle-M_1A2B`.

@@ -11,7 +11,7 @@ configuration:
   auto_login:
     name: Automatische Anmeldung
     description: >-
-      Optional. Trage bei "dongle" den Namen aus dem Protokoll ein, zum Beispiel
+      Optional, nur für SONOFF-Dongles. Trage bei "dongle" den Namen aus dem Protokoll ein, zum Beispiel
       Dongle-M_1A2B. Achtung: Jeder Administrator von Home Assistant kommt ohne
       Passwort hinein, und das Passwort ist in den Backups von Home Assistant
       enthalten.

@@ -15,6 +15,7 @@ import re
 import shutil
 import socket
 import sys
+import time
 from pathlib import Path
 
 import aiohttp
@@ -28,6 +29,7 @@ import discovery  # noqa: E402
 import pages  # noqa: E402
 import panel  # noqa: E402
 import relay  # noqa: E402
+import sonoff  # noqa: E402
 
 INGRESS = "/api/hassio_ingress/Test_Token-1"
 TOKEN = "fake-supervisor-token"
@@ -49,11 +51,13 @@ REAL_USABLE_IP = discovery.usable_ip
 
 
 def service(name="SONOFF Dongle-M_TEST", ips=("192.168.1.10",), serial="S1"):
+    smlight = name.startswith("SLZB")
+    kind = "_slzb-06._tcp.local." if smlight else "_zigbee-coordinator._tcp.local."
     return {
-        "name": f"{name}._zigbee-coordinator._tcp.local.",
-        "type": "_zigbee-coordinator._tcp.local.",
+        "name": f"{name}.{kind}",
+        "type": kind,
         "port": 6638,
-        "properties": {"serial_number": serial},
+        "properties": {"mac" if smlight else "serial_number": serial},
         "ip_addresses": list(ips),
     }
 
@@ -70,6 +74,7 @@ def service(name="SONOFF Dongle-M_TEST", ips=("192.168.1.10",), serial="S1"):
         {"host": "a b"},
         {"host": "x;return 200"},
         {"port": 6638},
+        {"port": 7638},
         {"port": 70000},
         {"auto_login": [{"dongle": "A", "password": "x"}, {"dongle": "sonoff a", "password": "y"}]},
     ],
@@ -103,6 +108,18 @@ def test_config_and_translations():
         assert pages.TEXTS[lang].keys() == pages.TEXTS["en"].keys()
 
 
+def test_update_path_is_unchanged():
+    # Changing any of these would cut off the installed app from its updates.
+    config = yaml.safe_load((ROOT / "config.yaml").read_text("utf-8"))
+    assert config["slug"] == "sonoff_dongle_panel" and ROOT.name == "sonoff_dongle_panel"
+    assert config["url"] == "https://github.com/EdisonACDC/sonoff-dongle-panel"
+    # No new permissions without asking.
+    allowed = {"name", "version", "slug", "description", "url", "stage", "arch", "init",
+               "homeassistant", "startup", "boot", "ingress", "ingress_port", "panel_title",
+               "panel_icon", "panel_admin", "homeassistant_api", "options", "schema"}
+    assert set(config) == allowed
+
+
 def test_language():
     assert pages.language("de-DE,de;q=0.9,en;q=0.8") == "de"
     assert pages.language("fr-FR,it;q=0.5") == "it"
@@ -118,40 +135,50 @@ def test_usable_ip():
 def test_registry():
     async def check():
         reg = panel.Registry()
-        reg.handle_event({"add": [service("SLZB-MR3"), service("tube_zb", serial="x")]})
-        assert not reg.unverified()
+        reg.handle_event({"add": [service("tube_zb", serial="x")]})
+        assert not reg.listed()
         reg.handle_event({"add": [service(ips=("fe80::1", "192.168.1.10"))]})
         reg.handle_event({"add": [service("SONOFF Dongle-MP10_AB", ("192.168.1.11",), "S2")]})
-        assert [(d.name, d.ip) for d in reg.unverified()] == [
-            ("Dongle-M_TEST", "192.168.1.10"),
-            ("Dongle-MP10_AB", "192.168.1.11"),
+        reg.handle_event({"add": [service("SLZB-MR3", ("192.168.1.12",), "S1")]})
+        assert [(d.brand.name, d.model, d.name, d.ip) for d in reg.listed()] == [
+            ("SMLIGHT", "SLZB-MR3", "SLZB-MR3", "192.168.1.12"),
+            ("SONOFF", "Dongle-M", "Dongle-M_TEST", "192.168.1.10"),
+            ("SONOFF", "Dongle-MP10", "Dongle-MP10_AB", "192.168.1.11"),
         ]
+        # SMLIGHT is only listed: never verified, never opened.
+        assert [d.model for d in reg.unverified()] == ["Dongle-M", "Dongle-MP10"]
         assert not reg.usable()
         for dongle in reg.unverified():
             dongle.verified = True
         assert len(reg.usable()) == 2
+        assert reg.find(reg.listed()[0].id) is None
+        # Gone from the network: still listed.
         reg.handle_event({"remove": [{"name": service("SONOFF Dongle-MP10_AB")["name"]}]})
-        assert [d.ip for d in reg.usable()] == ["192.168.1.10"]
-        # New address: verified again before use.
+        assert len(reg.listed()) == 3
+        # New address: same dongle, verified again before use.
         reg.handle_event({"add": [service(ips=("192.168.1.99",))]})
         assert [d.ip for d in reg.unverified()] == ["192.168.1.99"]
+        # Another dongle took the address of the missing one.
+        reg.handle_event({"add": [service("SONOFF Dongle-M_NEW", ("192.168.1.11",), "S3")]})
+        assert [d.name for d in reg.listed()][1:] == ["Dongle-M_NEW", "Dongle-M_TEST"]
 
     asyncio.run(check())
 
 
 def test_adapt_console():
-    page = panel.adapt_console(CONSOLE, INGRESS, DONGLE, PAGE_ID)
+    page = sonoff.adapt(CONSOLE, INGRESS, DONGLE, PAGE_ID)
     base = f"{INGRESS}/d/{DONGLE.id}"
     assert "S1" not in DONGLE.id
     assert f"${{window.location.host}}{base}/api/ws?page={PAGE_ID}`" in page
     assert 'const h="192.168.1.10";' in page
-    assert f'window.location.href="{INGRESS}/open?host="+encodeURIComponent(j);' in page
+    assert "window.parent.openAntenna(j);" in page
+    assert f'window.panelPage="{PAGE_ID}"' in page
     assert ',t.keepPage&&!location.hash.startsWith("#/mqtt"))return;if(ac(),St.status)' in page
     assert "setTimeout(()=>URL.revokeObjectURL(d.href),30000)" in page
     assert page.index("window.WebSocket=class") < page.index("api/ws")
     for broken in ("<head><title>Dongle-M</title>", CONSOLE.replace("<head>", "")):
-        with pytest.raises(panel.UnsupportedConsole):
-            panel.adapt_console(broken, INGRESS, DONGLE, PAGE_ID)
+        with pytest.raises(sonoff.UnsupportedConsole):
+            sonoff.adapt(broken, INGRESS, DONGLE, PAGE_ID)
 
 
 def test_password_goes_to_one_dongle_only():
@@ -168,8 +195,51 @@ def test_password_goes_to_one_dongle_only():
     assert app.login_for(DONGLE, Request, False) is login
     assert app.login_for(other, Request, False) is None
     assert app.login_for(DONGLE, OldSupervisor, False) is None
+    # Not even an SMLIGHT dongle with the very same name.
+    slzb = discovery.Dongle("S3", "Dongle-M_TEST", "192.168.1.12", True, brand=discovery.SMLIGHT)
+    app.registry._dongles["S3"] = slzb
+    assert app.login_for(slzb, Request, False) is None
+    assert app.login_for(DONGLE, Request, False) is login
     other.name = "Dongle-M_TEST"  # same name: impossible to tell which one is meant
     assert app.login_for(DONGLE, Request, False) is None
+
+
+def test_cards():
+    slzb = discovery.Dongle(
+        "S3", "SLZB-MR3<b>", "192.168.1.12", brand=discovery.SMLIGHT, model="SLZB-MR3"
+    )
+    text = pages.cards("it", INGRESS, [(DONGLE, True), (slzb, False), (slzb, None)])
+    one, two, three = text.split("</article>")[:3]
+    assert "Apri console" in one and "In rete" in one and "192.168.1.10" in one
+    assert "<b>" not in text
+    assert "Apri console" not in two and "Non raggiungibile" in two
+    assert 'data-ha="/config/integrations/integration/smlight"' in two
+    assert 'href="http://192.168.1.12/" target="_blank"' in two
+    assert "solo da casa o con VPN" in two and "Verifica in corso" in three
+
+
+def test_transfers():
+    link = relay.Relay(None, PAGE_ID, None)
+
+    def ask(method, seq, chunk=None, total=None):
+        link._note_request({"method": method, "seq": seq, "chunk": chunk, "chunkTotal": total})
+
+    ask("Device.GetTimeZone", 1)
+    assert not link.updating
+    ask("Device.DownloadBackup", 2)
+    link._note_answer({"seq": 1, "error": 0})
+    assert link.updating
+    link._note_answer({"seq": 2, "error": 0})
+    left = link._updating_until - time.monotonic()
+    assert 0 < left <= relay.SAVE_SECONDS
+    ask("Device.UploadMg24Firmware", 3, 5, 5)  # sent, but still to be written
+    link._note_answer({"seq": 3, "error": 0})
+    assert link._updating_until - time.monotonic() > 30
+    ask("Device.UploadBackup", 4, 1, 2)
+    link._note_answer({"seq": 4, "error": 0})
+    assert link._updating_until - time.monotonic() > 30
+    link._note_answer({"seq": 4, "error": 9})
+    assert not link.updating
 
 
 def test_updating_page_has_no_take_over():
@@ -300,7 +370,11 @@ class House:
         await until(lambda: self.ha_clients)
         event = {"add": [service(name, [ip], serial)]}
         await self.ha_clients[0].send_json({"id": 1, "type": "event", "event": event})
-        await until(lambda: any(d.ip == ip for d in self.app.registry.usable()))
+        await until(
+            lambda: any(
+                d.ip == ip and (d.verified or d.brand.manage) for d in self.app.registry.listed()
+            )
+        )
 
     async def __aenter__(self):
         self.stack = contextlib.AsyncExitStack()
@@ -356,8 +430,12 @@ class House:
         async with self.browser.get(self.front + path, **kwargs) as response:
             return response.status, await response.text()
 
-    async def load(self, path="/"):
+    def base(self, name="Dongle-M_TEST"):
+        return next(f"/d/{d.id}/" for d in self.app.registry.listed() if d.name == name)
+
+    async def load(self, path=None):
         """Load the console and return its WebSocket path, as the browser sees it."""
+        path = path or self.base() + "console"
         status, text = await self.get(path)
         assert status == 200
         found = re.search(re.escape("${window.location.host}" + INGRESS) + r"([^`]+)`", text)
@@ -405,6 +483,7 @@ def test_privacy_and_access(tmp_path, caplog):
     async def scenario():
         async with House(tmp_path, {"127.0.0.1": dongle}) as house:
             assert "Sto cercando" in (await house.get("/"))[1]
+            assert "Sto cercando" in (await house.get("/list"))[1]
             await house.announce()
             status, page = await house.get("/")
             assert status == 200 and TOKEN not in page
@@ -442,7 +521,7 @@ def test_one_connection_and_use_here(tmp_path):
     async def scenario():
         async with House(tmp_path, {"127.0.0.1": dongle}) as house:
             await house.announce()
-            base = f"/d/{house.app.registry.usable()[0].id}/"
+            base = house.base()
             one = await house.open()
             await first(one)
 
@@ -456,10 +535,10 @@ def test_one_connection_and_use_here(tmp_path):
             assert await read(two) == {"panel": "elsewhere"}
             assert await read(two) is None
             status, page = await house.get(base + "elsewhere")
-            assert "Usa qui" in page and base + "?take=1" in page
+            assert "Usa qui" in page and base + "console?take=1" in page
 
             # "Use here": the first window is told, not just disconnected.
-            path = await house.load(base + "?take=1")
+            path = await house.load(base + "console?take=1")
             three = await house.open(path)
             await first(three)
             await reader
@@ -468,7 +547,7 @@ def test_one_connection_and_use_here(tmp_path):
             # The right to take over is valid once: the first window can take it back,
             # and the third does not steal it again when it reconnects.
             reader = asyncio.create_task(keep_reading(three, []))
-            four = await house.open(await house.load(base + "?take=1"))
+            four = await house.open(await house.load(base + "console?take=1"))
             await first(four)
             await reader
             reader = asyncio.create_task(keep_reading(four, []))
@@ -487,8 +566,8 @@ def test_update_is_never_interrupted(tmp_path):
     async def scenario():
         async with House(tmp_path, {"127.0.0.1": dongle}) as house:
             await house.announce()
-            base = f"/d/{house.app.registry.usable()[0].id}/"
-            stale = await house.load(base + "?take=1")  # asked before the update began
+            base = house.base()
+            stale = await house.load(base + "console?take=1")  # asked before the update began
             ws = await house.open()
             await first(ws)
             await ws.send_json({"method": "Device.UploadMg24Firmware", "chunk": 1})
@@ -497,7 +576,7 @@ def test_update_is_never_interrupted(tmp_path):
             reader = asyncio.create_task(asyncio.wait_for(ws.receive(), 20))
             assert await read(await house.open(stale)) == {"panel": "elsewhere"}
             async with house.browser.get(
-                house.front + base + "?take=1", allow_redirects=False
+                house.front + base + "console?take=1", allow_redirects=False
             ) as response:
                 assert response.headers["Location"] == INGRESS + base + "elsewhere"
             _, page = await house.get(base + "elsewhere")
@@ -543,7 +622,7 @@ def test_dead_browser_is_noticed(tmp_path, monkeypatch):
             await first(other)
             assert dongle.most_open == 1
             # The same window coming back does not have to wait at all.
-            path = await house.load(f"/d/{house.app.registry.usable()[0].id}/?take=1")
+            path = await house.load(house.base() + "console?take=1")
             await until(lambda: dongle.open)
             again = await house.open(path)
             await first(again)
@@ -563,7 +642,7 @@ def test_dongle_full(tmp_path):
             await house.announce()
             assert await read(await house.open()) == {"panel": "full"}
             await until(lambda: not dongle.open)
-            _, page = await house.get(f"/d/{house.app.registry.usable()[0].id}/full")
+            _, page = await house.get(house.base() + "full")
             assert "Troppe console aperte" in page
             await asyncio.sleep(1)
             sockets = [p for _, p, _ in dongle.seen if p == "/api/ws"]
@@ -633,8 +712,204 @@ def test_wrong_password_is_tried_once(tmp_path, caplog):
     assert "Automatic login refused" in caplog.text and PASSWORD not in caplog.text
 
 
+class FakeSmlight:
+    """Counts connections and records anything sent to it."""
+
+    def __init__(self):
+        self.connections, self.received = 0, b""
+
+    async def handle(self, reader, writer):
+        self.connections += 1
+        self.received += await reader.read()
+        writer.close()
+
+
 @needs_nginx
-def test_several_dongles_and_offline(tmp_path):
+def test_list_with_one_dongle(tmp_path):
+    dongle = FakeDongle()
+
+    async def scenario():
+        async with House(tmp_path, {"127.0.0.1": dongle}) as house:
+            await house.announce()
+            _, page = await house.get("/")
+            assert "Le tue antenne" in page and "Verifica in corso" in page
+            _, text = await house.get("/list")
+            assert text.count("<article") == 1 and "In rete" in text and "Apri console" in text
+            assert not dongle.open  # the list alone opens no console
+            _, page = await house.get(house.base())
+            assert "← Antenne" in page and house.base() + "console" in page
+            assert "SONOFF Dongle-M_TEST" in page
+
+            # Many windows looking at the list do not disturb the dongle.
+            checks = []
+            real = panel.reachable
+
+            async def counted(*args, **kwargs):
+                checks.append(args)
+                return await real(*args, **kwargs)
+
+            panel.reachable = counted
+            try:
+                await asyncio.gather(*(house.get("/list") for _ in range(10)))
+                assert not checks
+                house.app._online.clear()
+                await asyncio.gather(*(house.get("/list") for _ in range(10)))
+                assert len(checks) == 1
+                # An open console proves that the dongle is there.
+                ws = await house.open()
+                await first(ws)
+                house.app._online.clear()
+                assert "In rete" in (await house.get("/list"))[1]
+                assert len(checks) == 1
+                await ws.close()
+            finally:
+                panel.reachable = real
+
+    asyncio.run(scenario())
+
+
+@needs_nginx
+def test_sonoff_and_smlight(tmp_path, monkeypatch):
+    dongle, slzb = FakeDongle(PASSWORD), FakeSmlight()
+    zigbee = FakeSmlight()
+    monkeypatch.setattr(panel, "WEB_PORT", free_port())
+    logins = {name: relay.AutoLogin(PASSWORD) for name in ("dongle-m_test", "slzb-mr3")}
+
+    async def scenario():
+        servers = [await asyncio.start_server(slzb.handle, "127.0.0.3", panel.WEB_PORT)]
+        for ip in ("127.0.0.1", "127.0.0.3"):
+            for port in panel.ZIGBEE_PORTS:
+                servers.append(await asyncio.start_server(zigbee.handle, ip, port))
+        async with House(tmp_path, {"127.0.0.1": dongle}, logins) as house:
+            await house.announce()
+            await house.announce("SLZB-MR3", "127.0.0.3", "M1")
+            _, text = await house.get("/list")
+            smlight, sonoff_card = text.split("</article>")[:2]
+            assert "SMLIGHT SLZB-MR3" in smlight and "In rete" in smlight
+            assert "Gestisci in Home Assistant" in smlight and "Apri console" not in smlight
+            assert "Apri console" in sonoff_card
+
+            # No console for it, whatever address is tried.
+            base = house.base("SLZB-MR3")
+            async with house.browser.get(house.front + base, allow_redirects=False) as response:
+                assert response.headers["Location"] == INGRESS + "/"
+            assert "non risponde" in (await house.get(base + "console"))[1]
+            with pytest.raises(aiohttp.WSServerHandshakeError):
+                await house.open(f"{base}api/ws?page={PAGE_ID}")
+
+            ws = await house.open()
+            assert (await first(ws))["passwordRequired"] is False
+            await ws.close()
+
+            # Web page turned off (an SMLIGHT option): the dongle is still there.
+            servers[0].close()
+            house.app._online.clear()
+            assert "In rete" in (await house.get("/list"))[1].split("</article>")[0]
+        for server in servers:
+            server.close()
+
+    asyncio.run(scenario())
+    assert slzb.connections >= 1 and slzb.received == b""  # looked at, never spoken to
+    assert zigbee.connections == 0
+
+
+@needs_nginx
+def test_dongle_disappears_and_returns(tmp_path, monkeypatch):
+    monkeypatch.setattr(panel, "CHECK_SECONDS", 0)
+    dongle = FakeDongle()
+
+    async def scenario():
+        async with House(tmp_path, {"127.0.0.1": dongle}) as house:
+            await house.announce()
+            assert "In rete" in (await house.get("/list"))[1]
+            name = service()["name"]
+            await house.ha_clients[0].send_json(
+                {"id": 1, "type": "event", "event": {"remove": [{"name": name}]}}
+            )
+            found = house.app.registry.listed()[0]
+            await until(lambda: not found.present)
+            found.ip = "127.0.0.9"  # nobody answers there
+            _, text = await house.get("/list")
+            assert "Non raggiungibile" in text and "Dongle-M_TEST" in text
+            _, page = await house.get(house.base() + "console")
+            assert "non risponde" in page and "setInterval" in page
+            status = house.base() + "status"
+            assert json.loads((await house.get(status))[1])["ready"] is False
+            await house.announce()
+            assert "In rete" in (await house.get("/list"))[1]
+            assert json.loads((await house.get(status))[1])["ready"] is True
+
+    asyncio.run(scenario())
+
+
+async def leave(house, base, path):
+    status, text = await house.get(f"{base}leave?page={path.split('page=')[1]}")
+    assert status == 200
+    return json.loads(text)["updating"]
+
+
+@needs_nginx
+def test_switching_many_times(tmp_path):
+    one, two = FakeDongle(PASSWORD), FakeDongle("another")
+    logins = {"dongle-m_test": relay.AutoLogin(PASSWORD)}
+
+    async def scenario():
+        async with House(tmp_path, {"127.0.0.1": one, "127.0.0.2": two}, logins) as house:
+            await house.announce()
+            await house.announce("SONOFF Dongle-MP10_AB", "127.0.0.2", "S2")
+            assert (await house.get("/list"))[1].count("Apri console") == 2
+            bases = [house.base(), house.base("Dongle-MP10_AB")]
+            for turn in range(40):
+                base, dongle = bases[turn % 2], (one, two)[turn % 2]
+                path = await house.load(base + "console")
+                ws = await house.open(path)
+                # Each dongle only sees its own password.
+                assert (await first(ws))["passwordRequired"] is (dongle is two)
+                assert await leave(house, base, path) is False
+                # The place is already free when the list appears again.
+                assert not house.app._relays or all(
+                    r.finished.is_set() for r in house.app._relays.values()
+                )
+                assert await read(ws) is None
+                # The page left behind cannot come back by itself.
+                with pytest.raises(aiohttp.WSServerHandshakeError):
+                    await house.open(path)
+            await until(lambda: not one.open and not two.open)
+            await until(lambda: not house.app._relays)
+            assert one.most_open == two.most_open == 1
+            assert one.logins == [True] * 20 and two.logins == []
+
+    asyncio.run(scenario())
+
+
+@needs_nginx
+def test_leaving_never_interrupts_an_update(tmp_path):
+    dongle = FakeDongle()
+
+    async def scenario():
+        async with House(tmp_path, {"127.0.0.1": dongle}) as house:
+            await house.announce()
+            path = await house.load()
+            ws = await house.open(path)
+            await first(ws)
+            await ws.send_json({"method": "Device.UploadMg24Firmware", "seq": 7, "chunk": 1, "chunkTotal": 9})
+            assert (await read(ws))["chunk"] == 1
+            assert await leave(house, house.base(), path) is True
+            await echo(ws)  # still connected
+            # The dongle says that it has finished.
+            await ws.send_json({"method": "Device.FlashNotify", "data": {"status": "success"}})
+            await read(ws)
+            # Another window's button does not close this console.
+            assert await leave(house, house.base(), "page=" + PAGE_ID) is False
+            await echo(ws)
+            assert await leave(house, house.base(), path) is False
+            assert not dongle.open
+
+    asyncio.run(scenario())
+
+
+@needs_nginx
+def test_two_consoles_and_selector(tmp_path):
     first_one, second = FakeDongle(PASSWORD), FakeDongle(PASSWORD)
     logins = {"dongle-m_test": relay.AutoLogin(PASSWORD)}
 
@@ -643,14 +918,13 @@ def test_several_dongles_and_offline(tmp_path):
         async with House(tmp_path, dongles, logins) as house:
             await house.announce()
             await house.announce("SONOFF Dongle-MP10_AB", "127.0.0.2", "S2")
-            _, page = await house.get("/")
-            assert "Quale antenna" in page and "Dongle-MP10_AB" in page
-            assert page.count("raggiungibile") == 2
+            _, page = await house.get("/list")
+            assert page.count("In rete") == 2 and "Dongle-MP10_AB" in page
             ids = {d.name: d.id for d in house.app.registry.usable()}
             # The password reaches only the dongle it was written for.
-            one = await house.open(await house.load(f"/d/{ids['Dongle-M_TEST']}/"))
+            one = await house.open(await house.load(f"/d/{ids['Dongle-M_TEST']}/console"))
             assert (await first(one))["passwordRequired"] is False
-            two = await house.open(await house.load(f"/d/{ids['Dongle-MP10_AB']}/"))
+            two = await house.open(await house.load(f"/d/{ids['Dongle-MP10_AB']}/console"))
             assert (await first(two))["passwordRequired"] is True
             assert first_one.logins == [True] and second.logins == []
             # The console's own selector.
@@ -662,12 +936,5 @@ def test_several_dongles_and_offline(tmp_path):
                 house.front + "/open?host=evil.example/x", allow_redirects=False
             ) as response:
                 assert response.headers["Location"] == INGRESS + "/"
-            # Dongle off: a page that waits for it.
-            dongle = house.app.registry.find(ids["Dongle-M_TEST"])
-            assert json.loads((await house.get(f"/d/{dongle.id}/status"))[1])["ready"] is True
-            dongle.ip = "127.0.0.3"
-            _, page = await house.get(f"/d/{dongle.id}/")
-            assert "non risponde" in page and "setInterval" in page
-            assert json.loads((await house.get(f"/d/{dongle.id}/status"))[1])["ready"] is False
 
     asyncio.run(scenario())

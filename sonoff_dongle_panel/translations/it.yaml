@@ -11,6 +11,6 @@ configuration:
   auto_login:
     name: Accesso automatico
     description: >-
-      Facoltativo. In "dongle" scrivi il nome dell'antenna che vedi nel registro,
+      Facoltativo, solo per antenne SONOFF. In "dongle" scrivi il nome dell'antenna che vedi nel registro,
       per esempio Dongle-M_1A2B. Attenzione: ogni amministratore di Home Assistant
       entrerà senza password, e la password finisce nei backup di Home Assistant.

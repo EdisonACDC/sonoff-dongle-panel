@@ -1,6 +1,7 @@
 # Fattibilità: antenne SMLIGHT SLZB
 
-Solo studio, per una possibile versione 0.3.0. Non c'è ancora codice.
+Studio per mostrare in futuro la console SMLIGHT nell'app. Dalla versione 0.3.0 queste
+antenne compaiono nell'elenco, ma senza console.
 
 ## In breve
 

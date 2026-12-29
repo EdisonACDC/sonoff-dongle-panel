@@ -9,7 +9,7 @@ RUN chmod a+x /run.sh
 CMD [ "/run.sh" ]
 
 LABEL \
-    org.opencontainers.image.title="SONOFF Dongle Panel" \
-    org.opencontainers.image.description="Unofficial mirror of the SONOFF Dongle-M / Dongle-MP10 web console" \
+    org.opencontainers.image.title="Zigbee Dongle Panel" \
+    org.opencontainers.image.description="Your network Zigbee dongles in one place, with the SONOFF web console" \
     org.opencontainers.image.source="https://github.com/EdisonACDC/sonoff-dongle-panel" \
     org.opencontainers.image.licenses="MIT"

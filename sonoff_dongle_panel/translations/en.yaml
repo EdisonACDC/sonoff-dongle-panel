@@ -11,6 +11,6 @@ configuration:
   auto_login:
     name: Automatic login
     description: >-
-      Optional. In "dongle" enter the dongle's name as shown in the log, for example
+      Optional, SONOFF dongles only. In "dongle" enter the dongle's name as shown in the log, for example
       Dongle-M_1A2B. Warning: every Home Assistant administrator will enter without
       a password, and the password is included in Home Assistant backups.

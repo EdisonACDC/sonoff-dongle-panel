@@ -1,8 +1,9 @@
-"""SONOFF Dongle Panel: mirror SONOFF network dongles' web console via Ingress.
+"""Zigbee Dongle Panel: lists network Zigbee dongles and mirrors their console.
 
 - Home Assistant is used for one thing only: `zeroconf/subscribe_discovery`.
 - nginx is the only listener reachable from outside the container.
-- Only GET / and the console's own WebSocket ever reach a dongle's web port.
+- Only GET / and the console's own WebSocket ever reach a SONOFF dongle's web port.
+- Brands without a mirror are only listed: nothing is ever sent to them.
 - Each dongle gets at most one WebSocket from this app at any time.
 """
 
@@ -26,6 +27,7 @@ from aiohttp import web
 import discovery
 import pages
 import relay
+import sonoff
 from discovery import Dongle, Registry, follow_discovery
 
 LOG = logging.getLogger("panel")
@@ -34,8 +36,9 @@ OPTIONS_FILE = Path("/data/options.json")
 RUN_DIR = Path("/tmp/panel")
 HA_WS_URL = "ws://supervisor/core/websocket"
 PAGE_PORT = 8098
-ZIGBEE_PORT = 6638  # single-client port used by the Zigbee network: never touch it
-MAX_PAGE_BYTES = 8 * 1024 * 1024
+WEB_PORT = 80
+ZIGBEE_PORTS = (6638, 7638)  # used by the Zigbee network: never touch them
+CHECK_SECONDS = 15  # a dongle is checked at most this often, and only if listed
 RETRY_SECONDS = 15
 RENEW_SECONDS = 600  # at most one automatic login after a disconnection in this time
 MAX_PAGES = 200
@@ -46,32 +49,11 @@ HOST_RE = re.compile(
 )
 PAGE_RE = re.compile(r"^[0-9a-f]{16}$")
 INGRESS_RE = re.compile(r"^/api/hassio_ingress/[A-Za-z0-9_-]+$")
-TITLE_RE = re.compile(r"<title>\s*Dongle-[^<]*</title>", re.I)
-
-WS_URL_RE = re.compile(r"(\$\{window\.location\.host\})(/api/ws)")
-HOSTNAME_RE = re.compile(r"window\.location\.hostname\.toLocaleLowerCase\(\)")
-REVOKE_RE = re.compile(r"URL\.revokeObjectURL\(([\w$.]+)\)")
-SWITCH_RE = re.compile(
-    r"window\.location\.href=[\w$]+\.test\(([\w$]+)\)\?\1:`http://\$\{\1\}`"
-)
-RESUME_RE = re.compile(
-    r'([\w$]+\("authParams",\{nonce:([\w$]+)\.nonce\}\)),([\w$]+\(\),[\w$]+\.status\)return;)'
-)
-
-# Lets the app replace the console with one of its own pages, see relay.notify().
-SCRIPT = """<script>(()=>{const base=%s,Native=window.WebSocket;
-window.WebSocket=class extends Native{constructor(...a){super(...a);
-this.addEventListener("message",e=>{if(typeof e.data!=="string"||
-!e.data.startsWith('{"panel"'))return;e.stopImmediatePropagation();
-location.replace(base+"/"+JSON.parse(e.data).panel)})}}})()</script>"""
 
 
-class ConsoleError(Exception):
-    """The dongle's page cannot be shown."""
 
-
-class UnsupportedConsole(ConsoleError):
-    """The page was read but does not look like a console we can adapt."""
+# Brands whose console can be opened here, by discovery.Brand.id.
+MIRRORS = {discovery.SONOFF.id: sonoff}
 
 
 # --------------------------------------------------------------------------- options
@@ -96,8 +78,8 @@ def load_options(path: Path) -> Options:
     port = int(raw.get("port") or 80)
     if host and not HOST_RE.match(host):
         raise ValueError("'host' must be a host name or an IPv4 address only")
-    if port == ZIGBEE_PORT:
-        raise ValueError(f"port {ZIGBEE_PORT} belongs to the Zigbee network")
+    if port in ZIGBEE_PORTS:
+        raise ValueError(f"port {port} belongs to the Zigbee network")
     if not 1 <= port <= 65535:
         raise ValueError("'port' must be between 1 and 65535")
     logins = {}
@@ -114,62 +96,17 @@ def load_options(path: Path) -> Options:
 # --------------------------------------------------------------------------- console
 
 
-async def fetch_console(session: aiohttp.ClientSession, ip: str, port: int) -> str:
-    """Read the console page. No client header is ever forwarded."""
-    try:
-        async with session.get(
-            f"http://{ip}:{port}/",
-            allow_redirects=False,
-            timeout=aiohttp.ClientTimeout(total=20, connect=5),
-        ) as response:
-            if response.status != 200:
-                raise ConsoleError(f"HTTP status {response.status}")
-            body = bytearray()
-            async for chunk in response.content.iter_chunked(65536):
-                body += chunk
-                if len(body) > MAX_PAGE_BYTES:
-                    raise UnsupportedConsole("page too large")
-            return body.decode("utf-8", "replace")
-    except (aiohttp.ClientError, OSError, TimeoutError) as err:
-        raise ConsoleError(type(err).__name__) from None
-
-
-async def reachable(ip: str, port: int) -> bool:
+async def reachable(ip: str, port: int, *, page_needed: bool = True) -> bool:
     """Check the web port without sending anything."""
     try:
         async with asyncio.timeout(3):
             _, writer = await asyncio.open_connection(ip, port)
+    except ConnectionRefusedError:
+        return not page_needed  # it is there, but its web page is turned off
     except (OSError, TimeoutError):
         return False
     writer.close()
     return True
-
-
-def adapt_console(page: str, ingress_path: str, dongle: Dongle, page_id: str) -> str:
-    """Adapt addresses to Ingress. Look and features are left untouched."""
-    base = f"{ingress_path}/d/{dongle.id}"
-    page, count = WS_URL_RE.subn(lambda m: f"{m[1]}{base}{m[2]}?page={page_id}", page)
-    if not count or "<head>" not in page:
-        raise UnsupportedConsole("the page has an unexpected structure")
-    page = page.replace("<head>", "<head>" + SCRIPT % json.dumps(base), 1)
-    # Lets the console recognise which dongle is open...
-    page = HOSTNAME_RE.sub(lambda _: json.dumps(dongle.ip), page)
-    # ...and switch to another one without leaving Home Assistant.
-    page = SWITCH_RE.sub(
-        lambda m: f'window.location.href="{ingress_path}/open?host="+encodeURIComponent({m[1]})',
-        page,
-    )
-    # The Android app reads a download after the click: keep the file a bit longer.
-    page = REVOKE_RE.sub(
-        lambda m: f"setTimeout(()=>URL.revokeObjectURL({m[1]}),30000)", page
-    )
-    # When the app renews the login, stay on the same page. MQTT is left out: there
-    # the console may hold a key encrypted with the previous one-time code.
-    return RESUME_RE.sub(
-        lambda m: f'{m[1]},{m[2]}.keepPage&&!location.hash.startsWith("#/mqtt"))return;'
-        f"if({m[3]}",
-        page,
-    )
 
 
 # ----------------------------------------------------------------------------- nginx
@@ -273,18 +210,22 @@ class Panel:
     def __init__(self, options: Options, session: aiohttp.ClientSession) -> None:
         self.options = options
         self.session = session
-        self.registry = Registry()
+        self.registry = Registry(MIRRORS)
         self._relays: dict[str, relay.Relay] = {}
         self._locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._new_pages: dict[str, None] = {}  # served, not connected yet
+        self._left: dict[str, None] = {}  # closed with the button, must not return
         self._takeovers: dict[str, str] = {}  # dongle id -> page allowed to take over
+        self._online: dict[tuple[str, str], tuple[float, bool]] = {}
 
     def application(self) -> web.Application:
         app = web.Application(middlewares=[guard])
         app.router.add_get("/", self.handle_home)
+        app.router.add_get("/list", self.handle_list)
         app.router.add_get("/open", self.handle_open)
-        app.router.add_get("/status", self.handle_status)
-        app.router.add_get("/d/{id:[0-9a-f]{12}}/", self.handle_console)
+        app.router.add_get("/d/{id:[0-9a-f]{12}}/", self.handle_frame)
+        app.router.add_get("/d/{id:[0-9a-f]{12}}/console", self.handle_console)
+        app.router.add_get("/d/{id:[0-9a-f]{12}}/leave", self.handle_leave)
         app.router.add_get("/d/{id:[0-9a-f]{12}}/status", self.handle_status)
         app.router.add_get("/d/{id:[0-9a-f]{12}}/elsewhere", self.handle_elsewhere)
         app.router.add_get("/d/{id:[0-9a-f]{12}}/full", self.handle_full)
@@ -305,16 +246,19 @@ class Panel:
         return next(filter(None, addresses), None)
 
     async def _verify(self, dongle: Dongle) -> None:
+        mirror = MIRRORS[dongle.brand.id]
         try:
-            page = await fetch_console(self.session, dongle.ip, self.options.port)
-        except ConsoleError as err:
+            page = await mirror.fetch(self.session, dongle.ip, self.options.port)
+        except sonoff.ConsoleError as err:
             LOG.info("%s at %s is not ready (%s)", dongle.name, dongle.ip, err)
             return
-        if TITLE_RE.search(page):
+        if model := mirror.model_of(page):
             dongle.verified = True
+            dongle.model = dongle.model or model
             LOG.info("Found %s at %s", dongle.name, dongle.ip)
-        else:
-            LOG.warning("%s does not look like a SONOFF console, ignored", dongle.ip)
+        elif not dongle.verified:
+            dongle.rejected = True
+            LOG.warning("%s does not look like the expected console, ignored", dongle.ip)
 
     async def track(self) -> None:
         """Verify announced dongles, or follow the address in the options."""
@@ -323,6 +267,8 @@ class Panel:
             if self.options.host:
                 if ip := await self._resolve(self.options.host):
                     self.registry.set_manual(self.options.host, ip)
+                    if not (dongle := self.registry.listed()[0]).model:
+                        await self._verify(dongle)  # only to show the model
             else:
                 await asyncio.gather(*map(self._verify, self.registry.unverified()))
             try:
@@ -330,10 +276,27 @@ class Panel:
             except TimeoutError:
                 pass
 
+    async def _check(self, dongle: Dongle) -> bool:
+        """Tell whether a dongle is on the network, disturbing it as little as possible."""
+        current = self._relays.get(dongle.id)
+        if current and not current.finished.is_set():
+            return True
+        async with self._locks[f"check {dongle.id}"]:
+            key = dongle.id, dongle.ip
+            checked, online = self._online.get(key, (float("-inf"), False))
+            if time.monotonic() - checked >= CHECK_SECONDS:
+                mirrored = dongle.brand.id in MIRRORS
+                port = self.options.port if mirrored else WEB_PORT
+                online = await reachable(dongle.ip, port, page_needed=mirrored)
+                self._online[key] = time.monotonic(), online
+            return online
+
     def login_for(
         self, dongle: Dongle, request: web.Request, returning: bool
     ) -> relay.AutoLogin | None:
         """Password for this very dongle, if it may be tried now."""
+        if dongle.brand is not discovery.SONOFF:
+            return None
         name = login_name(dongle.name)
         login = self.options.logins.get(name)
         if not login or login.rejected:
@@ -370,18 +333,20 @@ class Panel:
         return request.headers["X-Ingress-Path"], lang
 
     async def handle_home(self, request: web.Request) -> web.Response:
+        """List of the dongles. It appears at once, then keeps itself updated."""
         ingress_path, lang = self._context(request)
-        dongles = self.registry.usable()
-        if not dongles:
-            kind = "offline" if self.options.host else "searching"
-            return self._html(pages.message_page(lang, kind, f"{ingress_path}/status"))
-        if len(dongles) == 1:
-            return await self._console(request, dongles[0])
-        online = await asyncio.gather(
-            *(reachable(d.ip, self.options.port) for d in dongles)
-        )
-        rows = [(d.id, d.name, up) for d, up in zip(dongles, online)]
-        return self._html(pages.choice_page(lang, ingress_path, rows))
+        known = [
+            (d, self._online.get((d.id, d.ip), (0, None))[1])
+            for d in self.registry.listed()
+        ]
+        return self._html(pages.list_page(lang, ingress_path, known))
+
+    async def handle_list(self, request: web.Request) -> web.Response:
+        ingress_path, lang = self._context(request)
+        dongles = self.registry.listed()
+        online = await asyncio.gather(*map(self._check, dongles))
+        cards = pages.cards(lang, ingress_path, list(zip(dongles, online)))
+        return self._html(cards)
 
     async def handle_open(self, request: web.Request) -> web.Response:
         """The console's own selector: match its host name to a known dongle."""
@@ -392,12 +357,42 @@ class Panel:
         raise web.HTTPFound(f"{ingress_path}/d/{match.id}/" if match else f"{ingress_path}/")
 
     async def handle_status(self, request: web.Request) -> web.Response:
-        if dongle_id := request.match_info.get("id"):
-            dongle = self.registry.find(dongle_id)
-            ready = bool(dongle) and await reachable(dongle.ip, self.options.port)
-        else:
-            ready = bool(self.registry.usable())
+        dongle = self.registry.find(request.match_info["id"])
+        ready = bool(dongle) and await reachable(dongle.ip, self.options.port)
         return web.json_response({"ready": ready}, headers={"Cache-Control": "no-store"})
+
+    async def handle_frame(self, request: web.Request) -> web.Response:
+        """The console below a bar with the button to go back to the list."""
+        ingress_path, lang = self._context(request)
+        dongle_id = request.match_info["id"]
+        dongle = next((d for d in self.registry.listed() if d.id == dongle_id), None)
+        if dongle and dongle.brand.id not in MIRRORS:
+            raise web.HTTPFound(f"{ingress_path}/")
+        name = f"{dongle.brand.name} {dongle.name}" if dongle else ""
+        return self._html(pages.frame_page(lang, ingress_path, dongle_id, name))
+
+    async def handle_leave(self, request: web.Request) -> web.Response:
+        """Close this window's console, unless an update is running."""
+        dongle_id, page_id = request.match_info["id"], request.query.get("page", "")
+        updating = False
+        async with self._locks[dongle_id]:
+            current = self._relays.get(dongle_id)
+            if current and current.page == page_id and not current.finished.is_set():
+                updating = current.updating
+                if not updating:
+                    await current.stop()
+            if not updating and PAGE_RE.match(page_id):
+                self._new_pages.pop(page_id, None)
+                self._remember(self._left, page_id)
+        return web.json_response(
+            {"updating": updating}, headers={"Cache-Control": "no-store"}
+        )
+
+    @staticmethod
+    def _remember(pages_seen: dict[str, None], page_id: str) -> None:
+        pages_seen[page_id] = None
+        while len(pages_seen) > MAX_PAGES:
+            del pages_seen[next(iter(pages_seen))]
 
     async def handle_console(self, request: web.Request) -> web.Response:
         ingress_path, lang = self._context(request)
@@ -415,18 +410,17 @@ class Panel:
             raise web.HTTPFound(f"{ingress_path}/d/{dongle.id}/elsewhere")
         page_id = secrets.token_hex(8)
         try:
-            page = await fetch_console(self.session, dongle.ip, self.options.port)
-            page = adapt_console(page, ingress_path, dongle, page_id)
-        except UnsupportedConsole as err:
+            mirror = MIRRORS[dongle.brand.id]
+            page = await mirror.fetch(self.session, dongle.ip, self.options.port)
+            page = mirror.adapt(page, ingress_path, dongle, page_id)
+        except sonoff.UnsupportedConsole as err:
             LOG.error("Console not supported: %s", err)
             return self._html(pages.message_page(lang, "unsupported"))
-        except ConsoleError as err:
+        except sonoff.ConsoleError as err:
             LOG.info("The dongle did not respond (%s)", err)
             url = f"{ingress_path}/d/{dongle.id}/status"
             return self._html(pages.message_page(lang, "offline", url))
-        self._new_pages[page_id] = None
-        while len(self._new_pages) > MAX_PAGES:
-            del self._new_pages[next(iter(self._new_pages))]
+        self._remember(self._new_pages, page_id)
         if take_over:
             self._takeovers[dongle.id] = page_id
         return self._html(page)
@@ -437,14 +431,13 @@ class Panel:
         dongle_id = request.match_info["id"]
         current = self._relays.get(dongle_id)
         kind = "updating" if current and current.updating else "elsewhere"
-        return self._html(
-            pages.action_page(lang, kind, f"{ingress_path}/d/{dongle_id}/")
-        )
+        url = f"{ingress_path}/d/{dongle_id}/console"
+        return self._html(pages.action_page(lang, kind, url))
 
     async def handle_full(self, request: web.Request) -> web.Response:
         """Shown when the dongle itself has no free connections."""
         ingress_path, lang = self._context(request)
-        url = f"{ingress_path}/d/{request.match_info['id']}/"
+        url = f"{ingress_path}/d/{request.match_info['id']}/console"
         return self._html(pages.action_page(lang, "full", url))
 
     # ----------------------------------------------------------------- websocket
@@ -472,7 +465,7 @@ class Panel:
 
     async def handle_websocket(self, request: web.Request) -> web.StreamResponse:
         dongle_id, page_id = request.match_info["id"], request.query.get("page", "")
-        if not PAGE_RE.match(page_id):
+        if not PAGE_RE.match(page_id) or page_id in self._left:
             raise web.HTTPBadRequest
         if not self.registry.find(dongle_id):
             raise web.HTTPBadGateway
@@ -485,6 +478,9 @@ class Panel:
         browser = web.WebSocketResponse(autoping=False, max_msg_size=relay.MAX_MESSAGE)
         await browser.prepare(request)
         async with self._locks[dongle_id]:
+            if page_id in self._left:
+                await relay.close(browser)
+                return browser
             if not await self._may_enter(dongle_id, page_id):
                 await relay.notify(browser, "elsewhere")
                 await relay.close(browser)
