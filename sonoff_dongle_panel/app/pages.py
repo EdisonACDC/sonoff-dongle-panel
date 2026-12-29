@@ -31,6 +31,7 @@ TEXTS = {
         "license_label": "Incolla qui tutta la chiave, da DP2 fino alla fine.",
         "license_invalid": "Chiave non valida. Copiala tutta, da DP2 fino alla fine.",
         "license": "Licenza",
+        "plan_revoked": "Licenza annullata",
         "plan_licensed": "Licenza attiva",
         "plan_licensed_text": "Licenza di {name}, rilasciata il {date}.",
         "plan_trial": "Prova in corso",
@@ -50,7 +51,8 @@ TEXTS = {
         "license_paid": "Usa l'app per altri 3 giorni",
         "license_paid_text": "Hai già pagato? Continua mentre aspetti la chiave. Vale una volta sola e non invia dati a nessuno.",
         "license_save": "Attiva licenza",
-        "license_offline": "Il controllo avviene nell'app, senza inviare dati.",
+        "license_offline": "La chiave si controlla in locale, nell'app. L'app scarica da GitHub solo la"
+        " lista delle licenze annullate, senza inviare dati della licenza.",
         "license_help": "Serve aiuto? Scrivimi su Ko-fi",
         "license_thanks": "Grazie! Puoi usare tutte le console.",
         "license_revoked": "Questa licenza è stata annullata. Se pensi sia un errore, scrivimi.",
@@ -155,6 +157,7 @@ TEXTS = {
         "license_label": "Paste the whole key here, from DP2 to the end.",
         "license_invalid": "Key not valid. Copy all of it, from DP2 to the end.",
         "license": "License",
+        "plan_revoked": "License revoked",
         "plan_licensed": "License active",
         "plan_licensed_text": "License of {name}, issued on {date}.",
         "plan_trial": "Trial in progress",
@@ -174,7 +177,8 @@ TEXTS = {
         "license_paid": "Use the app for 3 more days",
         "license_paid_text": "Already paid? Carry on while you wait for the key. It works only once and sends no data to anyone.",
         "license_save": "Activate license",
-        "license_offline": "The check is done inside the app, without sending any data.",
+        "license_offline": "The key is checked locally, inside the app. The app only downloads the list"
+        " of revoked licenses from GitHub, without sending any license data.",
         "license_help": "Need help? Write to me on Ko-fi",
         "license_thanks": "Thank you! You can use all the consoles.",
         "license_revoked": "This license has been revoked. If you think it is a mistake, write to me.",
@@ -276,6 +280,7 @@ TEXTS = {
         "license_label": "Füge hier den ganzen Schlüssel ein, von DP2 bis zum Ende.",
         "license_invalid": "Schlüssel ungültig. Kopiere ihn vollständig, von DP2 bis zum Ende.",
         "license": "Lizenz",
+        "plan_revoked": "Lizenz widerrufen",
         "plan_licensed": "Lizenz aktiv",
         "plan_licensed_text": "Lizenz von {name}, ausgestellt am {date}.",
         "plan_trial": "Testphase läuft",
@@ -295,7 +300,8 @@ TEXTS = {
         "license_paid": "App weitere 3 Tage nutzen",
         "license_paid_text": "Schon bezahlt? Mach weiter, während du auf den Schlüssel wartest. Das geht nur einmal und sendet keine Daten.",
         "license_save": "Lizenz aktivieren",
-        "license_offline": "Die Prüfung erfolgt in der App, ohne Daten zu senden.",
+        "license_offline": "Der Schlüssel wird lokal in der App geprüft. Die App lädt nur die Liste der"
+        " widerrufenen Lizenzen von GitHub, ohne Lizenzdaten zu senden.",
         "license_help": "Brauchst du Hilfe? Schreib mir auf Ko-fi",
         "license_thanks": "Danke! Du kannst alle Konsolen nutzen.",
         "license_revoked": "Diese Lizenz wurde widerrufen. Falls das ein Irrtum ist, schreib mir.",
@@ -533,12 +539,18 @@ def license_plan(lang: str, status: licensing.Status) -> dict:
         # The name comes last: whatever it contains is not replaced again.
         line = line.replace("{date}", status.issued.strftime(DATES[lang]))
         line = line.replace("{name}", status.name)
+    title = text[f"plan_{kind}"]
+    note = "" if licensing.ENFORCED or kind == "licensed" else text["plan_preview"]
+    if status.revoked:
+        # Why the licence is gone comes first, then what is still available.
+        note = f"{title}. {line} {note}".strip()
+        title, line = text["plan_revoked"], text["license_revoked"]
     return {
         "kind": kind,
         "badge": {"licensed": "✓", "ended": "!"}.get(kind, str(status.days)),
-        "title": text[f"plan_{kind}"],
+        "title": title,
         "text": line,
-        "note": "" if licensing.ENFORCED or kind == "licensed" else text["plan_preview"],
+        "note": note,
         "button": text["plan_button_licensed" if kind == "licensed" else "plan_button"],
         # Only the trial has a bar: days left, out of ten.
         "left": status.days if kind == "trial" else 0,
@@ -627,7 +639,8 @@ def license_page(
                 f'{text["license_paid"]}</button>'
             )
         link, plain = license_mail(lang, keeper.code)
-        warning = text["license_" + keeper.problem] if keeper.problem else ""
+        # A revoked licence is already explained in the box above.
+        warning = text["license_other"] if keeper.problem == "other" else ""
         steps = (
             f'<ol class="steps"><li class="card"><h2>{text["step1"]}</h2>'
             f'<p>{text["step1_text"]}</p>'

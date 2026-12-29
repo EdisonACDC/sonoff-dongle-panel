@@ -10,6 +10,8 @@
 - **Ogni licenza vale per un solo Home Assistant.** Dopo l'acquisto la pagina prepara
   l'email per chiedere la chiave: la invii tu. Il codice resta se reinstalli l'app, a meno che tu elimini anche la
   sua cartella di configurazione.
+- La chiave si controlla in locale. L'app scarica da GitHub solo la lista delle licenze
+  annullate, all'avvio e circa ogni 24 ore, senza inviare dati della licenza.
 - Avvia l'app e apri **Antenne Zigbee** dalla barra laterale: vedi l'elenco
   delle antenne trovate.
 - **← Antenne**, sopra la console, chiude il collegamento e torna all'elenco.
@@ -35,6 +37,8 @@
 - **Each license is valid for one Home Assistant only.** After buying, the page
   prepares the e-mail that asks for the key: you send it. The code stays if you reinstall the app, unless you also delete
   its configuration folder.
+- The key is checked locally. The app only downloads the list of revoked licenses from
+  GitHub, when it starts and about every 24 hours, without sending any license data.
 - Start the app and open **Antenne Zigbee** from the sidebar to see the dongles
   found.
 - **← Dongles**, above the console, closes the connection and returns to the list.

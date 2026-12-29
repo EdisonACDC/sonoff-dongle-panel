@@ -47,7 +47,8 @@ jobs:
               --build-arg "BUILD_VERSION=$VERSION" -t "test:$arch" sonoff_dongle_panel
             docker run --rm --platform "linux/$arch" --network none --entrypoint sh "test:$arch" -c '
               cd /app && nginx -v && python3 -c "
-          import licensing, panel
+          import ssl, licensing, panel, revocation
+          assert ssl.create_default_context().cert_store_stats()[\"x509_ca\"] > 0  # for the https download
           assert len(licensing._decode(licensing.PUBLIC_KEY)) == 32
           licensing.Ed25519PublicKey.from_public_bytes(licensing._decode(licensing.PUBLIC_KEY))"'
             docker inspect --format '{{json .Config.Labels}}' "test:$arch"

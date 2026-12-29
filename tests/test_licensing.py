@@ -106,8 +106,6 @@ def test_bad_keys(monkeypatch):
             {"iat": 5})),
     ]
     assert {reason(key) for key in bad} == {"invalid"}
-    monkeypatch.setattr(licensing, "REVOKED", frozenset({"T-1"}))
-    assert reason(key) == "revoked"
     monkeypatch.setattr(licensing, "PUBLIC_KEY", "")
     assert reason(key) == "unavailable"
 

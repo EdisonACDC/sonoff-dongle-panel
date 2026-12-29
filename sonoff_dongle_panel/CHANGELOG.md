@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.4
+
+Versione sperimentale / Experimental version
+
+**Italiano**
+
+- Una licenza può essere annullata, o riattivata, senza aggiornare l'app
+- L'app scarica da GitHub solo la lista delle licenze annullate, all'avvio e poi circa ogni 24 ore. Non invia codice, ID, nome o altri dati. La chiave si controlla sempre in locale
+- Se GitHub non risponde o la lista è rovinata non cambia niente: vale l'ultima lista buona
+- Se la tua licenza è stata annullata, lo dice il riquadro sopra l'elenco
+- Per ora non si blocca niente
+
+**English**
+
+- A license can be revoked, or activated again, without updating the app
+- The app only downloads the list of revoked licenses from GitHub, when it starts and then about every 24 hours. It sends no code, ID, name or other data. The key is always checked locally
+- If GitHub does not answer or the list is damaged nothing changes: the last good list is used
+- If your license was revoked, the box above the list says so
+- Nothing is locked for now
+
 ## 0.5.3
 
 Versione sperimentale / Experimental version
