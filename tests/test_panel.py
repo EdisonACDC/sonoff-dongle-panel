@@ -26,7 +26,8 @@ from yarl import URL
 
 ROOT = Path(__file__).parents[1] / "sonoff_dongle_panel"
 sys.path.insert(0, str(ROOT / "app"))
-import discovery  # noqa: E402
+import discovery
+import licensing  # noqa: E402
 import pages  # noqa: E402
 import panel  # noqa: E402
 import relay  # noqa: E402
@@ -118,8 +119,10 @@ def test_update_path_is_unchanged():
     # No new permissions without asking.
     allowed = {"name", "version", "slug", "description", "url", "stage", "arch", "init",
                "homeassistant", "startup", "boot", "ingress", "ingress_port", "panel_title",
-               "panel_icon", "panel_admin", "homeassistant_api", "options", "schema"}
+               "panel_icon", "panel_admin", "homeassistant_api", "options", "schema", "map", "image"}
     assert set(config) == allowed
+    # Only the app's own configuration folder.
+    assert config["map"] == [{"type": "app_config", "read_only": False, "path": "/config"}]
 
 
 def test_language():
@@ -190,7 +193,7 @@ def test_password_goes_to_one_dongle_only():
         headers = {}
 
     login = relay.AutoLogin(PASSWORD)
-    app = panel.Panel(panel.Options(logins={"dongle-m_test": login}), None)
+    app = panel.Panel(panel.Options(logins={"dongle-m_test": login}), None, None)
     other = discovery.Dongle("S2", "Dongle-M_OTHER", "192.168.1.11", verified=True)
     app.registry._dongles = {"S1": DONGLE, "S2": other}
     assert app.login_for(DONGLE, Request, False) is login
@@ -220,13 +223,13 @@ def test_list_items():
     assert three["open"] == f"{INGRESS}/d/{slzb.id}/"
     assert two["photo"] == INGRESS + "/images/slzb-mr3.webp?v=1"
     # Names from the network can neither close the script nor add elements.
-    page = pages.list_page("it", INGRESS, [two])
+    page = pages.list_page("it", INGRESS, [two], "Licenza di </script><b>")
     assert "<b>" not in page and page.count("</script>") == 1
     assert "innerHTML" not in page and "insertAdjacentHTML" not in page
 
 
 def test_nothing_external():
-    made = [pages.list_page(lang, INGRESS, []) for lang in pages.TEXTS]
+    made = [pages.list_page(lang, INGRESS, [], "") for lang in pages.TEXTS]
     made += [pages.message_page("it", "offline", "/s"), pages.frame_page("it", INGRESS, "a", "b")]
     made += [pages.action_page("it", kind, "/c") for kind in ("elsewhere", "updating", "full")]
     for page in made:
@@ -412,7 +415,13 @@ class House:
         ha, out = [
             await self.stack.enter_async_context(aiohttp.ClientSession()) for _ in range(2)
         ]
-        self.app = panel.Panel(panel.Options(port=self.port, logins=self.logins), out)
+        folders = [self.tmp_path / "data", self.tmp_path / "config"]
+        for folder in folders:
+            folder.mkdir(exist_ok=True)
+        self.keeper = licensing.Keeper(folders)
+        self.app = panel.Panel(
+            panel.Options(port=self.port, logins=self.logins), out, self.keeper
+        )
         self.runner = await serve(self.app.application(), "127.0.0.1", page_port)
         self.stack.push_async_callback(self.runner.cleanup)
         self.nginx = await panel.start_nginx(
@@ -454,7 +463,7 @@ class House:
     async def list(self):
         status, text = await self.get("/list")
         assert status == 200
-        return {item["name"]: item for item in json.loads(text)}
+        return {item["name"]: item for item in json.loads(text)["items"]}
 
     async def load(self, path=None):
         """Load the console and return its WebSocket path, as the browser sees it."""

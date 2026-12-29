@@ -36,3 +36,8 @@ venv/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# License generator and its backups: never publish them
+generatore-licenze.html
+licenze-backup*.json
+license.json

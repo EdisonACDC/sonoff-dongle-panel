@@ -25,6 +25,7 @@ import aiohttp
 from aiohttp import web
 
 import discovery
+import licensing
 import pages
 import relay
 import smlight
@@ -152,6 +153,21 @@ http {{
       proxy_set_header X-Remote-User-Id $http_x_remote_user_id;
       proxy_read_timeout 40s;
     }}
+    # The licence page: the only one of the app that receives data.
+    location ~ "^/license(/grace)?$" {{
+      limit_except GET POST {{ deny all; }}
+      client_max_body_size 8k;
+      proxy_pass http://127.0.0.1:{page_port};
+      proxy_http_version 1.1;
+      proxy_pass_request_headers off;
+      proxy_set_header Connection "";
+      proxy_set_header Accept-Language $http_accept_language;
+      proxy_set_header Content-Type $http_content_type;
+      proxy_set_header Sec-Fetch-Site $http_sec_fetch_site;
+      proxy_set_header X-Panel-License $http_x_panel_license;
+      proxy_set_header X-Ingress-Path $http_x_ingress_path;
+      proxy_set_header X-Remote-User-Groups $http_x_remote_user_groups;
+    }}
     # An open SMLIGHT console: see smlight.py for what goes on to the dongle.
     location ~ "^/d/[0-9a-f]{{12}}/c/[0-9a-f]{{32}}/" {{
       limit_except GET POST {{ deny all; }}
@@ -235,8 +251,14 @@ async def guard(request: web.Request, handler) -> web.StreamResponse:
 
 
 class Panel:
-    def __init__(self, options: Options, session: aiohttp.ClientSession) -> None:
+    def __init__(
+        self,
+        options: Options,
+        session: aiohttp.ClientSession,
+        keeper: licensing.Keeper,
+    ) -> None:
         self.options = options
+        self.keeper = keeper
         self.session = session
         self.registry = Registry(MIRRORS)
         self.smlight = smlight.Mirror()
@@ -253,6 +275,9 @@ class Panel:
         app = web.Application(middlewares=[guard], client_max_size=smlight.MAX_BODY)
         app.router.add_get("/", self.handle_home)
         app.router.add_get("/list", self.handle_list)
+        app.router.add_get("/license", self.handle_license)
+        app.router.add_post("/license", self.handle_license_key)
+        app.router.add_post("/license/grace", self.handle_grace)
         app.router.add_get("/images/{name}", self.handle_image)
         app.router.add_get("/open", self.handle_open)
         app.router.add_get("/d/{id:[0-9a-f]{12}}/", self.handle_frame)
@@ -391,12 +416,52 @@ class Panel:
         """List of the dongles. It appears at once, then keeps itself updated."""
         ingress_path, lang = self._context(request)
         items = await self._items(ingress_path, 0.7)
-        return self._html(pages.list_page(lang, ingress_path, items))
+        line = pages.license_line(lang, self.keeper.status)
+        return self._html(pages.list_page(lang, ingress_path, items, line))
 
     async def handle_list(self, request: web.Request) -> web.Response:
-        ingress_path, _ = self._context(request)
+        ingress_path, lang = self._context(request)
         items = await self._items(ingress_path, None)
-        return web.json_response(items, headers={"Cache-Control": "no-store"})
+        line = pages.license_line(lang, self.keeper.status)
+        return web.json_response(
+            {"items": items, "license": line}, headers={"Cache-Control": "no-store"}
+        )
+
+    # ------------------------------------------------------------------- licence
+
+    async def handle_license(self, request: web.Request) -> web.Response:
+        ingress_path, lang = self._context(request)
+        wanted = request.query.get("d", "")
+        dongle = next((d for d in self.registry.listed() if d.id == wanted), None)
+        return self._html(pages.license_page(lang, ingress_path, self.keeper, dongle))
+
+    @staticmethod
+    def _own_page_only(request: web.Request) -> None:
+        """Refuse other sites: they cannot add this header."""
+        site = request.headers.get("Sec-Fetch-Site", "same-origin")
+        if request.headers.get("X-Panel-License") != "1" or site != "same-origin":
+            raise web.HTTPForbidden
+
+    async def handle_license_key(self, request: web.Request) -> web.Response:
+        self._own_page_only(request)
+        error = ""
+        try:
+            self.keeper.enter(await request.text())
+        except licensing.InvalidKey as err:
+            error = str(err)
+        except UnicodeDecodeError:
+            error = "invalid"
+        return web.json_response({"error": error}, headers={"Cache-Control": "no-store"})
+
+    async def handle_grace(self, request: web.Request) -> web.Response:
+        self._own_page_only(request)
+        self.keeper.start_grace()
+        return web.json_response({"error": ""}, headers={"Cache-Control": "no-store"})
+
+    async def keep_time(self) -> None:
+        while True:
+            self.keeper.tick()
+            await asyncio.sleep(licensing.TICK_SECONDS)
 
     async def handle_image(self, request: web.Request) -> web.StreamResponse:
         name = request.match_info["name"]
@@ -427,6 +492,10 @@ class Panel:
         """The console below a bar with the button to go back to the list."""
         ingress_path, lang = self._context(request)
         dongle_id = request.match_info["id"]
+        # Checked only here, when a console is opened. One that is already open goes on,
+        # also when it loads again because the dongle restarted during an update.
+        if not self.keeper.allowed:
+            raise web.HTTPFound(f"{ingress_path}/license?d={dongle_id}")
         dongle = next((d for d in self.registry.listed() if d.id == dongle_id), None)
         name = f"{dongle.brand.name} {dongle.name}" if dongle else ""
         return self._html(pages.frame_page(lang, ingress_path, dongle_id, name))
@@ -533,6 +602,7 @@ class Panel:
     # ----------------------------------------------------------------- websocket
 
     async def _close_all(self, _: web.Application) -> None:
+        self.keeper.close()
         await self.smlight.close()
         await asyncio.gather(*(current.stop() for current in self._relays.values()))
 
@@ -611,7 +681,7 @@ async def run() -> int:
             headers={"User-Agent": "sonoff-dongle-panel"},
         ) as dongle_session,
     ):
-        panel = Panel(options, dongle_session)
+        panel = Panel(options, dongle_session, licensing.Keeper())
         runner = web.AppRunner(panel.application(), access_log=None, shutdown_timeout=3)
         await runner.setup()
         await web.TCPSite(runner, "127.0.0.1", PAGE_PORT).start()
@@ -620,6 +690,7 @@ async def run() -> int:
             asyncio.create_task(stop.wait(), name="stop"),
             asyncio.create_task(nginx.wait(), name="nginx"),
             asyncio.create_task(panel.track(), name="tracker"),
+            asyncio.create_task(panel.keep_time(), name="licence"),
         ]
         if options.logins:
             LOG.warning("Automatic login is on: administrators enter without password")

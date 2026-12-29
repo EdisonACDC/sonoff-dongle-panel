@@ -4,10 +4,36 @@ import html
 import json
 from pathlib import Path
 
+import licensing
 from discovery import Dongle
 
 TEXTS = {
     "it": {
+        "license": "Licenza",
+        "license_of": "Licenza di {name}",
+        "trial_days": "Prova: {n} giorni rimasti.",
+        "trial_last": "Prova: ultimo giorno.",
+        "grace_days": "Sblocco temporaneo: {n} giorni rimasti.",
+        "grace_last": "Sblocco temporaneo: ultimo giorno.",
+        "ended": "Prova finita",
+        "ended_open": "Prova finita. La console si apre lo stesso: la licenza servirà dalla versione 1.0.0.",
+        "ended_closed": "Prova finita. Per aprire la console serve una licenza.",
+        "license_preview": "In questa versione la console si apre sempre. Il blocco arriverà con la 1.0.0, che darà a tutti 10 nuovi giorni di prova.",
+        "license_safe": "L'antenna e la rete Zigbee continuano a funzionare anche senza licenza.",
+        "license_price": "Licenza a prezzo libero, da 3 euro",
+        "license_buy": "Acquista la licenza",
+        "license_wait": "La chiave arriva per email, di solito entro 24 ore.",
+        "license_label": "Inserisci licenza",
+        "license_save": "Attiva",
+        "license_offline": "Il controllo avviene qui, senza inviare dati.",
+        "license_paid": "Ho già pagato",
+        "license_paid_text": "Sblocca l'app per 3 giorni, una volta sola, mentre aspetti la chiave. Non invia dati a nessuno.",
+        "license_help": "Serve aiuto? Scrivimi su Ko-fi",
+        "license_thanks": "Grazie! La licenza è attiva.",
+        "license_invalid": "Chiave non valida. Copiala tutta, da DP1 fino alla fine.",
+        "license_revoked": "Questa licenza è stata annullata. Se pensi sia un errore, scrivimi.",
+        "license_unavailable": "Questa versione non può ancora verificare le licenze. Aggiorna l'app.",
+        "license_visit": "Per aprire la pagina dell'antenna senza l'app, solo da casa:",
         "manage_note": "Riavvio e aggiornamenti si trovano anche in Home Assistant.",
         "unsupported_smlight": "Versione non supportata",
         "unsupported_smlight_text": "Questa console non è una versione 3.4 riconosciuta,"
@@ -86,6 +112,31 @@ TEXTS = {
         "retry": "Riprova",
     },
     "en": {
+        "license": "License",
+        "license_of": "License of {name}",
+        "trial_days": "Trial: {n} days left.",
+        "trial_last": "Trial: last day.",
+        "grace_days": "Temporary unlock: {n} days left.",
+        "grace_last": "Temporary unlock: last day.",
+        "ended": "Trial ended",
+        "ended_open": "Trial ended. The console still opens: the license will be needed from version 1.0.0.",
+        "ended_closed": "Trial ended. A license is needed to open the console.",
+        "license_preview": "In this version the console always opens. The lock comes with 1.0.0, which will give everyone 10 new trial days.",
+        "license_safe": "The dongle and the Zigbee network keep working without a license too.",
+        "license_price": "Pay what you want license, from 3 euros",
+        "license_buy": "Buy the license",
+        "license_wait": "The key arrives by e-mail, usually within 24 hours.",
+        "license_label": "Enter license",
+        "license_save": "Activate",
+        "license_offline": "The check is done here, without sending any data.",
+        "license_paid": "I have already paid",
+        "license_paid_text": "Unlocks the app for 3 days, only once, while you wait for the key. It sends no data to anyone.",
+        "license_help": "Need help? Write to me on Ko-fi",
+        "license_thanks": "Thank you! The license is active.",
+        "license_invalid": "Key not valid. Copy all of it, from DP1 to the end.",
+        "license_revoked": "This license has been revoked. If you think it is a mistake, write to me.",
+        "license_unavailable": "This version cannot verify licenses yet. Update the app.",
+        "license_visit": "To open the dongle's page without the app, only from home:",
         "manage_note": "Restart and updates are also in Home Assistant.",
         "unsupported_smlight": "Version not supported",
         "unsupported_smlight_text": "This console is not a recognised 3.4 version, so it is"
@@ -161,6 +212,31 @@ TEXTS = {
         "retry": "Retry",
     },
     "de": {
+        "license": "Lizenz",
+        "license_of": "Lizenz von {name}",
+        "trial_days": "Testphase: noch {n} Tage.",
+        "trial_last": "Testphase: letzter Tag.",
+        "grace_days": "Vorübergehend freigeschaltet: noch {n} Tage.",
+        "grace_last": "Vorübergehend freigeschaltet: letzter Tag.",
+        "ended": "Testphase beendet",
+        "ended_open": "Testphase beendet. Die Konsole öffnet sich trotzdem: Die Lizenz ist erst ab Version 1.0.0 nötig.",
+        "ended_closed": "Testphase beendet. Zum Öffnen der Konsole ist eine Lizenz nötig.",
+        "license_preview": "In dieser Version öffnet sich die Konsole immer. Die Sperre kommt mit 1.0.0, die allen 10 neue Testtage gibt.",
+        "license_safe": "Der Dongle und das Zigbee-Netzwerk funktionieren auch ohne Lizenz weiter.",
+        "license_price": "Lizenz zum freien Preis, ab 3 Euro",
+        "license_buy": "Lizenz kaufen",
+        "license_wait": "Der Schlüssel kommt per E-Mail, normalerweise innerhalb von 24 Stunden.",
+        "license_label": "Lizenz eingeben",
+        "license_save": "Aktivieren",
+        "license_offline": "Die Prüfung erfolgt hier, ohne Daten zu senden.",
+        "license_paid": "Ich habe bereits bezahlt",
+        "license_paid_text": "Schaltet die App einmalig für 3 Tage frei, während du auf den Schlüssel wartest. Sendet keine Daten.",
+        "license_help": "Brauchst du Hilfe? Schreib mir auf Ko-fi",
+        "license_thanks": "Danke! Die Lizenz ist aktiv.",
+        "license_invalid": "Schlüssel ungültig. Kopiere ihn vollständig, von DP1 bis zum Ende.",
+        "license_revoked": "Diese Lizenz wurde widerrufen. Falls das ein Irrtum ist, schreib mir.",
+        "license_unavailable": "Diese Version kann noch keine Lizenzen prüfen. Aktualisiere die App.",
+        "license_visit": "So öffnest du die Seite des Dongles ohne die App, nur zu Hause:",
         "manage_note": "Neustart und Updates findest du auch in Home Assistant.",
         "unsupported_smlight": "Version nicht unterstützt",
         "unsupported_smlight_text": "Diese Konsole ist keine erkannte Version 3.4 und wird"
@@ -244,6 +320,7 @@ TEXTS = {
 }
 
 UI = Path(__file__).with_name("ui")
+KOFI = "https://ko-fi.com/edisonacdc"  # also where to buy a licence, for now
 
 
 def _read(name: str) -> str:
@@ -374,7 +451,91 @@ def list_items(
     return items
 
 
-def list_page(lang: str, ingress_path: str, items: list[dict]) -> str:
+def license_line(lang: str, status: licensing.Status) -> str:
+    """The state of trial and licence, as plain text."""
+    text = TEXTS[lang]
+    if status.kind == "licensed":
+        return text["license_of"].replace("{name}", status.name)
+    if status.kind == "ended":
+        return text["ended_closed" if licensing.ENFORCED else "ended_open"]
+    if status.days == 1:
+        return text[status.kind + "_last"]
+    return text[status.kind + "_days"].replace("{n}", str(status.days))
+
+
+LICENSE_SCRIPT = """<script>const url=%s,errors=%s,note=document.getElementById("error");
+let busy=false;async function send(path,body){if(busy)return;busy=true;note.hidden=true;try{
+const r=await fetch(url+path,{method:"POST",cache:"no-store",body,
+headers:{"X-Panel-License":"1","Content-Type":"text/plain;charset=utf-8"}});
+const error=r.status===413?"invalid":r.ok?(await r.json()).error:"no_answer";
+if(!error)return location.reload();say(error)}catch{say("no_answer")}finally{busy=false}}
+function say(error){note.textContent=errors[error]||errors.no_answer;note.hidden=false}
+document.getElementById("form")?.addEventListener("submit",event=>{event.preventDefault();
+send("",document.getElementById("key").value)});
+document.getElementById("paid")?.addEventListener("click",()=>send("/grace",""))</script>"""
+
+
+def license_page(
+    lang: str, ingress_path: str, keeper: licensing.Keeper, dongle: Dongle | None
+) -> str:
+    """Trial, purchase and key. Shown instead of a console once the trial has ended."""
+    text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
+    status = keeper.status
+    line = html.escape(license_line(lang, status))
+    outside = 'target="_blank" rel="noopener noreferrer"'
+    if status.kind == "licensed":
+        title, body = line, f"<p>{text['license_thanks']}</p>"
+    else:
+        ended = status.kind == "ended"
+        title = text["ended"] if ended else text["license"]
+        body = f"<p>{line.removeprefix(title + '. ')}</p>"
+        if not licensing.ENFORCED:
+            body += f'<p class="note">{text["license_preview"]}</p>'
+        body += (
+            f'<p class="note">{text["license_safe"]}</p>'
+            f'<h2>{text["license_price"]}</h2>'
+            f'<div class="act"><a class="btn" href="{KOFI}" {outside}>'
+            f'{text["license_buy"]}</a></div>'
+            f'<p>{text["license_wait"]}</p>'
+        )
+        if ended and keeper.grace_available:
+            body += (
+                '<div class="act"><button class="btn alt" type="button" id="paid">'
+                f'{text["license_paid"]}</button></div>'
+                f'<p class="note">{text["license_paid_text"]}</p>'
+            )
+        warning = text["license_revoked"] if keeper.revoked else ""
+        body += (
+            f'<form id="form"><label for="key">{text["license_label"]}</label>'
+            '<textarea id="key" rows="4" maxlength="4096" required spellcheck="false"'
+            ' autocomplete="off" autocapitalize="off" placeholder="DP1."></textarea>'
+            f'<p id="error" class="warn" role="alert"{"" if warning else " hidden"}>{warning}</p>'
+            f'<div class="act"><button class="btn" type="submit">{text["license_save"]}'
+            f'</button></div><p class="note">{text["license_offline"]}</p></form>'
+        )
+        body += f'<p><a href="{KOFI}" {outside}>{text["license_help"]}</a></p>'
+    links = f'<a class="btn alt" href="{html.escape(ingress_path)}/">← {text["back"]}</a>'
+    if dongle and keeper.allowed:
+        url = html.escape(f"{ingress_path}/d/{dongle.id}/")
+        links = f'<a class="btn" href="{url}">{text["open"]}</a>{links}'
+    elif dongle:
+        body += f'<p class="note">{text["license_visit"]}</p>'
+        links += f'<a class="btn alt" href="http://{dongle.ip}/" {outside}>{text["visit"]}</a>'
+    body += f'<div class="act">{links}</div>'
+    errors = {k: TEXTS[lang]["license_" + k] for k in ("invalid", "revoked", "unavailable")}
+    errors["no_answer"] = TEXTS[lang]["no_answer"]
+    script = LICENSE_SCRIPT % (
+        script_json(f"{ingress_path}/license"), script_json(errors)
+    )
+    return _document(
+        lang,
+        TEXTS[lang]["license"],
+        '<main class="one"><section class="card license"><div class="body">'
+        f"<h1>{title}</h1>{body}</div></section></main>{script}",
+    )
+
+
+def list_page(lang: str, ingress_path: str, items: list[dict], line: str) -> str:
     """Home page, always shown first. list.js fills and updates it."""
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
     pictures = "".join(
@@ -391,15 +552,16 @@ def list_page(lang: str, ingress_path: str, items: list[dict]) -> str:
 <div class="act"><a class="btn" data-part="open">{text["open"]}</a>
 <a class="btn alt" data-part="manage" target="_top">{text["manage"]}</a></div>
 </div></li></template>
-<main><header><h1>{text["list"]}</h1><p id="count" role="status"></p></header>
+<main><header><h1>{text["list"]}</h1><p id="count" role="status"></p>
+<p class="trial"><span id="license"></span> <a href="{html.escape(ingress_path)}/license">{text["license"]}</a></p></header>
 <ul class="list" id="list"></ul>
 <section class="card sonoff" id="searching" hidden>
 <div class="pic" aria-hidden="true">{PICTURES["sonoff"]}</div>
 <div class="body"><h2>{text["searching"]}</h2><p class="note">{text["searching_text"]}</p>
 <ul class="note"><li>{text["check_power"]}</li><li>{text["check_network"]}</li></ul></div></section>
-<footer><span>{text["unofficial"]}</span><a href="https://ko-fi.com/edisonacdc" target="_blank"
+<footer><span>{text["unofficial"]}</span><a href="{KOFI}" target="_blank"
  rel="noopener noreferrer">☕ {text["coffee"]}</a></footer></main>
-<script>const DATA={script_json(items)},TEXT={script_json(TEXTS[lang])},
+<script>const DATA={script_json({"items": items, "license": line})},TEXT={script_json(TEXTS[lang])},
 LIST_URL={script_json(ingress_path + "/list")};
 {LIST_SCRIPT}</script>"""
     return _document(lang, TEXTS[lang]["list"], body)

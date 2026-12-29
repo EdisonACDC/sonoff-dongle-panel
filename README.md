@@ -6,6 +6,12 @@
 
 ## Italiano
 
+> **Prova e licenza.** L'app si prova per 10 giorni, poi serve una **licenza a prezzo
+> libero, da 3 euro**. A prova finita vedi ancora l'elenco e lo stato delle antenne, ma
+> per aprire una nuova console serve la licenza. **Il blocco parte dalla versione 1.0.0**,
+> che darà a tutti 10 nuovi giorni: fino ad allora la console si apre sempre.
+> L'antenna e la rete Zigbee non vengono mai toccate.
+
 > ⚠️ **Versione sperimentale, in prova.** Non usarla su un'antenna che non puoi
 > raggiungere di persona.
 
@@ -50,6 +56,22 @@ rispettivi proprietari.
 > L'app prima si chiamava *SONOFF Dongle Panel*. L'indirizzo del repository è rimasto
 > lo stesso, quindi non serve reinstallarla.
 
+### Prova e licenza
+
+- I giorni rimasti si vedono sopra l'elenco. **Licenza** apre la pagina per acquistarla e
+  inserirla.
+- Si acquista su <https://ko-fi.com/edisonacdc>. La chiave arriva per email, di solito
+  entro 24 ore.
+- **Ho già pagato** compare a prova finita e sblocca l'app per 3 giorni, una volta sola,
+  mentre aspetti la chiave.
+- Una console già aperta, un aggiornamento o un backup non vengono mai interrotti.
+- **Nessun server e nessuna telemetria**: la chiave viene controllata nell'app, senza
+  inviare dati.
+- La data della prova e la licenza sono salvate nei dati dell'app e nella sua cartella di
+  configurazione, quindi finiscono anche nei backup di Home Assistant. Se disinstalli
+  l'app, i dati vengono cancellati ma la cartella resta, a meno che tu scelga di eliminarla.
+  Reinstallando, la prova quindi non riparte e la licenza non si perde.
+
 ### Installazione
 
 Servono Home Assistant OS 2026.12 o più recente e un account amministratore.
@@ -58,7 +80,7 @@ Servono Home Assistant OS 2026.12 o più recente e un account amministratore.
    alternativa: **Impostazioni → App → App store → ⋮ → Repository** e incolla
    `https://github.com/EdisonACDC/sonoff-dongle-panel`.
 2. Cerca **Zigbee Dongle Panel** nello store e premi **Installa**. Home Assistant
-   costruisce l'app sul posto: può richiedere qualche minuto.
+   scarica l'app già pronta.
 3. Premi **Avvia** e attiva **Mostra nella barra laterale**.
 4. Apri **Antenne Zigbee** dalla barra laterale.
 
@@ -115,6 +137,9 @@ dell'app.
   (`host_network`). Il permesso tecnicamente consente molto di più, ma l'app non
   fa altre richieste. Il token resta nell'app: non viene inviato al browser o
   all'antenna, né scritto nei log.
+- **`app_config`** (dalla 0.5.0): l'app può scrivere nella propria cartella di
+  configurazione, solo per la data della prova e la licenza. Non vede quelle delle altre app.
+- L'immagine dell'app si scarica da GitHub, che conta i download in modo anonimo.
 - L'app contatta solo le antenne trovate, o quella scritta in `host`, sulla porta
   web. Non usa mai le porte 6638 e 7638, riservate alla rete Zigbee.
 - Mentre l'elenco è aperto, controlla se le antenne rispondono, al massimo ogni 15
@@ -136,6 +161,12 @@ Se il progetto ti è utile: <https://ko-fi.com/edisonacdc>
 ---
 
 ## English
+
+> **Trial and license.** You can try the app for 10 days, then you need a **pay what you
+> want license, from 3 euros**. After the trial you still see the list and the status of
+> your dongles, but opening a new console requires the license. **The lock starts with
+> version 1.0.0**, which will give everyone 10 new days: until then the console always
+> opens. The dongle and the Zigbee network are never touched.
 
 > ⚠️ **Experimental version, under test.** Do not use it on a dongle you cannot
 > physically reach.
@@ -180,6 +211,20 @@ their respective owners.
 > The app was previously called *SONOFF Dongle Panel*. The repository address is
 > unchanged, so there is no need to reinstall it.
 
+### Trial and license
+
+- The days left are shown above the list. **License** opens the page to buy it and enter it.
+- You can buy it at <https://ko-fi.com/edisonacdc>. The key arrives by e-mail, usually
+  within 24 hours.
+- **I have already paid** appears when the trial has ended and unlocks the app for 3 days,
+  only once, while you wait for the key.
+- A console that is already open, an update or a backup is never interrupted.
+- **No server and no telemetry**: the key is checked inside the app, without sending data.
+- The trial date and the license are stored in the app's data and in its configuration
+  folder, so they are also included in Home Assistant backups. Uninstalling the app deletes
+  the data but keeps the folder, unless you choose to delete it. Reinstalling therefore does
+  not restart the trial and does not lose the license.
+
 ### Installation
 
 You need Home Assistant OS 2026.12 or newer and an administrator account.
@@ -188,7 +233,7 @@ You need Home Assistant OS 2026.12 or newer and an administrator account.
    **Settings → Apps → App store → ⋮ → Repositories** and paste
    `https://github.com/EdisonACDC/sonoff-dongle-panel`.
 2. Find **Zigbee Dongle Panel** in the store and press **Install**. Home Assistant
-   builds the app locally, which can take a few minutes.
+   downloads the app ready to use.
 3. Press **Start** and enable **Show in sidebar**.
 4. Open **Antenne Zigbee** from the sidebar.
 
@@ -245,6 +290,9 @@ restarted.
   (`host_network`). The permission technically allows much more, but the app makes
   no other request. The token stays in the app: it is never sent to the browser or
   the dongle, nor written to the logs.
+- **`app_config`** (from 0.5.0): the app can write to its own configuration folder, only for
+  the trial date and the license. It cannot see those of other apps.
+- The app's image is downloaded from GitHub, which counts downloads anonymously.
 - The app only contacts the dongles it found, or the one set in `host`, on their web
   port. It never uses ports 6638 and 7638, which belong to the Zigbee network.
 - While the list is open, it checks whether the dongles respond, at most every 15
@@ -263,6 +311,12 @@ restarted.
 
 If you find this project useful: <https://ko-fi.com/edisonacdc>
 
-## License
+## Licenza del codice / Code license
 
-[MIT](LICENSE)
+**Italiano:** dalla versione 0.5.0 il codice è **proprietario**: puoi leggerlo, ma tutti i
+diritti sono riservati ([LICENSE](LICENSE)). **Fino alla 0.4.0 resta MIT**
+([testo](https://github.com/EdisonACDC/sonoff-dongle-panel/blob/c28619c/LICENSE)).
+
+**English:** from version 0.5.0 the code is **proprietary**: you can read it, but all rights
+are reserved ([LICENSE](LICENSE)). **Versions up to 0.4.0 stay under MIT**
+([text](https://github.com/EdisonACDC/sonoff-dongle-panel/blob/c28619c/LICENSE)).

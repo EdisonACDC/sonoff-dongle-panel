@@ -4,6 +4,9 @@
 
 **Italiano**
 
+- **Prova di 10 giorni, poi licenza a prezzo libero, da 3 euro.** Il blocco parte dalla
+  versione 1.0.0: fino ad allora la console si apre sempre. **Licenza**, sopra l'elenco,
+  mostra come acquistarla e inserirla.
 - Avvia l'app e apri **Antenne Zigbee** dalla barra laterale: vedi l'elenco
   delle antenne trovate.
 - **← Antenne**, sopra la console, chiude il collegamento e torna all'elenco.
@@ -23,6 +26,9 @@
 
 **English**
 
+- **10-day trial, then a pay what you want license, from 3 euros.** The lock starts with
+  version 1.0.0: until then the console always opens. **License**, above the list, shows how
+  to buy it and enter it.
 - Start the app and open **Antenne Zigbee** from the sidebar to see the dongles
   found.
 - **← Dongles**, above the console, closes the connection and returns to the list.

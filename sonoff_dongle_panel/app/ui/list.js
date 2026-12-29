@@ -64,7 +64,8 @@
     if (item.manage) link(part("manage"), item.manage);
   }
 
-  function render(items) {
+  function render({ items, license }) {
+    set(document.getElementById("license"), license);
     const cards = new Map([...list.children].map(card => [card.dataset.id, card]));
     items.forEach((item, position) => {
       const card = cards.get(item.id) || create(item);

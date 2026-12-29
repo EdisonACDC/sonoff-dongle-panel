@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.5.0
+
+Versione sperimentale / Experimental version
+
+**Italiano**
+
+- **Novità importante: prova di 10 giorni, poi licenza a prezzo libero, da 3 euro.** A prova finita, per aprire una nuova console servirà la licenza; elenco e stato resteranno visibili
+- **In questa versione non si blocca niente.** Il blocco parte dalla 1.0.0, che darà a tutti 10 nuovi giorni di prova
+- Giorni rimasti sopra l'elenco e pagina "Licenza" per acquistare e inserire la chiave. Il controllo avviene nell'app, senza server né telemetria
+- "Ho già pagato", a prova finita, sblocca l'app per 3 giorni, una volta sola
+- Nuovo accesso: l'app può scrivere nella propria cartella di configurazione, per non perdere data della prova e licenza se la reinstalli
+- **Il codice diventa proprietario, con codice visibile e tutti i diritti riservati. Fino alla 0.4.0 resta MIT**
+- L'app si scarica già pronta da GitHub, invece di essere costruita sul tuo Home Assistant
+
+**English**
+
+- **Important change: 10-day trial, then a pay what you want license, from 3 euros.** After the trial, opening a new console will require the license; list and status will stay visible
+- **Nothing is locked in this version.** The lock starts with 1.0.0, which will give everyone 10 new trial days
+- Days left above the list and a "License" page to buy and enter the key. The check is done inside the app, with no server and no telemetry
+- "I have already paid", once the trial has ended, unlocks the app for 3 days, only once
+- New access: the app can write to its own configuration folder, to keep the trial date and the license if you reinstall it
+- **The code becomes proprietary, source available, all rights reserved. Versions up to 0.4.0 stay under MIT**
+- The app is downloaded ready to use from GitHub, instead of being built on your Home Assistant
+
 ## 0.4.0
 
 Versione sperimentale / Experimental version

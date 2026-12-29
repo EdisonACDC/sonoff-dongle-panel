@@ -1,21 +1,21 @@
-MIT License
+Zigbee Dongle Panel - Proprietary license, source available
+Copyright (c) 2026 EdisonACDC. All rights reserved.
 
-Copyright (c) 2026 EdisonACDC
+This license applies to version 0.5.0 and to every later version.
+Versions up to and including 0.4.0 were published under the MIT License and stay
+under it: https://github.com/EdisonACDC/sonoff-dongle-panel/blob/c28619c/LICENSE
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+1. The source code is published so that anyone can read it and check what the app does.
+   This does not make it open source.
+2. You may install the official versions of the app in your own Home Assistant and use
+   them during the trial period, or with a license key issued by the author when the
+   version requires one. You may make the backup copies needed for that use.
+3. Without written permission from the author you may not copy, modify, redistribute or
+   sell the app or its code, nor remove or bypass the license check. The rights that the
+   law grants you, and those that the GitHub Terms of Service grant to GitHub users for
+   public repositories, are not affected.
+4. A license key is personal: do not publish it or share it.
+5. Third-party software included in the image, such as nginx, aiohttp and cryptography,
+   stays under its own licenses. SONOFF and SMLIGHT trademarks belong to their owners.
+6. The app is provided "as is", without warranties of any kind. To the extent permitted
+   by law, the author is not liable for damages arising from its use.

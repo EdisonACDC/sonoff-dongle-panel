@@ -12,3 +12,11 @@
 .bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft);font-weight:600}
 .warn{flex:none;margin:0;padding:10px 16px;font-weight:600;color:var(--off);background:var(--off-bg)}
 .framed iframe{flex:1;min-height:0;width:100%;border:0}
+.trial{margin:6px 0 0;font-size:14px}
+.trial a,.one p a{color:inherit}
+.license{display:block}
+.license h2{margin:8px 0 0;font-size:18px}
+.license form{display:grid;gap:8px;margin:0}
+.license label{font-weight:600}
+.license textarea{width:100%;box-sizing:border-box;padding:10px;font:14px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;resize:vertical;overflow-wrap:anywhere}
+.license .act{flex-wrap:wrap}
