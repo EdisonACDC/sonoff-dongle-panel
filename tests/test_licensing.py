@@ -106,6 +106,8 @@ def test_bad_keys(monkeypatch):
             {"iat": 5})),
     ]
     assert {reason(key) for key in bad} == {"invalid"}
+    monkeypatch.setattr(licensing, "REVOKED", frozenset({"T-1"}))
+    assert reason(key) == "revoked"
     monkeypatch.setattr(licensing, "PUBLIC_KEY", "")
     assert reason(key) == "unavailable"
 
@@ -432,8 +434,21 @@ def test_mail(folders):
         text = html.unescape(re.search(r'<textarea id="mail"[^>]*hidden[^>]*>(.*?)</textarea>', page, re.S)[1])
         head, body = text.split("\n\n")
         assert "keys+test@example.org" in head and subject in head and body == "\n".join(lines)
+        # The same e-mail, written in Gmail. It opens only with a click, in a new window
+        # that is not told the address of this page.
+        tag = re.search(r'<a [^>]*id="gmail"[^>]*>', page)[0]
+        assert 'target="_blank"' in tag and "noopener noreferrer" in tag
+        link = html.unescape(re.search(r'href="([^"]+)"', tag)[1])
+        parts = urlsplit(link)
+        assert parts[:3] == ("https", "mail.google.com", "/mail/")
+        assert "+" not in link and "%0D%0A" in link and link.isascii()
+        assert parse_qs(parts.query, strict_parsing=True, keep_blank_values=True) == {
+            "view": ["cm"], "fs": ["1"], "to": ["keys+test@example.org"],
+            "su": [subject], "body": ["\r\n".join(lines)],
+        }
+        assert page.count("mail.google.com") == 1
         # Outside the e-mail the code is not shown until the licence is active.
-        rest = re.sub(r"<textarea id=.mail.*?</textarea>|href=\"mailto:[^\"]+\"", "", page, flags=re.S)
+        rest = re.sub(r"<textarea id=.mail.*?</textarea>|href=\"(mailto:|https://mail.google)[^\"]+\"", "", page, flags=re.S)
         assert CODE not in rest
     # Accents and symbols of other texts would be encoded as well.
     assert pages.quote("è & à?", safe="") == "%C3%A8%20%26%20%C3%A0%3F"
@@ -442,10 +457,10 @@ def test_mail(folders):
 def test_mail_says_nothing_about_the_house(folders):
     dongle = discovery.Dongle("S1", "Secret-name", "192.168.1.10", brand=discovery.SMLIGHT)
     page = pages.license_page("it", INGRESS, keeper(folders, Clock()), dongle)
-    link, plain = pages.license_mail("it", CODE)
-    assert html.escape(link) in page and html.escape(plain) in page
+    link, gmail, plain = pages.license_mail("it", CODE)
+    assert all(html.escape(part) in page for part in (link, gmail, plain))
     for secret in ("Secret-name", "192.168", "ingress", INGRESS):
-        assert secret not in link and secret not in plain
+        assert secret not in link + gmail + plain
 
 
 def test_pages_in_every_language(folders):

@@ -65,15 +65,15 @@ rispettivi proprietari.
 - Si acquista su <https://ko-fi.com/edisonacdc>. Poi l'app prepara un'email con il codice già
   scritto: aggiungi il tuo nome e la invii tu. L'app non invia nulla da sola. Se l'email non si
   apre, c'è **Copia il testo**.
+- **Apri con Gmail** (dalla 0.5.5) prepara la stessa email in Gmail, nel browser. È pensato per
+  il computer. Se lo premi, indirizzo, oggetto e testo con il codice passano a Google già
+  all'apertura, prima dell'invio.
 - La chiave arriva per email, di solito entro 24 ore.
 - **Usa l'app per altri 3 giorni** compare a prova finita e si può usare una volta sola,
   mentre aspetti la chiave.
 - Una console già aperta, un aggiornamento o un backup non vengono mai interrotti.
-- **Nessuna telemetria**: la chiave si controlla in locale, nell'app. L'app scarica solo la
-  [lista delle licenze annullate](licenze-annullate.txt), senza inviare dati della licenza.
-- Se una licenza viene annullata, l'app lo mostra e torna alla prova. Se era un errore, la
-  licenza torna attiva da sola al controllo successivo. Se GitHub non risponde, non cambia
-  niente.
+- **Nessun server e nessuna telemetria**: la chiave viene controllata nell'app, senza
+  inviare dati.
 - Il codice, la data della prova e la licenza sono salvati nei dati dell'app e nella sua cartella di
   configurazione, quindi finiscono anche nei backup di Home Assistant. Se disinstalli
   l'app, i dati vengono cancellati ma la cartella resta, a meno che tu scelga di eliminarla.
@@ -148,15 +148,10 @@ dell'app.
   fa altre richieste. Il token resta nell'app: non viene inviato al browser o
   all'antenna, né scritto nei log.
 - **`app_config`** (dalla 0.5.0): l'app può scrivere nella propria cartella di
-  configurazione, solo per codice, data della prova, licenza e lista delle licenze annullate. Non vede
-  quelle delle altre app.
-- **Lista delle licenze annullate** (dalla 0.5.4): l'app la scarica in https da
-  `raw.githubusercontent.com` all'avvio e poi circa ogni 24 ore, a un orario casuale. È solo
-  una lettura: non invia codice, ID, nome o altri dati. Come per ogni download, GitHub vede
-  l'indirizzo internet da cui arriva la richiesta.
+  configurazione, solo per codice, data della prova e licenza. Non vede quelle delle altre app.
 - L'immagine dell'app si scarica da GitHub, che conta i download in modo anonimo.
-- In rete locale l'app contatta solo le antenne trovate, o quella scritta in `host`, sulla
-  porta web. Non usa mai le porte 6638 e 7638, riservate alla rete Zigbee.
+- L'app contatta solo le antenne trovate, o quella scritta in `host`, sulla porta
+  web. Non usa mai le porte 6638 e 7638, riservate alla rete Zigbee.
 - Mentre l'elenco è aperto, controlla se le antenne rispondono, al massimo ogni 15
   secondi. Alle SMLIGHT non invia richieste: prova solo ad aprire e chiudere il
   collegamento.
@@ -235,15 +230,14 @@ their respective owners.
 - You can buy it at <https://ko-fi.com/edisonacdc>. Then the app prepares an e-mail with the
   code already written: you add your name and send it. The app sends nothing by itself. If the
   e-mail does not open, use **Copy the text**.
+- **Open with Gmail** (from 0.5.5) prepares the same e-mail in Gmail, in the browser. It is
+  meant for computers. If you press it, address, subject and text with the code are passed to
+  Google as soon as it opens, before sending.
 - The key arrives by e-mail, usually within 24 hours.
 - **Use the app for 3 more days** appears when the trial has ended and works only once,
   while you wait for the key.
 - A console that is already open, an update or a backup is never interrupted.
-- **No telemetry**: the key is checked locally, inside the app. The app only downloads the
-  [list of revoked licenses](licenze-annullate.txt), without sending any license data.
-- If a license is revoked, the app says so and goes back to the trial. If it was a mistake, the
-  license becomes active again by itself at the next check. If GitHub does not answer, nothing
-  changes.
+- **No server and no telemetry**: the key is checked inside the app, without sending data.
 - The code, the trial date and the license are stored in the app's data and in its configuration
   folder, so they are also included in Home Assistant backups. Uninstalling the app deletes
   the data but keeps the folder, unless you choose to delete it. Reinstalling therefore does
@@ -318,15 +312,10 @@ restarted.
   no other request. The token stays in the app: it is never sent to the browser or
   the dongle, nor written to the logs.
 - **`app_config`** (from 0.5.0): the app can write to its own configuration folder, only for
-  the code, the trial date, the license and the list of revoked licenses. It cannot see
-  those of other apps.
-- **List of revoked licenses** (from 0.5.4): the app downloads it over https from
-  `raw.githubusercontent.com` when it starts and then about every 24 hours, at a random time.
-  It only reads: it sends no code, ID, name or other data. As with any download, GitHub sees
-  the internet address the request comes from.
+  the code, the trial date and the license. It cannot see those of other apps.
 - The app's image is downloaded from GitHub, which counts downloads anonymously.
-- On your network the app only contacts the dongles it found, or the one set in `host`, on
-  their web port. It never uses ports 6638 and 7638, which belong to the Zigbee network.
+- The app only contacts the dongles it found, or the one set in `host`, on their web
+  port. It never uses ports 6638 and 7638, which belong to the Zigbee network.
 - While the list is open, it checks whether the dongles respond, at most every 15
   seconds. It sends no request to SMLIGHT dongles: it only tries to open and close a
   connection.

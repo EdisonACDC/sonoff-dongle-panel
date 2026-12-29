@@ -1,6 +1,4 @@
-"""Trial period and licence. The key is checked here, offline: nothing is sent.
-
-The list of revoked licences is downloaded by revocation.py and kept here.
+"""Trial period and licence. Everything is checked here, offline: nothing is sent.
 
 A key is "DP2.<payload>.<signature>", in base64url without "=". The signature is
 Ed25519 over the ASCII bytes of "DP2.<payload>". It is valid for one instance of the
@@ -33,7 +31,7 @@ ENFORCED = False
 
 # Public key that verifies the licences: 32 bytes in base64url. It is not a secret.
 PUBLIC_KEY = "lRFyF99IXhZGLmNE8G2MfwEDrm55d9siUnYILFjZM7g"
-# IDs of the licences that are no longer valid, besides those in the public list.
+# IDs of the licences that are no longer valid.
 REVOKED: frozenset[str] = frozenset()
 
 DAY = 86400
@@ -50,7 +48,6 @@ FOLDERS = (Path("/data"), Path("/config"))
 BASE64URL_RE = re.compile(r"[A-Za-z0-9_-]+")
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # of the instance codes: no I, L, O, U
 CODE_RE = re.compile(f"[{ALPHABET}]{{4}}(-[{ALPHABET}]{{4}}){{2}}")
-ID_RE = re.compile(r"[0-9a-f]{10}")  # as the generator makes them
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 INVISIBLE = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff"))
 
@@ -103,16 +100,8 @@ def clean(key: str) -> str:
     return "".join(key.translate(INVISIBLE).split())
 
 
-def parse_revoked(text: str) -> frozenset[str]:
-    """IDs separated by commas, spaces or new lines. One wrong word refuses them all."""
-    ids = frozenset(filter(None, re.split(r"[\s,]+", text.lower())))
-    if not all(map(ID_RE.fullmatch, ids)):
-        raise ValueError("not a list of IDs")
-    return ids
-
-
 def verify(key: str) -> License:
-    """Return the licence, or raise InvalidKey. The caller checks instance and revocation."""
+    """Return the licence, or raise InvalidKey. The instance is checked by the caller."""
     if not PUBLIC_KEY:
         raise InvalidKey("unavailable")
     if len(key) > MAX_KEY:
@@ -140,6 +129,8 @@ def verify(key: str) -> License:
     name = "".join(c for c in name if unicodedata.category(c)[0] != "C").strip()
     if not license_id.strip() or not name:
         raise InvalidKey("invalid")
+    if license_id in REVOKED:
+        raise InvalidKey("revoked")
     return License(license_id, name[:200], issued, instance)
 
 
@@ -159,7 +150,6 @@ class Status:
     days: int = 0  # still available, the current one included
     name: str = ""
     issued: date | None = None
-    revoked: bool = False  # there is a licence, but it was revoked
 
 
 class Keeper:
@@ -178,10 +168,8 @@ class Keeper:
         self._grace: float | None = None
         self._key = ""
         self.code = ""  # of this instance
-        self._found: License | None = None  # the one kept, even if revoked
-        self._other = False  # the key kept is for another instance
-        self._revoked: frozenset[str] = frozenset()  # the last good public list
-        self._turn = 0  # how many times it changed: the higher is the newer
+        self.license: License | None = None
+        self.problem = ""  # why the key kept is not accepted: revoked or other
         self._hands_off = False  # the files exist but cannot be read: do not replace them
         self.reliable = True
         self._ticked = steady()
@@ -215,7 +203,6 @@ class Keeper:
                 self._start = min(filter(None, (self._start, start)), default=None)
                 self._seen = max(filter(None, (self._seen, seen)), default=None)
                 self._grace = min(filter(None, (self._grace, grace)), default=None)
-            self._load_revoked(data.get("revoked"))
             if valid_code(data.get("instance")):
                 codes.add(data["instance"])
             if isinstance(data.get("license"), str):
@@ -223,43 +210,10 @@ class Keeper:
         self._hands_off = unreadable and not found
         self._choose(sorted(codes), keys)
 
-    def _load_revoked(self, kept) -> None:
-        try:
-            turn, ids = kept["turn"], parse_revoked(kept["ids"])
-        except (KeyError, TypeError, AttributeError, ValueError):
-            return  # never saved, or damaged
-        if type(turn) is int and turn > self._turn:
-            self._turn, self._revoked = turn, ids
-
-    def _is_revoked(self, found: License) -> bool:
-        return found.id in REVOKED or found.id.lower() in self._revoked
-
-    @property
-    def license(self) -> License | None:
-        """The licence, only while it is valid."""
-        return None if self._found and self._is_revoked(self._found) else self._found
-
-    @property
-    def problem(self) -> str:
-        """Why the key kept is not accepted: revoked or other."""
-        if self._found and self._is_revoked(self._found):
-            return "revoked"
-        return "other" if self._other else ""
-
-    def set_revoked(self, ids: frozenset[str]) -> None:
-        """Use a new public list. The key stays, so a licence can become active again."""
-        if ids == self._revoked:
-            return
-        before = self.problem
-        self._turn, self._revoked = self._turn + 1, ids
-        self._save()
-        if self.problem != before:
-            LOG.info("The licence was %s", self.problem or "activated again")
-
     def _choose(self, codes: list[str], keys: list[str]) -> None:
         """Pick code and licence, always the same ones whatever the order of the files.
 
-        If the codes differ, the one with a valid licence wins, then a revoked one.
+        If the codes differ, the one with a valid licence wins.
         """
         good = []
         for key in keys:
@@ -267,19 +221,18 @@ class Keeper:
                 continue  # nothing, or a key of the old kind: back to the trial
             try:
                 good.append((verify(key), key))
-            except InvalidKey:
+            except InvalidKey as err:
                 self._key = self._key or key  # a later version may accept it
-        good.sort(
-            key=lambda pair: (
-                self._is_revoked(pair[0]), pair[0].instance, pair[0].issued, pair[0].id
-            )
-        )
+                if str(err) == "revoked":
+                    self.problem = "revoked"
+        good.sort(key=lambda pair: (pair[0].instance, pair[0].issued, pair[0].id))
         for found, key in good:
             if found.instance in codes:
-                self._found, self._key, self.code = found, key, found.instance
+                self.license, self._key, self.code = found, key, found.instance
+                self.problem = ""
                 return
         if good:
-            self._key, self._other = good[0][1], True
+            self._key, self.problem = good[0][1], "other"
         self.code = codes[0] if codes else new_code()
 
     def _save(self) -> bool:
@@ -290,8 +243,6 @@ class Keeper:
         data = {
             **self._others, self._section: times,
             "instance": self.code, "license": self._key,
-            # One line of text: it takes less room than a list.
-            "revoked": {"turn": self._turn, "ids": " ".join(sorted(self._revoked))},
         }
         text = json.dumps(data, indent=1)
         written = 0
@@ -344,14 +295,14 @@ class Keeper:
     @property
     def status(self) -> Status:
         self.tick()
-        if found := self.license:
+        if self.license:
+            found = self.license
             return Status("licensed", name=found.name, issued=found.issued)
-        revoked = self.problem == "revoked"
         if days := self._left(self._start, TRIAL_DAYS):
-            return Status("trial", min(days, TRIAL_DAYS), revoked=revoked)
+            return Status("trial", min(days, TRIAL_DAYS))
         if self._grace is not None and (days := self._left(self._grace, GRACE_DAYS)):
-            return Status("grace", min(days, GRACE_DAYS), revoked=revoked)
-        return Status("ended", revoked=revoked)
+            return Status("grace", min(days, GRACE_DAYS))
+        return Status("ended")
 
     @property
     def grace_available(self) -> bool:
@@ -365,11 +316,9 @@ class Keeper:
     def enter(self, key: str) -> License:
         """Keep a valid key, or raise InvalidKey and change nothing."""
         found = verify(key)
-        if self._is_revoked(found):
-            raise InvalidKey("revoked")
         if found.instance != self.code:
             raise InvalidKey("other")
-        self._found, self._key, self._other = found, clean(key), False
+        self.license, self._key, self.problem = found, clean(key), ""
         self._save()
         LOG.info("Licence accepted")
         return found

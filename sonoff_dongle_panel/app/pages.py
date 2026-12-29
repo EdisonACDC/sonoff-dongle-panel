@@ -17,8 +17,9 @@ TEXTS = {
         "step2": "Prepara l'email",
         "step2_text": "Oggetto e testo sono già pronti: aggiungi il tuo nome e premi Invia. L'app non invia nulla da sola.",
         "mail_open": "Apri l'email",
+        "mail_gmail": "Apri con Gmail",
         "mail_copy": "Copia il testo",
-        "mail_help": "Non si apre? Copia il testo e incollalo in una nuova email.",
+        "mail_help": "Gmail si apre nel browser: è pensato per il computer. Non si apre? Copia il testo e incollalo in una nuova email.",
         "mail_copied": "Testo copiato: indirizzo, oggetto e messaggio.",
         "mail_manual": "Copia non riuscita. Il testo è selezionato: copialo a mano.",
         "mail_wait": "La chiave arriva per email, di solito entro 24 ore.",
@@ -31,7 +32,6 @@ TEXTS = {
         "license_label": "Incolla qui tutta la chiave, da DP2 fino alla fine.",
         "license_invalid": "Chiave non valida. Copiala tutta, da DP2 fino alla fine.",
         "license": "Licenza",
-        "plan_revoked": "Licenza annullata",
         "plan_licensed": "Licenza attiva",
         "plan_licensed_text": "Licenza di {name}, rilasciata il {date}.",
         "plan_trial": "Prova in corso",
@@ -51,8 +51,7 @@ TEXTS = {
         "license_paid": "Usa l'app per altri 3 giorni",
         "license_paid_text": "Hai già pagato? Continua mentre aspetti la chiave. Vale una volta sola e non invia dati a nessuno.",
         "license_save": "Attiva licenza",
-        "license_offline": "La chiave si controlla in locale, nell'app. L'app scarica da GitHub solo la"
-        " lista delle licenze annullate, senza inviare dati della licenza.",
+        "license_offline": "Il controllo avviene nell'app, senza inviare dati.",
         "license_help": "Serve aiuto? Scrivimi su Ko-fi",
         "license_thanks": "Grazie! Puoi usare tutte le console.",
         "license_revoked": "Questa licenza è stata annullata. Se pensi sia un errore, scrivimi.",
@@ -143,8 +142,9 @@ TEXTS = {
         "step2": "Prepare the e-mail",
         "step2_text": "Subject and text are ready: add your name and press Send. The app sends nothing by itself.",
         "mail_open": "Open the e-mail",
+        "mail_gmail": "Open with Gmail",
         "mail_copy": "Copy the text",
-        "mail_help": "Does it not open? Copy the text and paste it into a new e-mail.",
+        "mail_help": "Gmail opens in the browser: it is meant for computers. Does it not open? Copy the text and paste it into a new e-mail.",
         "mail_copied": "Text copied: address, subject and message.",
         "mail_manual": "Could not copy. The text is selected: copy it by hand.",
         "mail_wait": "The key arrives by e-mail, usually within 24 hours.",
@@ -157,7 +157,6 @@ TEXTS = {
         "license_label": "Paste the whole key here, from DP2 to the end.",
         "license_invalid": "Key not valid. Copy all of it, from DP2 to the end.",
         "license": "License",
-        "plan_revoked": "License revoked",
         "plan_licensed": "License active",
         "plan_licensed_text": "License of {name}, issued on {date}.",
         "plan_trial": "Trial in progress",
@@ -177,8 +176,7 @@ TEXTS = {
         "license_paid": "Use the app for 3 more days",
         "license_paid_text": "Already paid? Carry on while you wait for the key. It works only once and sends no data to anyone.",
         "license_save": "Activate license",
-        "license_offline": "The key is checked locally, inside the app. The app only downloads the list"
-        " of revoked licenses from GitHub, without sending any license data.",
+        "license_offline": "The check is done inside the app, without sending any data.",
         "license_help": "Need help? Write to me on Ko-fi",
         "license_thanks": "Thank you! You can use all the consoles.",
         "license_revoked": "This license has been revoked. If you think it is a mistake, write to me.",
@@ -266,8 +264,9 @@ TEXTS = {
         "step2": "E-Mail vorbereiten",
         "step2_text": "Betreff und Text sind fertig: Ergänze deinen Namen und tippe auf Senden. Die App sendet nichts von selbst.",
         "mail_open": "E-Mail öffnen",
+        "mail_gmail": "Mit Gmail öffnen",
         "mail_copy": "Text kopieren",
-        "mail_help": "Sie öffnet sich nicht? Kopiere den Text und füge ihn in eine neue E-Mail ein.",
+        "mail_help": "Gmail öffnet sich im Browser: Das ist für Computer gedacht. Sie öffnet sich nicht? Kopiere den Text und füge ihn in eine neue E-Mail ein.",
         "mail_copied": "Text kopiert: Adresse, Betreff und Nachricht.",
         "mail_manual": "Kopieren fehlgeschlagen. Der Text ist markiert: Kopiere ihn von Hand.",
         "mail_wait": "Der Schlüssel kommt per E-Mail, normalerweise innerhalb von 24 Stunden.",
@@ -280,7 +279,6 @@ TEXTS = {
         "license_label": "Füge hier den ganzen Schlüssel ein, von DP2 bis zum Ende.",
         "license_invalid": "Schlüssel ungültig. Kopiere ihn vollständig, von DP2 bis zum Ende.",
         "license": "Lizenz",
-        "plan_revoked": "Lizenz widerrufen",
         "plan_licensed": "Lizenz aktiv",
         "plan_licensed_text": "Lizenz von {name}, ausgestellt am {date}.",
         "plan_trial": "Testphase läuft",
@@ -300,8 +298,7 @@ TEXTS = {
         "license_paid": "App weitere 3 Tage nutzen",
         "license_paid_text": "Schon bezahlt? Mach weiter, während du auf den Schlüssel wartest. Das geht nur einmal und sendet keine Daten.",
         "license_save": "Lizenz aktivieren",
-        "license_offline": "Der Schlüssel wird lokal in der App geprüft. Die App lädt nur die Liste der"
-        " widerrufenen Lizenzen von GitHub, ohne Lizenzdaten zu senden.",
+        "license_offline": "Die Prüfung erfolgt in der App, ohne Daten zu senden.",
         "license_help": "Brauchst du Hilfe? Schreib mir auf Ko-fi",
         "license_thanks": "Danke! Du kannst alle Konsolen nutzen.",
         "license_revoked": "Diese Lizenz wurde widerrufen. Falls das ein Irrtum ist, schreib mir.",
@@ -539,18 +536,12 @@ def license_plan(lang: str, status: licensing.Status) -> dict:
         # The name comes last: whatever it contains is not replaced again.
         line = line.replace("{date}", status.issued.strftime(DATES[lang]))
         line = line.replace("{name}", status.name)
-    title = text[f"plan_{kind}"]
-    note = "" if licensing.ENFORCED or kind == "licensed" else text["plan_preview"]
-    if status.revoked:
-        # Why the licence is gone comes first, then what is still available.
-        note = f"{title}. {line} {note}".strip()
-        title, line = text["plan_revoked"], text["license_revoked"]
     return {
         "kind": kind,
         "badge": {"licensed": "✓", "ended": "!"}.get(kind, str(status.days)),
-        "title": title,
+        "title": text[f"plan_{kind}"],
         "text": line,
-        "note": note,
+        "note": "" if licensing.ENFORCED or kind == "licensed" else text["plan_preview"],
         "button": text["plan_button_licensed" if kind == "licensed" else "plan_button"],
         # Only the trial has a bar: days left, out of ten.
         "left": status.days if kind == "trial" else 0,
@@ -575,23 +566,27 @@ def license_box(plan: dict, url: str = "") -> str:
     )
 
 
-def license_mail(lang: str, code: str) -> tuple[str, str]:
-    """The e-mail that asks for a key: as a link, and as text to copy.
+def license_mail(lang: str, code: str) -> tuple[str, str, str]:
+    """The e-mail that asks for a key: as a link, for Gmail in the browser, and as text.
 
     The code is the only data in it. The customer sends it: the app never does.
     """
     text = TEXTS[lang]
     subject = text["mail_subject"].replace("{code}", code)
     body = text["mail_body"].replace("{code}", code)
-    # RFC 6068: spaces as %20, new lines as %0D%0A.
-    link = (
-        f"mailto:{quote(LICENSE_EMAIL, safe='@')}?subject={quote(subject, safe='')}"
-        f"&body={quote(body.replace(chr(10), chr(13) + chr(10)), safe='')}"
+    # RFC 6068: spaces as %20, new lines as %0D%0A. Gmail reads them the same way.
+    address = quote(LICENSE_EMAIL, safe="@")
+    subject_part = quote(subject, safe="")
+    body_part = quote(body.replace("\n", "\r\n"), safe="")
+    link = f"mailto:{address}?subject={subject_part}&body={body_part}"
+    gmail = (
+        f"https://mail.google.com/mail/?view=cm&fs=1&to={address}"
+        f"&su={subject_part}&body={body_part}"
     )
     plain = (
         f"{text['mail_to']}: {LICENSE_EMAIL}\n{text['mail_subject_label']}: {subject}\n\n{body}"
     )
-    return link, plain
+    return link, gmail, plain
 
 
 LICENSE_SCRIPT = """<script>const url=%s,errors=%s,copyTexts=%s,note=document.getElementById("error");
@@ -638,9 +633,8 @@ def license_page(
                 '<button class="btn alt" type="button" id="paid">'
                 f'{text["license_paid"]}</button>'
             )
-        link, plain = license_mail(lang, keeper.code)
-        # A revoked licence is already explained in the box above.
-        warning = text["license_other"] if keeper.problem == "other" else ""
+        link, gmail, plain = license_mail(lang, keeper.code)
+        warning = text["license_" + keeper.problem] if keeper.problem else ""
         steps = (
             f'<ol class="steps"><li class="card"><h2>{text["step1"]}</h2>'
             f'<p>{text["step1_text"]}</p>'
@@ -649,6 +643,8 @@ def license_page(
             # A new window: the phone apps hand it over to the system, also from Ingress.
             f'<div class="act"><a class="btn" id="write" href="{html.escape(link)}" {outside}>'
             f'{text["mail_open"]}</a>'
+            f'<a class="btn alt" id="gmail" href="{html.escape(gmail)}" {outside}>'
+            f'{text["mail_gmail"]}</a>'
             f'<button class="btn alt" type="button" id="copy">{text["mail_copy"]}</button></div>'
             f'<p class="note">{text["mail_help"]}</p>'
             f'<textarea id="mail" rows="7" readonly hidden aria-label="{text["mail_copy"]}">'

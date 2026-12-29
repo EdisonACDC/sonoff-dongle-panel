@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.5
+
+Versione sperimentale / Experimental version
+
+**Italiano**
+
+- "Apri con Gmail" al passo 2 della pagina "Licenza": prepara la stessa email in Gmail, nel browser del computer. La invii tu
+- Tolta la lista delle licenze annullate della 0.5.4: l'app non scarica più niente da GitHub per le licenze
+- La licenza resta attiva e vale per un solo Home Assistant, come prima
+- Per ora non si blocca niente
+
+**English**
+
+- "Open with Gmail" in step 2 of the "License" page: it prepares the same e-mail in Gmail, in the computer's browser. You send it
+- Removed the list of revoked licenses added in 0.5.4: the app no longer downloads anything from GitHub for licenses
+- Your license stays active and is valid for one Home Assistant only, as before
+- Nothing is locked for now
+
 ## 0.5.4
 
 Versione sperimentale / Experimental version

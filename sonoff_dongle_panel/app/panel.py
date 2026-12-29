@@ -28,7 +28,6 @@ import discovery
 import licensing
 import pages
 import relay
-import revocation
 import smlight
 import sonoff
 from discovery import Dongle, Registry, follow_discovery
@@ -692,7 +691,6 @@ async def run() -> int:
             asyncio.create_task(nginx.wait(), name="nginx"),
             asyncio.create_task(panel.track(), name="tracker"),
             asyncio.create_task(panel.keep_time(), name="licence"),
-            asyncio.create_task(revocation.follow(panel.keeper), name="revoked list"),
         ]
         if options.logins:
             LOG.warning("Automatic login is on: administrators enter without password")
