@@ -14,7 +14,8 @@ under it: https://github.com/EdisonACDC/sonoff-dongle-panel/blob/c28619c/LICENSE
    sell the app or its code, nor remove or bypass the license check. The rights that the
    law grants you, and those that the GitHub Terms of Service grant to GitHub users for
    public repositories, are not affected.
-4. A license key is personal: do not publish it or share it.
+4. A license key is personal and valid for one Home Assistant instance: do not publish it
+   or share it.
 5. Third-party software included in the image, such as nginx, aiohttp and cryptography,
    stays under its own licenses. SONOFF and SMLIGHT trademarks belong to their owners.
 6. The app is provided "as is", without warranties of any kind. To the extent permitted

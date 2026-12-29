@@ -59,7 +59,10 @@ rispettivi proprietari.
 ### Prova e licenza
 
 - Un riquadro sopra l'elenco dice se la prova è in corso, se è finita o se la licenza è
-  attiva. **Ottieni la licenza** apre la pagina per acquistarla e inserirla, in 3 passi.
+  attiva. **Ottieni la licenza** apre la pagina per acquistarla e inserirla, in 4 passi.
+- **Ogni licenza vale per un solo Home Assistant**, riconosciuto da un codice casuale come
+  `0123-4567-89AS`. Il codice non contiene dati della casa o della rete e non viene inviato
+  da solo: lo copi tu nel messaggio quando acquisti.
 - Si acquista su <https://ko-fi.com/edisonacdc>. La chiave arriva per email, di solito
   entro 24 ore.
 - **Usa l'app per altri 3 giorni** compare a prova finita e si può usare una volta sola,
@@ -67,10 +70,13 @@ rispettivi proprietari.
 - Una console già aperta, un aggiornamento o un backup non vengono mai interrotti.
 - **Nessun server e nessuna telemetria**: la chiave viene controllata nell'app, senza
   inviare dati.
-- La data della prova e la licenza sono salvate nei dati dell'app e nella sua cartella di
+- Il codice, la data della prova e la licenza sono salvati nei dati dell'app e nella sua cartella di
   configurazione, quindi finiscono anche nei backup di Home Assistant. Se disinstalli
   l'app, i dati vengono cancellati ma la cartella resta, a meno che tu scelga di eliminarla.
-  Reinstallando, la prova quindi non riparte e la licenza non si perde.
+  Reinstallando, la prova quindi non riparte e codice e licenza non si perdono.
+- Se elimini anche la cartella, il codice cambia e la chiave non vale più. Se passi a un
+  computer nuovo, ripristina un backup di Home Assistant che comprende l'app: codice e
+  licenza restano gli stessi.
 
 ### Installazione
 
@@ -138,7 +144,7 @@ dell'app.
   fa altre richieste. Il token resta nell'app: non viene inviato al browser o
   all'antenna, né scritto nei log.
 - **`app_config`** (dalla 0.5.0): l'app può scrivere nella propria cartella di
-  configurazione, solo per la data della prova e la licenza. Non vede quelle delle altre app.
+  configurazione, solo per codice, data della prova e licenza. Non vede quelle delle altre app.
 - L'immagine dell'app si scarica da GitHub, che conta i download in modo anonimo.
 - L'app contatta solo le antenne trovate, o quella scritta in `host`, sulla porta
   web. Non usa mai le porte 6638 e 7638, riservate alla rete Zigbee.
@@ -214,17 +220,23 @@ their respective owners.
 ### Trial and license
 
 - A box above the list tells whether the trial is in progress, has ended or the license is
-  active. **Get the license** opens the page to buy it and enter it, in 3 steps.
+  active. **Get the license** opens the page to buy it and enter it, in 4 steps.
+- **Each license is valid for one Home Assistant only**, recognised by a random code such as
+  `0123-4567-89AS`. The code contains no data about your home or network and is not sent by
+  itself: you copy it into the message when you buy.
 - You can buy it at <https://ko-fi.com/edisonacdc>. The key arrives by e-mail, usually
   within 24 hours.
 - **Use the app for 3 more days** appears when the trial has ended and works only once,
   while you wait for the key.
 - A console that is already open, an update or a backup is never interrupted.
 - **No server and no telemetry**: the key is checked inside the app, without sending data.
-- The trial date and the license are stored in the app's data and in its configuration
+- The code, the trial date and the license are stored in the app's data and in its configuration
   folder, so they are also included in Home Assistant backups. Uninstalling the app deletes
   the data but keeps the folder, unless you choose to delete it. Reinstalling therefore does
-  not restart the trial and does not lose the license.
+  not restart the trial and does not lose the code or the license.
+- If you delete the folder too, the code changes and the key is no longer valid. If you move to
+  a new computer, restore a Home Assistant backup that includes the app: code and license stay
+  the same.
 
 ### Installation
 
@@ -292,7 +304,7 @@ restarted.
   no other request. The token stays in the app: it is never sent to the browser or
   the dongle, nor written to the logs.
 - **`app_config`** (from 0.5.0): the app can write to its own configuration folder, only for
-  the trial date and the license. It cannot see those of other apps.
+  the code, the trial date and the license. It cannot see those of other apps.
 - The app's image is downloaded from GitHub, which counts downloads anonymously.
 - The app only contacts the dongles it found, or the one set in `host`, on their web
   port. It never uses ports 6638 and 7638, which belong to the Zigbee network.

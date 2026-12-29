@@ -224,9 +224,10 @@ def test_list_items():
     assert three["open"] == f"{INGRESS}/d/{slzb.id}/"
     assert two["photo"] == INGRESS + "/images/slzb-mr3.webp?v=1"
     name = "</script><b>{date}<img src=x>"
-    status = licensing.Status("licensed", name=name, issued=date(2026, 12, 29))
+    status = licensing.Status("licensed", name=name, issued=date(2026, 12, 29), code="0123-4567-89AS")
     plan = pages.license_plan("it", status)
     assert plan["text"] == f"Licenza di {name}, rilasciata il 29/12/2026."
+    assert plan["note"] == "Codice di questo Home Assistant: 0123-4567-89AS"
     # Names from the network can neither close the script nor add elements.
     page = pages.list_page("it", INGRESS, [two], plan)
     assert "<b>" not in page and "<img" not in page and page.count("</script>") == 1

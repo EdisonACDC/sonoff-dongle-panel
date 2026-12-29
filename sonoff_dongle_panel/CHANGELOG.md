@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.5.2
+
+Versione sperimentale / Experimental version
+
+**Italiano**
+
+- **Ogni licenza vale per un solo Home Assistant**, riconosciuto da un codice casuale. Il codice resta con riavvio, aggiornamento e reinstallazione, se non elimini la cartella di configurazione dell'app
+- Pagina "Licenza" in 4 passi: copia il codice, acquista, aspetta la chiave, inseriscila
+- Una chiave di un altro Home Assistant viene rifiutata con un messaggio chiaro
+- Nuovo formato delle chiavi, `DP2`. Quelle `DP1` non sono più accettate: erano solo di prova
+- La licenza attiva mostra anche il codice
+- Per ora non si blocca niente
+
+**English**
+
+- **Each license is valid for one Home Assistant only**, recognised by a random code. The code stays after a restart, an update or a reinstallation, unless you delete the app's configuration folder
+- "License" page in 4 steps: copy the code, buy, wait for the key, enter it
+- A key of another Home Assistant is refused with a clear message
+- New key format, `DP2`. `DP1` keys are no longer accepted: they were only for testing
+- The active license also shows the code
+- Nothing is locked for now
+
 ## 0.5.1
 
 Versione sperimentale / Experimental version

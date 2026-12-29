@@ -1,5 +1,5 @@
 name: Zigbee Dongle Panel
-version: "0.5.1"
+version: "0.5.2"
 slug: sonoff_dongle_panel
 description: >-
   Your network Zigbee dongles in one place, with the SONOFF and SMLIGHT web consoles.
@@ -14,7 +14,7 @@ homeassistant: "2026.12.0"
 init: false
 startup: application
 boot: auto
-# Only this app's own folder: it keeps the trial date and the licence.
+# Only this app's own folder: it keeps the instance code, the trial date and the licence.
 map:
   - type: app_config
     read_only: false

@@ -17,7 +17,8 @@ import pages
 DAY = licensing.DAY
 NOW = licensing.CLOCK_START + 100 * DAY
 PRIVATE = Ed25519PrivateKey.generate()
-GOOD = {"v": 1, "id": "T-1", "name": "Ada", "iat": "2027-01-05"}
+CODE, OTHER = "0123-4567-89AS", "5EWG-BF94-D5B7"
+GOOD = {"v": 2, "id": "T-1", "name": "Ada", "iat": "2027-01-05", "inst": CODE}
 ISSUED = date(2027, 1, 5)
 
 
@@ -25,14 +26,15 @@ def b64(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
 
 
-def sign(payload, private=PRIVATE) -> str:
+def sign(payload, private=PRIVATE, kind="DP2") -> str:
     raw = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
-    text = "DP1." + b64(raw)
+    text = f"{kind}." + b64(raw)
     return f"{text}.{b64(private.sign(text.encode()))}"
 
 
 @pytest.fixture(autouse=True)
 def public_key(monkeypatch):
+    monkeypatch.setattr(licensing, "new_code", lambda: CODE)
     raw = PRIVATE.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
     monkeypatch.setattr(licensing, "PUBLIC_KEY", b64(raw))
 
@@ -73,7 +75,7 @@ def test_published_settings(monkeypatch):
 
 def test_good_keys():
     key = sign(GOOD)
-    assert licensing.verify(key) == licensing.License("T-1", "Ada", ISSUED)
+    assert licensing.verify(key) == licensing.License("T-1", "Ada", ISSUED, CODE)
     broken = "\r\n ".join(key[i:i + 20] for i in range(0, len(key), 20))
     assert licensing.verify(f"\ufeff {broken}\u200b\n").name == "Ada"
     raw = json.dumps({**GOOD, "name": "Zoë 李"}, ensure_ascii=False).encode()
@@ -86,14 +88,16 @@ def test_bad_keys(monkeypatch):
     head, payload, signature = key.split(".")
     other = b64(json.dumps({**GOOD, "name": "Eve"}).encode())
     bad = [
-        "", "DP1", "DP1..", "x" * 5000, f"DP2.{payload}.{signature}", key + ".x", key + "=",
+        "", "DP2", "DP2..", "x" * 5000, f"DP3.{payload}.{signature}", f"DP1.{payload}.{signature}",
+        sign(GOOD, kind="DP1"), sign({**GOOD, "v": 1}, kind="DP1"), key + ".x", key + "=",
         f"{head}.{other}.{signature}", f"{head}.{payload}.{b64(bytes(64))}",
         f"{head}.{payload}.{signature[:-4]}", f"{head}.{payload}.é", key.lower(),
         sign(GOOD, Ed25519PrivateKey.generate()),
         sign(b"[]"), sign(b"{"), sign(b"\xff"), sign(b"[" * 2000),
         *(sign({k: v for k, v in GOOD.items() if k != gone}) for gone in GOOD),
         *(sign({**GOOD, **change}) for change in (
-            {"v": 2}, {"v": True}, {"v": "1"}, {"id": ""}, {"id": 7}, {"name": " "},
+            {"v": 1}, {"v": 2.0}, {"v": "2"}, {"inst": None}, {"inst": "0123-4567-89AB"},
+            {"inst": CODE.lower()}, {"inst": CODE.replace("-", "")}, {"id": ""}, {"id": 7}, {"name": " "},
             {"name": "\u202e"}, {"name": None}, {"iat": "2027-02-30"}, {"iat": "20270105"},
             {"iat": 5})),
     ]
@@ -157,7 +161,9 @@ def test_clock_going_back_never_gives_more_days(folders):
 def test_clock_not_set_yet(folders):
     clock = Clock(1000.0)
     kept = keeper(folders, clock)
-    assert kept.status.days == 10 and not (folders[0] / licensing.FILE_NAME).exists()
+    stored = json.loads((folders[0] / licensing.FILE_NAME).read_text())
+    assert kept.status.days == 10 and stored["preview"]["start"] is None
+    assert stored["instance"] == CODE  # the code does not need the clock
     clock.now = NOW
     assert kept.status.days == 10
     clock.wait(10 * DAY)
@@ -183,16 +189,125 @@ def test_licence_is_kept(folders, monkeypatch):
     clock = Clock()
     kept = keeper(folders, clock)
     with pytest.raises(licensing.InvalidKey):
-        kept.enter("DP1.x.y")
+        kept.enter("DP2.x.y")
     assert kept.license is None
     kept.enter(" " + sign(GOOD) + "\n")
     clock.wait(400 * DAY)
     for gone in folders:
         (gone / licensing.FILE_NAME).unlink()
-        assert keeper(folders, clock).status == licensing.Status("licensed", name="Ada", issued=ISSUED)
+        assert keeper(folders, clock).status == licensing.Status("licensed", name="Ada", issued=ISSUED, code=CODE)
     monkeypatch.setattr(licensing, "REVOKED", frozenset({"T-1"}))
     kept = keeper(folders, clock)
-    assert kept.revoked and kept.status.kind == "ended"
+    assert kept.problem == "revoked" and kept.status.kind == "ended"
+
+
+def write(folder, code, key="", **times):
+    data = {"preview": {"start": NOW, "seen": NOW, "grace": None, **times}, "license": key}
+    if code:
+        data["instance"] = code
+    (folder / licensing.FILE_NAME).write_text(json.dumps(data))
+
+
+def stored(folder):
+    return json.loads((folder / licensing.FILE_NAME).read_text())
+
+
+def test_instance_code(monkeypatch):
+    for code in (CODE, "ZZZZ-ZZZZ-ZZZ7", OTHER):
+        assert licensing.valid_code(code)
+    for code in ("0123-4567-89AT", "1023-4567-89AS", "0123-4567-89as", "0123456789AS", "", None, 7,
+                 "OIL0-4567-89AS", CODE + "\n"):
+        assert not licensing.valid_code(code)
+    monkeypatch.undo()
+    made = {licensing.new_code() for _ in range(500)}
+    assert len(made) == 500 and all(map(licensing.valid_code, made))
+
+
+def test_code_survives_restart_and_reinstall(folders, monkeypatch):
+    monkeypatch.undo()  # real random codes
+    clock = Clock()
+    code = keeper(folders, clock).code
+    assert licensing.valid_code(code)
+    assert [stored(f)["instance"] for f in folders] == [code] * 2
+    assert keeper(folders, clock).code == code
+    (folders[0] / licensing.FILE_NAME).unlink()
+    assert keeper(folders, clock).code == code == stored(folders[0])["instance"]
+    for folder in folders:
+        (folder / licensing.FILE_NAME).unlink()
+    assert keeper(folders, clock).code != code  # everything deleted: a new instance
+
+
+def test_key_of_another_instance(folders):
+    clock = Clock()
+    kept = keeper(folders, clock)
+    with pytest.raises(licensing.InvalidKey, match="other"):
+        kept.enter(sign({**GOOD, "inst": OTHER}))
+    assert kept.license is None and kept.status.kind == "trial"
+    kept.enter(sign(GOOD))
+    # The file of this instance copied to another one: checked again when starting.
+    key = stored(folders[0])["license"]
+    for folder in folders:
+        write(folder, OTHER, key)
+    kept = keeper(folders, clock)
+    assert kept.license is None and kept.problem == "other" and kept.code == OTHER
+    page = pages.license_page("it", INGRESS, kept, None)
+    assert "Questa chiave è per un altro Home Assistant. Controlla il codice al passo 1." in page
+    kept.enter(sign({**GOOD, "inst": OTHER}))
+    assert kept.status.kind == "licensed" and not kept.problem
+
+
+def test_different_codes_in_the_two_files(folders):
+    clock = Clock()
+    for one, two in (folders, folders[::-1]):
+        # Without a licence the choice does not depend on which file has which code.
+        write(one, CODE)
+        write(two, OTHER)
+        assert keeper(folders, clock).code == CODE
+        assert [stored(f)["instance"] for f in folders] == [CODE] * 2
+        # A valid licence is never lost, wherever it is.
+        for key_in, empty in ((one, two), (two, one)):
+            write(key_in, OTHER, sign({**GOOD, "inst": OTHER}))
+            write(empty, CODE)
+            kept = keeper(folders, clock)
+            assert kept.code == OTHER and kept.status.kind == "licensed"
+        write(one, OTHER)  # code and key apart
+        write(two, CODE, sign({**GOOD, "inst": OTHER}))
+        assert keeper(folders, clock).status.kind == "licensed"
+        write(one, OTHER, sign({**GOOD, "inst": OTHER, "id": "T-2"}))  # both valid
+        write(two, CODE, sign(GOOD))
+        assert keeper(folders, clock).code == CODE
+
+
+def test_update_from_a_dp1_key(folders):
+    """What 0.5.1 left on the disk: no code, and a key of the old kind."""
+    clock = Clock()
+    old = sign({k: v for k, v in {**GOOD, "v": 1}.items() if k != "inst"}, kind="DP1")
+    for folder in folders:
+        write(folder, "", old, start=NOW - 2 * DAY)
+    kept = keeper(folders, clock)
+    assert kept.status == licensing.Status("trial", 8) and not kept.problem
+    page = pages.license_page("it", INGRESS, kept, None)
+    assert 'role="alert" hidden' in page and f'value="{CODE}"' in page
+    assert stored(folders[0])["license"] == "" and stored(folders[1])["instance"] == CODE
+
+
+def test_unreadable_files_are_not_replaced(folders, monkeypatch):
+    clock = Clock()
+    keeper(folders, clock).enter(sign(GOOD))
+    before = [(f / licensing.FILE_NAME).read_text() for f in folders]
+    monkeypatch.setattr(licensing, "ENFORCED", True)
+    with monkeypatch.context() as broken:
+        def refuse(*_, **__):
+            raise PermissionError
+        broken.setattr(licensing.Path, "read_text", refuse)
+        kept = keeper(folders, clock)
+        clock.wait(30 * DAY)
+        assert kept.status.kind == "ended" and kept.allowed
+        kept.close()
+        page = pages.license_page("it", INGRESS, kept, None)
+        assert "non può essere salvato" in page and 'id="code"' not in page
+    assert [(f / licensing.FILE_NAME).read_text() for f in folders] == before
+    assert keeper(folders, clock).status.kind == "licensed"
 
 
 def test_enforced_version(folders, monkeypatch):
@@ -271,18 +386,22 @@ def test_licence_page(tmp_path, monkeypatch, caplog):
             assert (await house.get(base))[0] == 200
             clock.now += 4 * DAY
             assert "altri 3 giorni" not in (await house.get(page_url))[1]
-            assert await post("/license", "DP1.a.b") == (200, "invalid")
+            assert await post("/license", "DP2.a.b") == (200, "invalid")
 
+            wrong = sign({**GOOD, "inst": OTHER})
+            assert await post("/license", wrong) == (200, "other")
+            assert house.keeper.license is None
+            assert f'value="{CODE}" readonly' in page and 'id="copy"' in page
             assert await post("/license", evil) == (200, "")
             for path in ("/", page_url):
                 _, page = await house.get(path)
-                assert "<img" not in page and "Licenza di" in page
+                assert "<img" not in page and "Licenza di" in page and CODE in page
                 assert page.count("</script>") == 1
             assert (await house.get(base))[0] == 200
             await echo(ws)
 
     asyncio.run(scenario())
-    assert evil not in caplog.text and "DP1" not in caplog.text
+    assert evil not in caplog.text and "DP2" not in caplog.text and CODE not in caplog.text
 
 
 def test_pages_in_every_language(folders):
