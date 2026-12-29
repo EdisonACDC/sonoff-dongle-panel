@@ -59,12 +59,13 @@ rispettivi proprietari.
 ### Prova e licenza
 
 - Un riquadro sopra l'elenco dice se la prova è in corso, se è finita o se la licenza è
-  attiva. **Ottieni la licenza** apre la pagina per acquistarla e inserirla, in 4 passi.
+  attiva. **Ottieni la licenza** apre la pagina per acquistarla e inserirla, in 3 passi.
 - **Ogni licenza vale per un solo Home Assistant**, riconosciuto da un codice casuale come
-  `0123-4567-89AS`. Il codice non contiene dati della casa o della rete e non viene inviato
-  da solo: lo copi tu nel messaggio quando acquisti.
-- Si acquista su <https://ko-fi.com/edisonacdc>. La chiave arriva per email, di solito
-  entro 24 ore.
+  `0123-4567-89AS`. Il codice non contiene dati della casa o della rete.
+- Si acquista su <https://ko-fi.com/edisonacdc>. Poi l'app prepara un'email con il codice già
+  scritto: aggiungi il tuo nome e la invii tu. L'app non invia nulla da sola. Se l'email non si
+  apre, c'è **Copia il testo**.
+- La chiave arriva per email, di solito entro 24 ore.
 - **Usa l'app per altri 3 giorni** compare a prova finita e si può usare una volta sola,
   mentre aspetti la chiave.
 - Una console già aperta, un aggiornamento o un backup non vengono mai interrotti.
@@ -220,12 +221,13 @@ their respective owners.
 ### Trial and license
 
 - A box above the list tells whether the trial is in progress, has ended or the license is
-  active. **Get the license** opens the page to buy it and enter it, in 4 steps.
+  active. **Get the license** opens the page to buy it and enter it, in 3 steps.
 - **Each license is valid for one Home Assistant only**, recognised by a random code such as
-  `0123-4567-89AS`. The code contains no data about your home or network and is not sent by
-  itself: you copy it into the message when you buy.
-- You can buy it at <https://ko-fi.com/edisonacdc>. The key arrives by e-mail, usually
-  within 24 hours.
+  `0123-4567-89AS`. The code contains no data about your home or network.
+- You can buy it at <https://ko-fi.com/edisonacdc>. Then the app prepares an e-mail with the
+  code already written: you add your name and send it. The app sends nothing by itself. If the
+  e-mail does not open, use **Copy the text**.
+- The key arrives by e-mail, usually within 24 hours.
 - **Use the app for 3 more days** appears when the trial has ended and works only once,
   while you wait for the key.
 - A console that is already open, an update or a backup is never interrupted.

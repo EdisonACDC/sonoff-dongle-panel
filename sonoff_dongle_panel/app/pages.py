@@ -3,6 +3,7 @@
 import html
 import json
 from pathlib import Path
+from urllib.parse import quote
 
 import licensing
 from discovery import Dongle
@@ -10,20 +11,25 @@ from discovery import Dongle
 TEXTS = {
     "it": {
         "plan_code": "Codice di questo Home Assistant: {code}",
-        "step1": "Copia il tuo codice",
-        "step1_text": "Ogni licenza vale per un solo Home Assistant. Questo è il codice del tuo.",
-        "code_copy": "Copia",
-        "code_copied": "Codice copiato.",
-        "code_manual": "Copia non riuscita. Il codice è selezionato: copialo a mano.",
-        "code_unsaved": "Il codice non può essere salvato, quindi potrebbe cambiare. Per ora non acquistare: riavvia l'app o scrivimi. Intanto le console si aprono.",
-        "step2": "Acquista la licenza",
-        "step2_text": "Prezzo libero, da 3 euro. Incolla il codice nel messaggio su Ko-fi.",
-        "step3": "Aspetta la chiave",
-        "step3_text": "La chiave arriva per email, di solito entro 24 ore.",
-        "step4": "Inserisci la chiave",
+        "code_unsaved": "Per ora non acquistare: l'app non riesce a salvare i dati della licenza. Riavviala o scrivimi. Intanto le console si aprono.",
+        "step1": "Acquista la licenza",
+        "step1_text": "Prezzo libero, da 3 euro.",
+        "step2": "Prepara l'email",
+        "step2_text": "Oggetto e testo sono già pronti: aggiungi il tuo nome e premi Invia. L'app non invia nulla da sola.",
+        "mail_open": "Apri l'email",
+        "mail_copy": "Copia il testo",
+        "mail_help": "Non si apre? Copia il testo e incollalo in una nuova email.",
+        "mail_copied": "Testo copiato: indirizzo, oggetto e messaggio.",
+        "mail_manual": "Copia non riuscita. Il testo è selezionato: copialo a mano.",
+        "mail_wait": "La chiave arriva per email, di solito entro 24 ore.",
+        "mail_to": "A",
+        "mail_subject_label": "Oggetto",
+        "mail_subject": "Richiesta licenza {code}",
+        "mail_body": "Codice: {code}\nIl mio nome: \nEmail usata su Ko-fi (se diversa): ",
+        "step3": "Inserisci la chiave",
+        "license_other": "Questa chiave è per un altro Home Assistant. Chiedi la tua al passo 2.",
         "license_label": "Incolla qui tutta la chiave, da DP2 fino alla fine.",
         "license_invalid": "Chiave non valida. Copiala tutta, da DP2 fino alla fine.",
-        "license_other": "Questa chiave è per un altro Home Assistant. Controlla il codice al passo 1.",
         "license": "Licenza",
         "plan_licensed": "Licenza attiva",
         "plan_licensed_text": "Licenza di {name}, rilasciata il {date}.",
@@ -129,20 +135,25 @@ TEXTS = {
     },
     "en": {
         "plan_code": "Code of this Home Assistant: {code}",
-        "step1": "Copy your code",
-        "step1_text": "Each license is valid for one Home Assistant only. This is the code of yours.",
-        "code_copy": "Copy",
-        "code_copied": "Code copied.",
-        "code_manual": "Could not copy. The code is selected: copy it by hand.",
-        "code_unsaved": "The code cannot be saved, so it could change. Do not buy for now: restart the app or write to me. Meanwhile the consoles open.",
-        "step2": "Buy the license",
-        "step2_text": "Pay what you want, from 3 euros. Paste the code in the message on Ko-fi.",
-        "step3": "Wait for the key",
-        "step3_text": "The key arrives by e-mail, usually within 24 hours.",
-        "step4": "Enter the key",
+        "code_unsaved": "Do not buy for now: the app cannot save the license data. Restart it or write to me. Meanwhile the consoles open.",
+        "step1": "Buy the license",
+        "step1_text": "Pay what you want, from 3 euros.",
+        "step2": "Prepare the e-mail",
+        "step2_text": "Subject and text are ready: add your name and press Send. The app sends nothing by itself.",
+        "mail_open": "Open the e-mail",
+        "mail_copy": "Copy the text",
+        "mail_help": "Does it not open? Copy the text and paste it into a new e-mail.",
+        "mail_copied": "Text copied: address, subject and message.",
+        "mail_manual": "Could not copy. The text is selected: copy it by hand.",
+        "mail_wait": "The key arrives by e-mail, usually within 24 hours.",
+        "mail_to": "To",
+        "mail_subject_label": "Subject",
+        "mail_subject": "License request {code}",
+        "mail_body": "Code: {code}\nMy name: \nE-mail used on Ko-fi (if different): ",
+        "step3": "Enter the key",
+        "license_other": "This key is for another Home Assistant. Ask for yours in step 2.",
         "license_label": "Paste the whole key here, from DP2 to the end.",
         "license_invalid": "Key not valid. Copy all of it, from DP2 to the end.",
-        "license_other": "This key is for another Home Assistant. Check the code in step 1.",
         "license": "License",
         "plan_licensed": "License active",
         "plan_licensed_text": "License of {name}, issued on {date}.",
@@ -245,20 +256,25 @@ TEXTS = {
     },
     "de": {
         "plan_code": "Code dieses Home Assistant: {code}",
-        "step1": "Deinen Code kopieren",
-        "step1_text": "Jede Lizenz gilt nur für ein Home Assistant. Das ist der Code von deinem.",
-        "code_copy": "Kopieren",
-        "code_copied": "Code kopiert.",
-        "code_manual": "Kopieren fehlgeschlagen. Der Code ist markiert: Kopiere ihn von Hand.",
-        "code_unsaved": "Der Code kann nicht gespeichert werden und könnte sich ändern. Kaufe vorerst nicht: Starte die App neu oder schreib mir. Die Konsolen öffnen sich trotzdem.",
-        "step2": "Lizenz kaufen",
-        "step2_text": "Freier Preis, ab 3 Euro. Füge den Code in die Nachricht auf Ko-fi ein.",
-        "step3": "Auf den Schlüssel warten",
-        "step3_text": "Der Schlüssel kommt per E-Mail, normalerweise innerhalb von 24 Stunden.",
-        "step4": "Schlüssel eingeben",
+        "code_unsaved": "Kaufe vorerst nicht: Die App kann die Lizenzdaten nicht speichern. Starte sie neu oder schreib mir. Die Konsolen öffnen sich trotzdem.",
+        "step1": "Lizenz kaufen",
+        "step1_text": "Freier Preis, ab 3 Euro.",
+        "step2": "E-Mail vorbereiten",
+        "step2_text": "Betreff und Text sind fertig: Ergänze deinen Namen und tippe auf Senden. Die App sendet nichts von selbst.",
+        "mail_open": "E-Mail öffnen",
+        "mail_copy": "Text kopieren",
+        "mail_help": "Sie öffnet sich nicht? Kopiere den Text und füge ihn in eine neue E-Mail ein.",
+        "mail_copied": "Text kopiert: Adresse, Betreff und Nachricht.",
+        "mail_manual": "Kopieren fehlgeschlagen. Der Text ist markiert: Kopiere ihn von Hand.",
+        "mail_wait": "Der Schlüssel kommt per E-Mail, normalerweise innerhalb von 24 Stunden.",
+        "mail_to": "An",
+        "mail_subject_label": "Betreff",
+        "mail_subject": "Lizenzanfrage {code}",
+        "mail_body": "Code: {code}\nMein Name: \nE-Mail bei Ko-fi (falls abweichend): ",
+        "step3": "Schlüssel eingeben",
+        "license_other": "Dieser Schlüssel ist für ein anderes Home Assistant. Fordere deinen in Schritt 2 an.",
         "license_label": "Füge hier den ganzen Schlüssel ein, von DP2 bis zum Ende.",
         "license_invalid": "Schlüssel ungültig. Kopiere ihn vollständig, von DP2 bis zum Ende.",
-        "license_other": "Dieser Schlüssel ist für ein anderes Home Assistant. Prüfe den Code in Schritt 1.",
         "license": "Lizenz",
         "plan_licensed": "Lizenz aktiv",
         "plan_licensed_text": "Lizenz von {name}, ausgestellt am {date}.",
@@ -369,6 +385,7 @@ TEXTS = {
 
 UI = Path(__file__).with_name("ui")
 KOFI = "https://ko-fi.com/edisonacdc"  # also where to buy a licence, for now
+LICENSE_EMAIL = "edisonacdc88@gmail.com"  # where customers ask for their key
 
 
 def _read(name: str) -> str:
@@ -516,15 +533,12 @@ def license_plan(lang: str, status: licensing.Status) -> dict:
         # The name comes last: whatever it contains is not replaced again.
         line = line.replace("{date}", status.issued.strftime(DATES[lang]))
         line = line.replace("{name}", status.name)
-        note = text["plan_code"].replace("{code}", status.code)
-    else:
-        note = "" if licensing.ENFORCED else text["plan_preview"]
     return {
         "kind": kind,
         "badge": {"licensed": "✓", "ended": "!"}.get(kind, str(status.days)),
         "title": text[f"plan_{kind}"],
         "text": line,
-        "note": note,
+        "note": "" if licensing.ENFORCED or kind == "licensed" else text["plan_preview"],
         "button": text["plan_button_licensed" if kind == "licensed" else "plan_button"],
         # Only the trial has a bar: days left, out of ten.
         "left": status.days if kind == "trial" else 0,
@@ -549,6 +563,25 @@ def license_box(plan: dict, url: str = "") -> str:
     )
 
 
+def license_mail(lang: str, code: str) -> tuple[str, str]:
+    """The e-mail that asks for a key: as a link, and as text to copy.
+
+    The code is the only data in it. The customer sends it: the app never does.
+    """
+    text = TEXTS[lang]
+    subject = text["mail_subject"].replace("{code}", code)
+    body = text["mail_body"].replace("{code}", code)
+    # RFC 6068: spaces as %20, new lines as %0D%0A.
+    link = (
+        f"mailto:{quote(LICENSE_EMAIL, safe='@')}?subject={quote(subject, safe='')}"
+        f"&body={quote(body.replace(chr(10), chr(13) + chr(10)), safe='')}"
+    )
+    plain = (
+        f"{text['mail_to']}: {LICENSE_EMAIL}\n{text['mail_subject_label']}: {subject}\n\n{body}"
+    )
+    return link, plain
+
+
 LICENSE_SCRIPT = """<script>const url=%s,errors=%s,copyTexts=%s,note=document.getElementById("error");
 let busy=false;async function send(path,body){if(busy)return;busy=true;note.hidden=true;try{
 const r=await fetch(url+path,{method:"POST",cache:"no-store",body,
@@ -561,12 +594,12 @@ send("",document.getElementById("key").value)});
 document.getElementById("paid")?.addEventListener("click",()=>send("/grace",""));
 // The old way first: it also works without https and inside the phone app.
 document.getElementById("copy")?.addEventListener("click",async event=>{
-const code=document.getElementById("code"),said=document.getElementById("copied");
-const select=()=>{code.focus();code.select();code.setSelectionRange(0,code.value.length)};
+const mail=document.getElementById("mail"),said=document.getElementById("copied");
+const select=()=>{mail.hidden=false;mail.focus();mail.select();mail.setSelectionRange(0,mail.value.length)};
 let done=false;said.textContent="";select();
 try{done=document.execCommand("copy")}catch{}
-if(!done)try{await navigator.clipboard.writeText(code.value);done=true}catch{}
-if(done)event.target.focus();else select();
+if(!done)try{await navigator.clipboard.writeText(mail.value);done=true}catch{}
+if(done){mail.hidden=true;event.target.focus({preventScroll:true})}else select();
 said.textContent=copyTexts[done?0:1]})</script>"""
 
 
@@ -580,7 +613,10 @@ def license_page(
     box = license_box(license_plan(lang, status))
     steps = ""
     if status.kind == "licensed":
-        body = f"<p>{text['license_thanks']}</p>"
+        body = (
+            f"<p>{text['license_thanks']}</p>"
+            f'<p class="note">{text["plan_code"].replace("{code}", html.escape(keeper.code))}</p>'
+        )
     else:
         body = f'<p class="note">{text["license_safe"]}</p>'
         more = ""
@@ -590,23 +626,22 @@ def license_page(
                 '<button class="btn alt" type="button" id="paid">'
                 f'{text["license_paid"]}</button>'
             )
-        # A code that could change must not be used to buy a licence.
-        code, buy = f'<p class="warn">{text["code_unsaved"]}</p>', ""
-        if keeper.reliable:
-            code = (
-                f'<p>{text["step1_text"]}</p><div class="code">'
-                f'<input id="code" value="{html.escape(keeper.code)}" readonly'
-                f' aria-label="{text["step1"]}">'
-                f'<button class="btn" type="button" id="copy">{text["code_copy"]}</button></div>'
-                '<p id="copied" class="note" role="status"></p>'
-            )
-            buy = f'<a class="btn" href="{KOFI}" {outside}>{text["license_buy"]}</a>'
+        link, plain = license_mail(lang, keeper.code)
         warning = text["license_" + keeper.problem] if keeper.problem else ""
         steps = (
-            f'<ol class="steps"><li class="card"><h2>{text["step1"]}</h2>{code}</li>'
-            f'<li class="card"><h2>{text["step2"]}</h2><p>{text["step2_text"]}</p>{buy}</li>'
-            f'<li class="card"><h2>{text["step3"]}</h2><p>{text["step3_text"]}</p>{more}</li>'
-            f'<li class="card"><h2>{text["step4"]}</h2>'
+            f'<ol class="steps"><li class="card"><h2>{text["step1"]}</h2>'
+            f'<p>{text["step1_text"]}</p>'
+            f'<a class="btn" href="{KOFI}" {outside}>{text["license_buy"]}</a></li>'
+            f'<li class="card"><h2>{text["step2"]}</h2><p>{text["step2_text"]}</p>'
+            # A new window: the phone apps hand it over to the system, also from Ingress.
+            f'<div class="act"><a class="btn" id="write" href="{html.escape(link)}" {outside}>'
+            f'{text["mail_open"]}</a>'
+            f'<button class="btn alt" type="button" id="copy">{text["mail_copy"]}</button></div>'
+            f'<p class="note">{text["mail_help"]}</p>'
+            f'<textarea id="mail" rows="7" readonly hidden aria-label="{text["mail_copy"]}">'
+            f'{html.escape(plain)}</textarea><p id="copied" class="note" role="status"></p>'
+            f'<p>{text["mail_wait"]}</p>{more}</li>'
+            f'<li class="card"><h2>{text["step3"]}</h2>'
             f'<form id="form"><label for="key">{text["license_label"]}</label>'
             '<textarea id="key" rows="4" maxlength="4096" required spellcheck="false"'
             ' autocomplete="off" autocapitalize="off" placeholder="DP2."'
@@ -615,6 +650,9 @@ def license_page(
             f'<button class="btn" type="submit">{text["license_save"]}</button>'
             f'<p class="note">{text["license_offline"]}</p></form></li></ol>'
         )
+        if not keeper.reliable:
+            # The code could change: a licence bought now could stop working.
+            steps = f'<p class="warn">{text["code_unsaved"]}</p>'
         steps += f'<p class="help"><a href="{KOFI}" {outside}>{text["license_help"]}</a></p>'
     links = f'<a class="btn alt" href="{html.escape(ingress_path)}/">← {text["back"]}</a>'
     if dongle and keeper.allowed:
@@ -627,7 +665,7 @@ def license_page(
     errors["no_answer"] = TEXTS[lang]["no_answer"]
     script = LICENSE_SCRIPT % (
         script_json(f"{ingress_path}/license"), script_json(errors),
-        script_json([TEXTS[lang]["code_copied"], TEXTS[lang]["code_manual"]]),
+        script_json([TEXTS[lang]["mail_copied"], TEXTS[lang]["mail_manual"]]),
     )
     return _document(
         lang,

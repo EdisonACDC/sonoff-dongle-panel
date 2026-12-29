@@ -26,11 +26,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check version and public key
+      - name: Check version, public key and e-mail address
         run: |
           version="${GITHUB_REF_NAME#v}"
           grep -qx "version: \"$version\"" sonoff_dongle_panel/config.yaml
           grep -qxE 'PUBLIC_KEY = "[A-Za-z0-9_-]{43}"' sonoff_dongle_panel/app/licensing.py
+          grep -qE '^LICENSE_EMAIL = "[^"@ ]+@[^"@ ]+\.[a-z]{2,}"' sonoff_dongle_panel/app/pages.py
+          if grep -qiE '^LICENSE_EMAIL = .*(esempio|example)' sonoff_dongle_panel/app/pages.py; then exit 1; fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0

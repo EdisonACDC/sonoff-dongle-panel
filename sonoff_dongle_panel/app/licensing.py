@@ -150,7 +150,6 @@ class Status:
     days: int = 0  # still available, the current one included
     name: str = ""
     issued: date | None = None
-    code: str = ""
 
 
 class Keeper:
@@ -298,7 +297,7 @@ class Keeper:
         self.tick()
         if self.license:
             found = self.license
-            return Status("licensed", name=found.name, issued=found.issued, code=self.code)
+            return Status("licensed", name=found.name, issued=found.issued)
         if days := self._left(self._start, TRIAL_DAYS):
             return Status("trial", min(days, TRIAL_DAYS))
         if self._grace is not None and (days := self._left(self._grace, GRACE_DAYS)):

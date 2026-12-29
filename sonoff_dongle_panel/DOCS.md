@@ -7,8 +7,8 @@
 - **Prova di 10 giorni, poi licenza a prezzo libero, da 3 euro.** Il blocco parte dalla
   versione 1.0.0: fino ad allora la console si apre sempre. **Ottieni la licenza**, sopra
   l'elenco, mostra come acquistarla e inserirla.
-- **Ogni licenza vale per un solo Home Assistant.** Copia il codice della pagina "Licenza" nel
-  messaggio di acquisto. Il codice resta se reinstalli l'app, a meno che tu elimini anche la
+- **Ogni licenza vale per un solo Home Assistant.** Dopo l'acquisto la pagina prepara
+  l'email per chiedere la chiave: la invii tu. Il codice resta se reinstalli l'app, a meno che tu elimini anche la
   sua cartella di configurazione.
 - Avvia l'app e apri **Antenne Zigbee** dalla barra laterale: vedi l'elenco
   delle antenne trovate.
@@ -32,8 +32,8 @@
 - **10-day trial, then a pay what you want license, from 3 euros.** The lock starts with
   version 1.0.0: until then the console always opens. **Get the license**, above the
   list, shows how to buy it and enter it.
-- **Each license is valid for one Home Assistant only.** Copy the code of the "License" page
-  into the purchase message. The code stays if you reinstall the app, unless you also delete
+- **Each license is valid for one Home Assistant only.** After buying, the page
+  prepares the e-mail that asks for the key: you send it. The code stays if you reinstall the app, unless you also delete
   its configuration folder.
 - Start the app and open **Antenne Zigbee** from the sidebar to see the dongles
   found.

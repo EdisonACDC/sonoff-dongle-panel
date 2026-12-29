@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.5.3
+
+Versione sperimentale / Experimental version
+
+**Italiano**
+
+- Il codice non si copia più a mano. Pagina "Licenza" in 3 passi: acquista, prepara l'email, inserisci la chiave
+- "Apri l'email" prepara indirizzo, oggetto e testo con il codice già scritto. La invii tu: l'app non invia nulla da sola
+- Nell'email c'è solo il codice: niente IP, nomi delle antenne o altri dati
+- "Copia il testo" se l'email non si apre, anche senza https e nell'app del telefono
+- Il codice si vede solo nella pagina della licenza attiva
+- Per ora non si blocca niente
+
+**English**
+
+- The code is no longer copied by hand. "License" page in 3 steps: buy, prepare the e-mail, enter the key
+- "Open the e-mail" prepares address, subject and text with the code already written. You send it: the app sends nothing by itself
+- The e-mail only contains the code: no IP addresses, dongle names or other data
+- "Copy the text" if the e-mail does not open, also without https and inside the phone app
+- The code is only shown in the page of the active license
+- Nothing is locked for now
+
 ## 0.5.2
 
 Versione sperimentale / Experimental version

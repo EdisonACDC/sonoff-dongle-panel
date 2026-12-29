@@ -4,13 +4,16 @@ import asyncio
 import base64
 import html
 import json
+import re
 from datetime import date
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from test_panel import INGRESS, FakeDongle, House, echo, first, loopback, needs_nginx  # noqa: F401
 
+import discovery
 import licensing
 import pages
 
@@ -35,6 +38,7 @@ def sign(payload, private=PRIVATE, kind="DP2") -> str:
 @pytest.fixture(autouse=True)
 def public_key(monkeypatch):
     monkeypatch.setattr(licensing, "new_code", lambda: CODE)
+    monkeypatch.setattr(pages, "LICENSE_EMAIL", "keys+test@example.org")
     raw = PRIVATE.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
     monkeypatch.setattr(licensing, "PUBLIC_KEY", b64(raw))
 
@@ -195,7 +199,7 @@ def test_licence_is_kept(folders, monkeypatch):
     clock.wait(400 * DAY)
     for gone in folders:
         (gone / licensing.FILE_NAME).unlink()
-        assert keeper(folders, clock).status == licensing.Status("licensed", name="Ada", issued=ISSUED, code=CODE)
+        assert keeper(folders, clock).status == licensing.Status("licensed", name="Ada", issued=ISSUED)
     monkeypatch.setattr(licensing, "REVOKED", frozenset({"T-1"}))
     kept = keeper(folders, clock)
     assert kept.problem == "revoked" and kept.status.kind == "ended"
@@ -251,7 +255,7 @@ def test_key_of_another_instance(folders):
     kept = keeper(folders, clock)
     assert kept.license is None and kept.problem == "other" and kept.code == OTHER
     page = pages.license_page("it", INGRESS, kept, None)
-    assert "Questa chiave è per un altro Home Assistant. Controlla il codice al passo 1." in page
+    assert "Questa chiave è per un altro Home Assistant. Chiedi la tua al passo 2." in page
     kept.enter(sign({**GOOD, "inst": OTHER}))
     assert kept.status.kind == "licensed" and not kept.problem
 
@@ -287,7 +291,7 @@ def test_update_from_a_dp1_key(folders):
     kept = keeper(folders, clock)
     assert kept.status == licensing.Status("trial", 8) and not kept.problem
     page = pages.license_page("it", INGRESS, kept, None)
-    assert 'role="alert" hidden' in page and f'value="{CODE}"' in page
+    assert 'role="alert" hidden' in page and CODE in page
     assert stored(folders[0])["license"] == "" and stored(folders[1])["instance"] == CODE
 
 
@@ -305,7 +309,7 @@ def test_unreadable_files_are_not_replaced(folders, monkeypatch):
         assert kept.status.kind == "ended" and kept.allowed
         kept.close()
         page = pages.license_page("it", INGRESS, kept, None)
-        assert "non può essere salvato" in page and 'id="code"' not in page
+        assert "Per ora non acquistare" in page and "mailto:" not in page and 'id="key"' not in page
     assert [(f / licensing.FILE_NAME).read_text() for f in folders] == before
     assert keeper(folders, clock).status.kind == "licensed"
 
@@ -365,7 +369,7 @@ def test_licence_page(tmp_path, monkeypatch, caplog):
                 page_url = r.headers["Location"].removeprefix(INGRESS)
             _, page = await house.get(page_url)
             for text in ("Prova finita", "Prezzo libero, da 3 euro", pages.KOFI,
-                         "Inserisci la chiave", "Usa l'app per altri 3 giorni", "http://127.0.0.1/",
+                         "Prepara l'email", "Copia il testo", "Inserisci la chiave", "Usa l'app per altri 3 giorni", "http://127.0.0.1/",
                          "La chiave arriva per email, di solito entro 24 ore"):
                 assert html.escape(text) in page
             assert "non si blocca" not in page  # from 1.0.0 it does
@@ -391,17 +395,59 @@ def test_licence_page(tmp_path, monkeypatch, caplog):
             wrong = sign({**GOOD, "inst": OTHER})
             assert await post("/license", wrong) == (200, "other")
             assert house.keeper.license is None
-            assert f'value="{CODE}" readonly' in page and 'id="copy"' in page
             assert await post("/license", evil) == (200, "")
             for path in ("/", page_url):
                 _, page = await house.get(path)
-                assert "<img" not in page and "Licenza di" in page and CODE in page
+                assert "<img" not in page and "Licenza di" in page
+                assert (CODE in page) == (path == page_url)  # not in the list
                 assert page.count("</script>") == 1
             assert (await house.get(base))[0] == 200
             await echo(ws)
 
     asyncio.run(scenario())
     assert evil not in caplog.text and "DP2" not in caplog.text and CODE not in caplog.text
+
+
+def test_mail(folders):
+    kept = keeper(folders, Clock())
+    expected = {
+        "it": ("Richiesta licenza " + CODE,
+               ["Codice: " + CODE, "Il mio nome: ", "Email usata su Ko-fi (se diversa): "]),
+        "en": ("License request " + CODE,
+               ["Code: " + CODE, "My name: ", "E-mail used on Ko-fi (if different): "]),
+        "de": ("Lizenzanfrage " + CODE,
+               ["Code: " + CODE, "Mein Name: ", "E-Mail bei Ko-fi (falls abweichend): "]),
+    }
+    for lang, (subject, lines) in expected.items():
+        page = pages.license_page(lang, INGRESS, kept, None)
+        tag = re.search(r'<a [^>]*href="(mailto:[^"]+)"[^>]*>', page)
+        link = html.unescape(tag[1])
+        # Only plain characters: no spaces, accents, "+" or new lines left as they are.
+        assert re.fullmatch(r"mailto:[A-Za-z0-9%@.&=?_~-]+", link)
+        assert "%0D%0A" in link and "+" not in link
+        # The phone apps open it only as a new window.
+        assert 'target="_blank"' in tag[0]
+        parts = urlsplit(link)
+        assert unquote(parts.path) == "keys+test@example.org"
+        fields = parse_qs(parts.query, strict_parsing=True, keep_blank_values=True)
+        assert fields == {"subject": [subject], "body": ["\r\n".join(lines)]}
+        text = html.unescape(re.search(r'<textarea id="mail"[^>]*hidden[^>]*>(.*?)</textarea>', page, re.S)[1])
+        head, body = text.split("\n\n")
+        assert "keys+test@example.org" in head and subject in head and body == "\n".join(lines)
+        # Outside the e-mail the code is not shown until the licence is active.
+        rest = re.sub(r"<textarea id=.mail.*?</textarea>|href=\"mailto:[^\"]+\"", "", page, flags=re.S)
+        assert CODE not in rest
+    # Accents and symbols of other texts would be encoded as well.
+    assert pages.quote("è & à?", safe="") == "%C3%A8%20%26%20%C3%A0%3F"
+
+
+def test_mail_says_nothing_about_the_house(folders):
+    dongle = discovery.Dongle("S1", "Secret-name", "192.168.1.10", brand=discovery.SMLIGHT)
+    page = pages.license_page("it", INGRESS, keeper(folders, Clock()), dongle)
+    link, plain = pages.license_mail("it", CODE)
+    assert html.escape(link) in page and html.escape(plain) in page
+    for secret in ("Secret-name", "192.168", "ingress", INGRESS):
+        assert secret not in link and secret not in plain
 
 
 def test_pages_in_every_language(folders):

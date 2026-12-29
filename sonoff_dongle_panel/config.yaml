@@ -1,5 +1,5 @@
 name: Zigbee Dongle Panel
-version: "0.5.2"
+version: "0.5.3"
 slug: sonoff_dongle_panel
 description: >-
   Your network Zigbee dongles in one place, with the SONOFF and SMLIGHT web consoles.
