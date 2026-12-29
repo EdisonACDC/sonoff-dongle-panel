@@ -25,6 +25,7 @@ import aiohttp
 from aiohttp import web
 
 import discovery
+import donation
 import pages
 import relay
 import smlight
@@ -43,6 +44,7 @@ CHECK_SECONDS = 15  # a dongle is checked at most this often, and only if listed
 RETRY_SECONDS = 15
 RENEW_SECONDS = 600  # at most one automatic login after a disconnection in this time
 MAX_PAGES = 200
+CALM_SECONDS = 120  # no message about donations this long after a firmware or a backup
 
 HOST_RE = re.compile(
     r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
@@ -152,6 +154,21 @@ http {{
       proxy_set_header X-Remote-User-Id $http_x_remote_user_id;
       proxy_read_timeout 40s;
     }}
+    # The donation page: the only one of the app that receives data.
+    location ~ "^/donation(/wait)?$" {{
+      limit_except GET POST {{ deny all; }}
+      client_max_body_size 8k;
+      proxy_pass http://127.0.0.1:{page_port};
+      proxy_http_version 1.1;
+      proxy_pass_request_headers off;
+      proxy_set_header Connection "";
+      proxy_set_header Accept-Language $http_accept_language;
+      proxy_set_header Content-Type $http_content_type;
+      proxy_set_header Sec-Fetch-Site $http_sec_fetch_site;
+      proxy_set_header X-Panel-Donation $http_x_panel_donation;
+      proxy_set_header X-Ingress-Path $http_x_ingress_path;
+      proxy_set_header X-Remote-User-Groups $http_x_remote_user_groups;
+    }}
     # An open SMLIGHT console: see smlight.py for what goes on to the dongle.
     location ~ "^/d/[0-9a-f]{{12}}/c/[0-9a-f]{{32}}/" {{
       limit_except GET POST {{ deny all; }}
@@ -239,11 +256,15 @@ class Panel:
         self,
         options: Options,
         session: aiohttp.ClientSession,
+        keeper: donation.Keeper,
     ) -> None:
         self.options = options
         self.session = session
         self.registry = Registry(MIRRORS)
+        self.keeper = keeper
         self.smlight = smlight.Mirror()
+        self.smlight.on_end = self._note_end
+        self._calm_at = 0.0  # as calm_at(), for the consoles already closed
         self._relays: dict[str, relay.Relay] = {}
         self._locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._new_pages: dict[str, None] = {}  # served, not connected yet
@@ -258,6 +279,10 @@ class Panel:
         app.router.add_get("/", self.handle_home)
         app.router.add_get("/list", self.handle_list)
         app.router.add_get("/license", self.handle_old_page)
+        app.router.add_get("/donation", self.handle_donation)
+        app.router.add_post("/donation", self.handle_key)
+        app.router.add_post("/donation/wait", self.handle_wait)
+        app.router.add_get("/donation/status", self.handle_donation_status)
         app.router.add_get("/images/{name}", self.handle_image)
         app.router.add_get("/open", self.handle_open)
         app.router.add_get("/d/{id:[0-9a-f]{12}}/", self.handle_frame)
@@ -396,17 +421,75 @@ class Panel:
         """List of the dongles. It appears at once, then keeps itself updated."""
         ingress_path, lang = self._context(request)
         items = await self._items(ingress_path, 0.7)
-        return self._html(pages.list_page(lang, ingress_path, items))
+        donated = self.keeper.key is not None
+        return self._html(pages.list_page(lang, ingress_path, items, donated))
 
     async def handle_list(self, request: web.Request) -> web.Response:
         ingress_path, _ = self._context(request)
         items = await self._items(ingress_path, None)
-        return web.json_response({"items": items}, headers={"Cache-Control": "no-store"})
+        return web.json_response(
+            {"items": items, "donated": self.keeper.key is not None},
+            headers={"Cache-Control": "no-store"},
+        )
 
     async def handle_old_page(self, request: web.Request) -> web.Response:
         """A page of the earlier versions, maybe still open somewhere: back to the list."""
         ingress_path, _ = self._context(request)
         raise web.HTTPFound(f"{ingress_path}/")
+
+    # ------------------------------------------------------------------ donation
+
+    def _note_end(self, console: relay.Relay | smlight.Window) -> None:
+        limit = time.monotonic() + smlight.WRITE_SECONDS
+        self._calm_at = max(self._calm_at, min(limit, console.calm_at(CALM_SECONDS)))
+
+    @property
+    def transferring(self) -> bool:
+        """Tell whether a firmware or a backup of any dongle is, or was just, moving."""
+        consoles = [*self._relays.values(), *self.smlight.windows]
+        ends = [self._calm_at, *(c.calm_at(CALM_SECONDS) for c in consoles)]
+        return time.monotonic() < max(ends)
+
+    async def handle_donation(self, request: web.Request) -> web.Response:
+        ingress_path, lang = self._context(request)
+        inside = "inside" in request.query  # shown by the message, above a console
+        return self._html(pages.donation_page(lang, ingress_path, self.keeper, inside))
+
+    async def handle_donation_status(self, request: web.Request) -> web.Response:
+        return web.json_response(
+            {"wait": self.keeper.silence, "busy": self.transferring},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @staticmethod
+    def _own_page_only(request: web.Request) -> None:
+        """Refuse other sites: they cannot add this header."""
+        site = request.headers.get("Sec-Fetch-Site", "same-origin")
+        if request.headers.get("X-Panel-Donation") != "1" or site != "same-origin":
+            raise web.HTTPForbidden
+
+    async def handle_key(self, request: web.Request) -> web.Response:
+        self._own_page_only(request)
+        error = ""
+        try:
+            self.keeper.enter(await request.text())
+        except donation.InvalidKey as err:
+            error = str(err)
+        except UnicodeDecodeError:
+            error = "invalid"
+        return web.json_response({"error": error}, headers={"Cache-Control": "no-store"})
+
+    async def handle_wait(self, request: web.Request) -> web.Response:
+        self._own_page_only(request)
+        self.keeper.start_wait()
+        return web.json_response(
+            {"waiting": self.keeper.waiting}, headers={"Cache-Control": "no-store"}
+        )
+
+    async def keep_time(self) -> None:
+        while True:
+            self.keeper.tick()
+            await asyncio.sleep(donation.TICK_SECONDS)
 
     async def handle_image(self, request: web.Request) -> web.StreamResponse:
         name = request.match_info["name"]
@@ -543,6 +626,7 @@ class Panel:
     # ----------------------------------------------------------------- websocket
 
     async def _close_all(self, _: web.Application) -> None:
+        self.keeper.close()
         await self.smlight.close()
         await asyncio.gather(*(current.stop() for current in self._relays.values()))
 
@@ -598,6 +682,7 @@ class Panel:
         try:
             await current.run()
         finally:
+            self._note_end(current)
             if self._relays.get(dongle_id) is current:
                 del self._relays[dongle_id]
         return browser
@@ -621,7 +706,7 @@ async def run() -> int:
             headers={"User-Agent": "sonoff-dongle-panel"},
         ) as dongle_session,
     ):
-        panel = Panel(options, dongle_session)
+        panel = Panel(options, dongle_session, donation.Keeper())
         runner = web.AppRunner(panel.application(), access_log=None, shutdown_timeout=3)
         await runner.setup()
         await web.TCPSite(runner, "127.0.0.1", PAGE_PORT).start()
@@ -630,6 +715,7 @@ async def run() -> int:
             asyncio.create_task(stop.wait(), name="stop"),
             asyncio.create_task(nginx.wait(), name="nginx"),
             asyncio.create_task(panel.track(), name="tracker"),
+            asyncio.create_task(panel.keep_time(), name="donation"),
         ]
         if options.logins:
             LOG.warning("Automatic login is on: administrators enter without password")

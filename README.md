@@ -124,6 +124,8 @@ dell'app.
   (`host_network`). Il permesso tecnicamente consente molto di più, ma l'app non
   fa altre richieste. Il token resta nell'app: non viene inviato al browser o
   all'antenna, né scritto nei log.
+- **`app_config`:** l'app può scrivere nella propria cartella di configurazione, solo per codice istanza,
+  codice ricevuto e orari del messaggio. Non vede quelle delle altre app.
 - **Nessuna telemetria:** l'app non invia dati a chi l'ha creata.
 - L'immagine dell'app si scarica da GitHub, che conta i download in modo anonimo.
 - L'app contatta solo le antenne trovate, o quella scritta in `host`, sulla porta
@@ -146,6 +148,29 @@ Se Remote Dongle Mirror ti è utile, ti consiglio di sostenere il
 progetto con una donazione. L'importo lo scegli tu: <https://ko-fi.com/edisonacdc>
 
 Tutte le funzioni sono disponibili con o senza donazione.
+
+**Il messaggio.** Un'ora dopo il primo avvio compare un messaggio con questo invito, nell'elenco e
+sopra la console. Finché una pagina dell'app è aperta, torna ogni 2 minuti. **Più tardi** o il tasto
+Esc lo chiudono subito. Non ricarica e non interrompe la console, e aspetta se stai scrivendo o se
+sono in corso un aggiornamento firmware, un backup o un ripristino fatti dall'app.
+
+**Come si spegne.** Premi **Ho già donato**:
+
+1. **Invia l'email** già pronta, con Gmail, un'altra app di posta o **Copia il testo**. Contiene
+   solo il codice istanza: nome ed email usata su Ko-fi li aggiungi tu. L'app non invia niente da
+   sola. Dopo il clic il messaggio resta spento per 3 giorni, una volta sola.
+2. **Incolla il codice ricevuto** e premi **Attiva**. Il messaggio non compare più.
+
+Non puoi donare? Scrivimi lo stesso: ti mando il codice.
+
+- Il codice ricevuto vale per un solo Home Assistant, riconosciuto da un codice istanza casuale come
+  `0123-4567-89AS`, che non contiene dati della casa o della rete. Si controlla nell'app, senza
+  inviare dati.
+- Le chiavi `DP2` inserite nelle versioni 0.5 e 0.6 restano valide: il messaggio è già spento.
+- Codice istanza e codice ricevuto sono salvati nei dati dell'app e nella sua cartella di
+  configurazione, e finiscono nei backup di Home Assistant. Restano anche se reinstalli l'app, a meno
+  che tu elimini quella cartella.
+- Se premi **Gmail**, indirizzo, oggetto e testo passano a Google già all'apertura.
 
 ---
 
@@ -265,6 +290,8 @@ restarted.
   (`host_network`). The permission technically allows much more, but the app makes
   no other request. The token stays in the app: it is never sent to the browser or
   the dongle, nor written to the logs.
+- **`app_config`:** the app can write to its own configuration folder, only for the instance code, the
+  code you received and the times of the message. It cannot see those of other apps.
 - **No telemetry:** the app sends no data to its author.
 - The app's image is downloaded from GitHub, which counts downloads anonymously.
 - The app only contacts the dongles it found, or the one set in `host`, on their web
@@ -287,6 +314,29 @@ If Remote Dongle Mirror is useful to you, I recommend supporting
 the project with a donation. You choose the amount: <https://ko-fi.com/edisonacdc>
 
 All features are available with or without a donation.
+
+**The message.** One hour after the first start a message with this invitation appears, in the list
+and above the console. While a page of the app is open, it comes back every 2 minutes. **Later** or
+the Esc key close it at once. It does not reload or interrupt the console, and it waits if you are
+typing or if a firmware update, a backup or a restore made through the app is running.
+
+**How to turn it off.** Press **I already donated**:
+
+1. **Send the e-mail** that is already prepared, with Gmail, another mail app or **Copy the text**. It
+   only contains the instance code: you add your name and the e-mail used on Ko-fi. The app sends
+   nothing by itself. After the click the message stays off for 3 days, only once.
+2. **Paste the code you received** and press **Activate**. The message no longer appears.
+
+You cannot donate? Write to me anyway: I will send you the code.
+
+- The code you receive is valid for one Home Assistant only, recognised by a random instance code such
+  as `0123-4567-89AS`, which contains no data about your home or network. It is checked inside the
+  app, without sending data.
+- `DP2` keys entered in versions 0.5 and 0.6 are still valid: the message is already off.
+- The instance code and the code you received are stored in the app's data and in its configuration
+  folder, and are included in Home Assistant backups. They also stay if you reinstall the app, unless
+  you delete that folder.
+- If you press **Gmail**, address, subject and text are passed to Google as soon as it opens.
 
 ## Licenza del codice / Code license
 

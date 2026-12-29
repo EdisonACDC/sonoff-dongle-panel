@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.1.0
+
+**Italiano**
+
+- **Messaggio "Donazione consigliata":** compare un'ora dopo il primo avvio di questa versione, poi ogni 2 minuti mentre l'app è aperta, nell'elenco e sopra la console. "Più tardi" o Esc lo chiudono subito
+- La console si apre sempre, con tutte le funzioni. Il messaggio non la ricarica e non la interrompe
+- Aspetta se stai scrivendo e durante aggiornamenti firmware, backup e ripristini fatti dall'app
+- **Come si spegne:** "Ho già donato" prepara un'email da inviare, poi incolli il codice che ricevi. Mentre aspetti, il messaggio resta spento 3 giorni, una volta sola. Non puoi donare? Scrivimi lo stesso
+- Le chiavi `DP2` inserite nelle versioni 0.5 e 0.6 sono ancora valide: il messaggio è già spento
+- L'app non invia niente da sola. Usa di nuovo la propria cartella di configurazione, solo per conservare i codici e gli orari del messaggio
+
+**English**
+
+- **"Recommended donation" message:** it appears one hour after the first start of this version, then every 2 minutes while the app is open, in the list and above the console. "Later" or Esc close it at once
+- The console always opens, with all its features. The message does not reload or interrupt it
+- It waits while you type and during firmware updates, backups and restores made through the app
+- **How to turn it off:** "I already donated" prepares an e-mail to send, then you paste the code you receive. While you wait, the message stays off for 3 days, only once. You cannot donate? Write to me anyway
+- `DP2` keys entered in versions 0.5 and 0.6 are still valid: the message is already off
+- The app sends nothing by itself. It uses its own configuration folder again, only to keep the codes and the times of the message
+
 ## 1.0.0
 
 **Italiano**

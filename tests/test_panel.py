@@ -1,6 +1,6 @@
 """Tests with a fake dongle and a fake Home Assistant. No real device is contacted.
 
-Run: pip install aiohttp pytest pyyaml && pytest
+Run: pip install aiohttp cryptography pytest pyyaml && pytest
 The end-to-end tests need nginx (in PATH, or its path in the NGINX variable).
 """
 
@@ -28,6 +28,7 @@ from yarl import URL
 ROOT = Path(__file__).parents[1] / "sonoff_dongle_panel"
 sys.path.insert(0, str(ROOT / "app"))
 import discovery
+import donation  # noqa: E402
 import pages  # noqa: E402
 import panel  # noqa: E402
 import relay  # noqa: E402
@@ -119,8 +120,10 @@ def test_update_path_is_unchanged():
     # No new permissions without asking.
     allowed = {"name", "version", "slug", "description", "url", "stage", "arch", "init",
                "homeassistant", "startup", "boot", "ingress", "ingress_port", "panel_title",
-               "panel_icon", "panel_admin", "homeassistant_api", "options", "schema", "image"}
+               "panel_icon", "panel_admin", "homeassistant_api", "options", "schema", "map", "image"}
     assert set(config) == allowed
+    # Only the app's own configuration folder.
+    assert config["map"] == [{"type": "app_config", "read_only": False, "path": "/config"}]
 
 
 def test_name_and_donation():
@@ -142,8 +145,8 @@ def test_name_and_donation():
         # The README says once per language how the app was called before.
         assert text.count("Zigbee Dongle Panel") == (2 if path.name == "README.md" else 0), path
         assert "Antenne Zigbee" not in text
-        # No price, no key, no trial, and no word that says it costs nothing.
-        gone = r"euro|gratis|gratuit|kostenlos|\bfree\b|ko-fi\.com/s/|DP2|\btrial|10 giorni|Testphase|speriment"
+        # No price, no trial, and no word that says it costs nothing.
+        gone = r"euro|gratis|gratuit|kostenlos|\bfree\b|ko-fi\.com/s/|\btrial|10 giorni|Testphase|speriment"
         assert not re.search(gone, text, re.I), path
         if path.name in ("config.yaml", "DOCS.md", "README.md"):
             assert "https://ko-fi.com/edisonacdc" in text and "donation" in text, path
@@ -152,8 +155,8 @@ def test_name_and_donation():
         page = pages.list_page(lang, INGRESS, [])
         assert "<h1>Remote Dongle Mirror</h1>" in page and "<title>Remote Dongle Mirror</title>" in page
         assert html.escape(text["tagline"]) in page and html.escape(text["unofficial"]) in page
-        # One box above the list, with one link that opens only with a click.
-        assert page.count(pages.KOFI) == 1 and page.count('class="card donate"') == 1
+        # One box above the list and one message, each with one link.
+        assert page.count(pages.KOFI) == 2 and page.count('class="card donate"') == 1
         assert page.index(html.escape(text["donate_text"])) < page.index('id="list"')
         assert f'<a class="btn" href="{pages.KOFI}" target="_blank"' in page
         assert "window.open" not in page
@@ -227,7 +230,7 @@ def test_password_goes_to_one_dongle_only():
         headers = {}
 
     login = relay.AutoLogin(PASSWORD)
-    app = panel.Panel(panel.Options(logins={"dongle-m_test": login}), None)
+    app = panel.Panel(panel.Options(logins={"dongle-m_test": login}), None, None)
     other = discovery.Dongle("S2", "Dongle-M_OTHER", "192.168.1.11", verified=True)
     app.registry._dongles = {"S1": DONGLE, "S2": other}
     assert app.login_for(DONGLE, Request, False) is login
@@ -258,7 +261,7 @@ def test_list_items():
     assert two["photo"] == INGRESS + "/images/slzb-mr3.webp?v=1"
     # Names from the network can neither close the script nor add elements.
     page = pages.list_page("it", INGRESS, [two])
-    assert "<b>" not in page and "<img" not in page and page.count("</script>") == 1
+    assert "<b>" not in page and "<img" not in page and page.count("</script>") == 2
     assert "innerHTML" not in page and "insertAdjacentHTML" not in page
 
 
@@ -449,7 +452,13 @@ class House:
         ha, out = [
             await self.stack.enter_async_context(aiohttp.ClientSession()) for _ in range(2)
         ]
-        self.app = panel.Panel(panel.Options(port=self.port, logins=self.logins), out)
+        folders = [self.tmp_path / "data", self.tmp_path / "config"]
+        for folder in folders:
+            folder.mkdir(exist_ok=True)
+        self.keeper = donation.Keeper(folders)
+        self.app = panel.Panel(
+            panel.Options(port=self.port, logins=self.logins), out, self.keeper
+        )
         self.runner = await serve(self.app.application(), "127.0.0.1", page_port)
         self.stack.push_async_callback(self.runner.cleanup)
         self.nginx = await panel.start_nginx(

@@ -3,7 +3,9 @@
 import html
 import json
 from pathlib import Path
+from urllib.parse import quote
 
+import donation
 from discovery import Dongle
 
 TEXTS = {
@@ -50,6 +52,35 @@ TEXTS = {
         "donate_text": "Se Remote Dongle Mirror ti è utile, ti consiglio di sostenere il progetto"
         " con una donazione. L'importo lo scegli tu.",
         "donate_button": "Fai una donazione",
+        "donated": "Ho già donato",
+        "later": "Più tardi",
+        "close": "Chiudi",
+        "step1": "Invia l'email",
+        "step1_text": "Oggetto e testo sono già pronti: aggiungi il tuo nome e l'email usata su Ko-fi, poi premi Invia. L'app non invia niente da sola.",
+        "mail_gmail": "Gmail",
+        "mail_open": "Altra app di posta",
+        "mail_copy": "Copia il testo",
+        "mail_help": "Gmail si apre nel browser: è pensato per il computer. Non si apre niente? Copia il testo e incollalo in una nuova email.",
+        "mail_copied": "Testo copiato: indirizzo, oggetto e messaggio.",
+        "mail_manual": "Copia non riuscita. Il testo è selezionato: copialo a mano.",
+        "mail_to": "A",
+        "mail_subject_label": "Oggetto",
+        "mail_subject": "Remote Dongle Mirror: donazione {code}",
+        "mail_body": "Codice istanza: {code}\nIl mio nome: \nEmail usata su Ko-fi: ",
+        "wait_offer": "Dopo il clic il messaggio della donazione resta spento per 3 giorni, una volta sola, mentre aspetti il codice.",
+        "waiting": "Il messaggio della donazione è spento per 3 giorni, mentre aspetti il codice.",
+        "step2": "Incolla il codice ricevuto",
+        "key_label": "Incolla tutto il codice, da DP2 fino alla fine.",
+        "activate": "Attiva",
+        "key_offline": "Il codice si controlla nell'app, senza inviare dati.",
+        "key_invalid": "Codice non valido. Copialo tutto, da DP2 fino alla fine.",
+        "key_other": "Questo codice è per un altro Home Assistant. Chiedi il tuo con il passo 1.",
+        "key_revoked": "Questo codice è stato annullato. Se pensi sia un errore, scrivimi.",
+        "key_unavailable": "Questa versione non può verificare i codici. Aggiorna l'app.",
+        "thanks": "Grazie! Il messaggio della donazione è spento.",
+        "instance": "Codice istanza: {code}",
+        "cannot": "Non puoi donare? Scrivimi lo stesso: ti mando il codice.",
+        "unsaved": "L'app non riesce a salvare i suoi dati, quindi il messaggio della donazione non compare. Prova a riavviarla.",
         "searching": "Sto cercando le antenne",
         "offline": "L'antenna non risponde",
         "offline_text": "Potrebbe essere spenta o in riavvio.",
@@ -132,6 +163,35 @@ TEXTS = {
         "donate_text": "If Remote Dongle Mirror is useful to you, I recommend supporting the project"
         " with a donation. You choose the amount.",
         "donate_button": "Make a donation",
+        "donated": "I already donated",
+        "later": "Later",
+        "close": "Close",
+        "step1": "Send the e-mail",
+        "step1_text": "Subject and text are ready: add your name and the e-mail used on Ko-fi, then press Send. The app sends nothing by itself.",
+        "mail_gmail": "Gmail",
+        "mail_open": "Another mail app",
+        "mail_copy": "Copy the text",
+        "mail_help": "Gmail opens in the browser: it is meant for computers. Nothing opens? Copy the text and paste it into a new e-mail.",
+        "mail_copied": "Text copied: address, subject and message.",
+        "mail_manual": "Could not copy. The text is selected: copy it by hand.",
+        "mail_to": "To",
+        "mail_subject_label": "Subject",
+        "mail_subject": "Remote Dongle Mirror: donation {code}",
+        "mail_body": "Instance code: {code}\nMy name: \nE-mail used on Ko-fi: ",
+        "wait_offer": "After the click the donation message stays off for 3 days, only once, while you wait for the code.",
+        "waiting": "The donation message is off for 3 days, while you wait for the code.",
+        "step2": "Paste the code you received",
+        "key_label": "Paste the whole code, from DP2 to the end.",
+        "activate": "Activate",
+        "key_offline": "The code is checked inside the app, without sending data.",
+        "key_invalid": "The code is not valid. Copy all of it, from DP2 to the end.",
+        "key_other": "This code is for another Home Assistant. Ask for yours with step 1.",
+        "key_revoked": "This code has been revoked. If you think it is a mistake, write to me.",
+        "key_unavailable": "This version cannot check codes. Update the app.",
+        "thanks": "Thank you! The donation message is off.",
+        "instance": "Instance code: {code}",
+        "cannot": "You cannot donate? Write to me anyway: I will send you the code.",
+        "unsaved": "The app cannot save its data, so the donation message does not appear. Try restarting it.",
         "searching": "Looking for dongles",
         "offline": "The dongle is not responding",
         "offline_text": "It may be powered off or restarting.",
@@ -214,6 +274,35 @@ TEXTS = {
         "donate_text": "Wenn Remote Dongle Mirror dir nützt, empfehle ich dir, das Projekt mit einer"
         " Spende zu unterstützen. Den Betrag bestimmst du.",
         "donate_button": "Jetzt spenden",
+        "donated": "Ich habe schon gespendet",
+        "later": "Später",
+        "close": "Schließen",
+        "step1": "E-Mail senden",
+        "step1_text": "Betreff und Text sind fertig: Ergänze deinen Namen und die bei Ko-fi verwendete E-Mail-Adresse und tippe auf Senden. Die App sendet nichts von selbst.",
+        "mail_gmail": "Gmail",
+        "mail_open": "Andere Mail-App",
+        "mail_copy": "Text kopieren",
+        "mail_help": "Gmail öffnet sich im Browser: Das ist für Computer gedacht. Es öffnet sich nichts? Kopiere den Text und füge ihn in eine neue E-Mail ein.",
+        "mail_copied": "Text kopiert: Adresse, Betreff und Nachricht.",
+        "mail_manual": "Kopieren fehlgeschlagen. Der Text ist markiert: Kopiere ihn von Hand.",
+        "mail_to": "An",
+        "mail_subject_label": "Betreff",
+        "mail_subject": "Remote Dongle Mirror: Spende {code}",
+        "mail_body": "Instanzcode: {code}\nMein Name: \nE-Mail bei Ko-fi: ",
+        "wait_offer": "Nach dem Klick bleibt der Spendenhinweis einmalig 3 Tage aus, während du auf den Code wartest.",
+        "waiting": "Der Spendenhinweis ist 3 Tage aus, während du auf den Code wartest.",
+        "step2": "Erhaltenen Code einfügen",
+        "key_label": "Füge den ganzen Code ein, von DP2 bis zum Ende.",
+        "activate": "Aktivieren",
+        "key_offline": "Der Code wird in der App geprüft, ohne Daten zu senden.",
+        "key_invalid": "Der Code ist ungültig. Kopiere ihn ganz, von DP2 bis zum Ende.",
+        "key_other": "Dieser Code gehört zu einem anderen Home Assistant. Fordere deinen mit Schritt 1 an.",
+        "key_revoked": "Dieser Code wurde widerrufen. Falls das ein Irrtum ist, schreib mir.",
+        "key_unavailable": "Diese Version kann keine Codes prüfen. Aktualisiere die App.",
+        "thanks": "Danke! Der Spendenhinweis ist aus.",
+        "instance": "Instanzcode: {code}",
+        "cannot": "Du kannst nicht spenden? Schreib mir trotzdem: Ich schicke dir den Code.",
+        "unsaved": "Die App kann ihre Daten nicht speichern, deshalb erscheint der Spendenhinweis nicht. Starte sie neu.",
         "searching": "Dongles werden gesucht",
         "offline": "Der Dongle antwortet nicht",
         "offline_text": "Er ist möglicherweise ausgeschaltet oder startet neu.",
@@ -260,8 +349,8 @@ TEXTS = {
 
 UI = Path(__file__).with_name("ui")
 NAME = "Remote Dongle Mirror"  # the same in every language
-# Only a link in the list: nothing opens by itself and nothing depends on it.
 KOFI = "https://ko-fi.com/edisonacdc"
+EMAIL = "edisonacdc88@gmail.com"  # where to ask for the key that turns the message off
 
 
 def _read(name: str) -> str:
@@ -273,6 +362,7 @@ STYLE = _read("model.css") + "\n" + _read("extra.css")
 DRAWINGS = _read("drawings.svg") + "\n" + _read("mesh.svg")
 PICTURES = {brand: _read(f"{brand}.svg") for brand in ("sonoff", "smlight")}
 LIST_SCRIPT = _read("list.js")
+POPUP_SCRIPT = _read("popup.js")
 SMLIGHT_SCRIPT = _read("smlight.js")
 
 
@@ -392,7 +482,132 @@ def list_items(
     return items
 
 
-def list_page(lang: str, ingress_path: str, items: list[dict]) -> str:
+def popup(lang: str, ingress_path: str) -> str:
+    """The message about donations: hidden, popup.js decides when to show it."""
+    text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
+    settings = script_json(
+        {
+            "status": f"{ingress_path}/donation/status",
+            "page": f"{ingress_path}/donation?inside",
+            "every": donation.EVERY_SECONDS,
+        }
+    )
+    return f"""<dialog id="popup" class="card" aria-labelledby="popup-title">
+<div id="popup-ask"><h2 id="popup-title">{text["donate"]}</h2><p>{text["donate_text"]}</p>
+<div class="act"><a class="btn" id="popup-donate" href="{KOFI}" target="_blank"
+ rel="noopener noreferrer">{text["donate_button"]}</a>
+<button class="btn alt" type="button" id="popup-done">{text["donated"]}</button>
+<button class="btn alt" type="button" data-close autofocus>{text["later"]}</button></div></div>
+<div id="popup-page" hidden><button class="btn alt" type="button" data-close>{text["close"]}</button></div>
+</dialog><script>const POPUP={settings};
+{POPUP_SCRIPT}</script>"""
+
+
+def donation_mail(lang: str, code: str) -> tuple[str, str, str]:
+    """The e-mail that asks for the key: as a link, for Gmail in the browser, and as text.
+
+    The instance code is the only data in it. The user sends it: the app never does.
+    """
+    text = TEXTS[lang]
+    subject = text["mail_subject"].replace("{code}", code)
+    body = text["mail_body"].replace("{code}", code)
+    # RFC 6068: spaces as %20, new lines as %0D%0A. Gmail reads them the same way.
+    address = quote(EMAIL, safe="@")
+    subject_part = quote(subject, safe="")
+    body_part = quote(body.replace("\n", "\r\n"), safe="")
+    link = f"mailto:{address}?subject={subject_part}&body={body_part}"
+    gmail = (
+        f"https://mail.google.com/mail/?view=cm&fs=1&to={address}"
+        f"&su={subject_part}&body={body_part}"
+    )
+    plain = f"{text['mail_to']}: {EMAIL}\n{text['mail_subject_label']}: {subject}\n\n{body}"
+    return link, gmail, plain
+
+
+DONATION_SCRIPT = """<script>const url=%s,errors=%s,copyTexts=%s,note=document.getElementById("error");
+let busy=false;const send=(path,body)=>fetch(url+path,{method:"POST",cache:"no-store",body,keepalive:true,
+headers:{"X-Panel-Donation":"1","Content-Type":"text/plain;charset=utf-8"}});
+function say(error){note.textContent=errors[error]||errors.no_answer;note.hidden=false}
+document.getElementById("form")?.addEventListener("submit",async event=>{event.preventDefault();
+if(busy)return;busy=true;note.hidden=true;try{const r=await send("",document.getElementById("key").value);
+const error=r.status===413?"invalid":r.ok?(await r.json()).error:"no_answer";
+if(!error)return location.reload();say(error)}catch{say("no_answer")}finally{busy=false}});
+// Asking for the key gives some days of silence, once.
+async function wait(){try{const r=await send("/wait","");if(!r.ok||!(await r.json()).waiting)return;
+document.getElementById("offer").hidden=true;document.getElementById("waiting").hidden=false}catch{}}
+for(const id of ["gmail","write","copy"])document.getElementById(id)?.addEventListener("click",wait);
+// The old way first: it also works without https and inside the phone app.
+document.getElementById("copy")?.addEventListener("click",async event=>{
+const mail=document.getElementById("mail"),said=document.getElementById("copied");
+const select=()=>{mail.hidden=false;mail.focus();mail.select();mail.setSelectionRange(0,mail.value.length)};
+let done=false;said.textContent="";select();
+try{done=document.execCommand("copy")}catch{}
+if(!done)try{await navigator.clipboard.writeText(mail.value);done=true}catch{}
+if(done){mail.hidden=true;event.target.focus({preventScroll:true})}else select();
+said.textContent=copyTexts[done?0:1]})</script>"""
+
+
+def donation_page(
+    lang: str, ingress_path: str, keeper: donation.Keeper, inside: bool = False
+) -> str:
+    """How to turn the message off, in two steps. Nothing else depends on it."""
+    text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
+    outside = 'target="_blank" rel="noopener noreferrer"'
+    if keeper.key:
+        body = (
+            f'<p class="card thanks">{text["thanks"]}</p>'
+            f'<p class="note">{text["instance"].replace("{code}", html.escape(keeper.code))}</p>'
+        )
+    elif not keeper.reliable:
+        # The code could change: a key asked for now could stop working.
+        body = f'<p class="warn">{text["unsaved"]}</p>'
+    else:
+        link, gmail, plain = donation_mail(lang, keeper.code)
+        hidden = {True: "", False: " hidden"}
+        error = text["key_" + keeper.problem] if keeper.problem else ""
+        body = (
+            f'<ol class="steps"><li class="card"><h2>{text["step1"]}</h2>'
+            f'<p>{text["step1_text"]}</p>'
+            # New windows: the phone apps hand them over to the system, also from Ingress.
+            f'<div class="act"><a class="btn" id="gmail" href="{html.escape(gmail)}" {outside}>'
+            f'{text["mail_gmail"]}</a>'
+            f'<a class="btn alt" id="write" href="{html.escape(link)}" {outside}>'
+            f'{text["mail_open"]}</a>'
+            f'<button class="btn alt" type="button" id="copy">{text["mail_copy"]}</button></div>'
+            f'<textarea id="mail" rows="7" readonly hidden aria-label="{text["mail_copy"]}">'
+            f'{html.escape(plain)}</textarea><p id="copied" class="note" role="status"></p>'
+            f'<p class="note">{text["mail_help"]}</p>'
+            f'<p id="offer" class="note"{hidden[keeper.can_wait]}>{text["wait_offer"]}</p>'
+            f'<p id="waiting" role="status"{hidden[keeper.waiting]}>{text["waiting"]}</p></li>'
+            f'<li class="card"><h2>{text["step2"]}</h2>'
+            f'<form id="form"><label for="key">{text["key_label"]}</label>'
+            '<textarea id="key" rows="4" maxlength="4096" required spellcheck="false"'
+            ' autocomplete="off" autocapitalize="off" placeholder="DP2."'
+            ' aria-describedby="error"></textarea>'
+            f'<p id="error" class="warn" role="alert"{hidden[bool(error)]}>{error}</p>'
+            f'<button class="btn" type="submit">{text["activate"]}</button>'
+            f'<p class="note">{text["key_offline"]}</p></form></li></ol>'
+            f'<p>{text["cannot"]}</p>'
+        )
+    if not inside:
+        body += (
+            f'<div class="act"><a class="btn alt" href="{html.escape(ingress_path)}/">'
+            f'← {text["back"]}</a></div>'
+        )
+    errors = {k: TEXTS[lang]["key_" + k] for k in ("invalid", "revoked", "unavailable", "other")}
+    errors["no_answer"] = TEXTS[lang]["no_answer"]
+    script = DONATION_SCRIPT % (
+        script_json(f"{ingress_path}/donation"), script_json(errors),
+        script_json([TEXTS[lang]["mail_copied"], TEXTS[lang]["mail_manual"]]),
+    )
+    return _document(
+        lang,
+        TEXTS[lang]["donated"],
+        f'<main class="one donation"><h1>{text["donated"]}</h1>{body}</main>{script}',
+    )
+
+
+def list_page(lang: str, ingress_path: str, items: list[dict], donated: bool = False) -> str:
     """Home page, always shown first. list.js fills and updates it."""
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
     pictures = "".join(
@@ -410,18 +625,21 @@ def list_page(lang: str, ingress_path: str, items: list[dict]) -> str:
 <a class="btn alt" data-part="manage" target="_top">{text["manage"]}</a></div>
 </div></li></template>
 <main><header><h1>{NAME}</h1><p>{text["tagline"]}</p></header>
-<section class="card donate"><div><h2>{text["donate"]}</h2><p>{text["donate_text"]}</p></div>
-<a class="btn" href="{KOFI}" target="_blank" rel="noopener noreferrer">{text["donate_button"]}</a></section>
+<section class="card donate" id="donate"{" hidden" if donated else ""}><div><h2>{text["donate"]}</h2>
+<p>{text["donate_text"]}</p></div><div class="act"><a class="btn" href="{KOFI}" target="_blank"
+ rel="noopener noreferrer">{text["donate_button"]}</a>
+<a class="btn alt" href="{ingress_path}/donation">{text["donated"]}</a></div></section>
 <div class="found"><h2>{text["list"]}</h2><p id="count" role="status"></p></div>
 <ul class="list" id="list"></ul>
 <section class="card sonoff" id="searching" hidden>
 <div class="pic" aria-hidden="true">{PICTURES["sonoff"]}</div>
 <div class="body"><h2>{text["searching"]}</h2><p class="note">{text["searching_text"]}</p>
 <ul class="note"><li>{text["check_power"]}</li><li>{text["check_network"]}</li></ul></div></section>
-<footer><span>{text["remote"]} {text["unofficial"]}</span></footer></main>
-<script>const DATA={script_json({"items": items})},TEXT={script_json(TEXTS[lang])},
+<footer><span>{text["remote"]} {text["unofficial"]}</span>
+<a id="donated" href="{ingress_path}/donation"{"" if donated else " hidden"}>{text["donated"]}</a></footer></main>
+<script>const DATA={script_json({"items": items, "donated": donated})},TEXT={script_json(TEXTS[lang])},
 LIST_URL={script_json(ingress_path + "/list")};
-{LIST_SCRIPT}</script>"""
+{LIST_SCRIPT}</script>{popup(lang, ingress_path)}"""
     return _document(lang, NAME, body)
 
 
@@ -455,6 +673,6 @@ def frame_page(lang: str, ingress_path: str, dongle_id: str, name: str) -> str:
         f'← {text["back"]}</button><span>{html.escape(name)}</span></div>'
         '<p id="note" class="warn" role="alert" hidden></p>'
         f'<iframe src="{base}/console" title="{text["console"]}"'
-        f' allow="clipboard-write; fullscreen"></iframe>{script}'
+        f' allow="clipboard-write; fullscreen"></iframe>{script}{popup(lang, ingress_path)}'
     )
     return _document(lang, name or TEXTS[lang]["console"], body, "framed")

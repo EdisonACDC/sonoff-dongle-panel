@@ -8,6 +8,10 @@
 
 - **Donazione consigliata.** Se Remote Dongle Mirror ti è utile, ti consiglio di sostenere il
   progetto con una donazione. L'importo lo scegli tu: <https://ko-fi.com/edisonacdc>
+- Lo stesso invito compare come messaggio un'ora dopo il primo avvio, poi ogni 2 minuti mentre l'app è
+  aperta. **Più tardi** lo chiude. Aspetta se stai scrivendo o durante aggiornamenti e backup.
+- **Per spegnerlo:** premi **Ho già donato**, invia l'email già pronta e incolla il codice che ricevi.
+  Non puoi donare? Scrivimi lo stesso: ti mando il codice. La console funziona sempre.
 - Compatibile con SONOFF Dongle-M e con SMLIGHT SLZB con SLZB-OS 3.4 (la 3.5 non è ancora
   supportata). SONOFF Dongle-MP10: non ancora verificata.
   **Progetto non ufficiale**, non affiliato a SONOFF o SMLIGHT.
@@ -33,6 +37,10 @@
 
 - **Recommended donation.** If Remote Dongle Mirror is useful to you, I recommend supporting
   the project with a donation. You choose the amount: <https://ko-fi.com/edisonacdc>
+- The same invitation appears as a message one hour after the first start, then every 2 minutes while
+  the app is open. **Later** closes it. It waits while you type and during updates and backups.
+- **To turn it off:** press **I already donated**, send the prepared e-mail and paste the code you
+  receive. You cannot donate? Write to me anyway: I will send you the code. The console always works.
 - Compatible with SONOFF Dongle-M and with SMLIGHT SLZB with SLZB-OS 3.4 (3.5 is not supported
   yet). SONOFF Dongle-MP10: not verified yet.
   **Unofficial project**, not affiliated with SONOFF or SMLIGHT.

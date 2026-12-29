@@ -159,6 +159,7 @@ class Window:
     closed: str = ""  # why, once closed
     transfers: int = 0
     updating_until: float = 0.0
+    transferred: float = float("-inf")  # when something was last transferred
     codes: dict[str, None] = field(default_factory=dict, repr=False)
     stream: asyncio.Event | None = None  # set to end the live events
 
@@ -172,7 +173,14 @@ class Window:
         return not self.away and time.monotonic() - self.seen < ALIVE_SECONDS
 
     def extend(self, seconds: float) -> None:
-        self.updating_until = time.monotonic() + seconds
+        self.transferred = time.monotonic()
+        self.updating_until = self.transferred + seconds
+
+    def calm_at(self, after: float) -> float:
+        """When a transfer and its consequences, such as a restart, are surely over."""
+        if self.transfers > 0:
+            return float("inf")
+        return max(self.updating_until, self.transferred + after)
 
     def spend(self, code: str) -> bool:
         """Accept each code a single time."""
@@ -209,6 +217,7 @@ class Mirror:
         self._owner: dict[str, str] = {}  # dongle that does not tell users apart
         self._locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._sessions: list[aiohttp.ClientSession] = []
+        self.on_end = lambda window: None  # called with each window that closes
 
     def _session(self, live: bool = False) -> aiohttp.ClientSession:
         if not self._sessions:
@@ -231,11 +240,16 @@ class Mirror:
 
     def _end(self, window: Window, reason: str) -> None:
         window.close(reason)
+        self.on_end(window)
         if self._windows.get(window.dongle.id) is window:
             del self._windows[window.dongle.id]
         self._closed[window.key] = reason
         while len(self._closed) > 200:
             del self._closed[next(iter(self._closed))]
+
+    @property
+    def windows(self) -> list[Window]:
+        return list(self._windows.values())
 
     def active(self, dongle_id: str) -> Window | None:
         return self._windows.get(dongle_id)

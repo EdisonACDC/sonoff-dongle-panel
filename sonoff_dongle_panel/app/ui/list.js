@@ -64,7 +64,9 @@
     if (item.manage) link(part("manage"), item.manage);
   }
 
-  function render({ items }) {
+  function render({ items, donated }) {
+    document.getElementById("donate").hidden = donated;
+    document.getElementById("donated").hidden = !donated;
     const cards = new Map([...list.children].map(card => [card.dataset.id, card]));
     items.forEach((item, position) => {
       const card = cards.get(item.id) || create(item);

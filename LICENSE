@@ -12,7 +12,7 @@ under it: https://github.com/EdisonACDC/sonoff-dongle-panel/blob/c28619c/LICENSE
 3. Without written permission from the author you may not copy, modify, redistribute or
    sell the app or its code. The rights that the law grants you, and those that the GitHub
    Terms of Service grant to GitHub users for public repositories, are not affected.
-4. Third-party software included in the image, such as nginx and aiohttp, stays under its
-   own licenses. SONOFF and SMLIGHT trademarks belong to their owners.
+4. Third-party software included in the image, such as nginx, aiohttp and cryptography, stays
+   under its own licenses. SONOFF and SMLIGHT trademarks belong to their owners.
 5. The app is provided "as is", without warranties of any kind. To the extent permitted
    by law, the author is not liable for damages arising from its use.

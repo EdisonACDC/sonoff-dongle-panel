@@ -153,12 +153,17 @@ class Relay:
         self._started = time.monotonic()
         self._last_seen = self._started
         self._updating_until = 0.0
+        self._transferred = float("-inf")  # when something was last transferred
         self._transfer: tuple[object, bool] | None = None  # request, is it the last?
 
     @property
     def updating(self) -> bool:
         """Tell whether a firmware or backup is being transferred or written."""
         return time.monotonic() < self._updating_until
+
+    def calm_at(self, after: float) -> float:
+        """When a transfer and its consequences, such as a restart, are surely over."""
+        return max(self._updating_until, self._transferred + after)
 
     async def run(self) -> None:
         tasks: list[asyncio.Task] = []
@@ -236,7 +241,8 @@ class Relay:
     def _note_request(self, message: dict) -> None:
         method = message.get("method")
         if method in FIRMWARE or method in BACKUP:
-            self._updating_until = time.monotonic() + UPLOAD_SECONDS
+            self._transferred = time.monotonic()
+            self._updating_until = self._transferred + UPLOAD_SECONDS
             last = message.get("chunk") == message.get("chunkTotal")
             # After a firmware is sent, the dongle still has to write it.
             self._transfer = message.get("seq"), last and method in BACKUP
@@ -291,6 +297,7 @@ class Relay:
                     continue
             elif method == "Device.FlashNotify" and isinstance(data, dict):
                 writing = data.get("status") == "processing"
+                self._transferred = time.monotonic()
                 self._updating_until = time.monotonic() + FLASH_SECONDS if writing else 0.0
             self._note_answer(message)
             await self._send(self._browser, msg)
