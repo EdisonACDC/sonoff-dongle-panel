@@ -22,6 +22,7 @@ class Brand:
     service: re.Pattern  # group 1: the name shown to the user
     model: re.Pattern
     manage: str = ""  # Home Assistant page that can manage it
+    check_on_open: bool = False  # not contacted before somebody opens its console
 
 
 SONOFF = Brand(
@@ -38,6 +39,7 @@ SMLIGHT = Brand(
     re.compile(r"^(.+)\._slzb-06\._tcp\.local\.?$"),
     re.compile(r"SLZB-[A-Z0-9]+", re.I),
     manage="/config/integrations/integration/smlight",
+    check_on_open=True,
 )
 BRANDS = (SONOFF, SMLIGHT)
 
@@ -113,7 +115,12 @@ class Registry:
             model = brand.model.search(match[1])
             # New dongle, name or address: it must be verified before use.
             self._dongles[key] = Dongle(
-                key, match[1], ip, brand=brand, model=model[0] if model else ""
+                key,
+                match[1],
+                ip,
+                verified=brand.check_on_open,
+                brand=brand,
+                model=model[0] if model else "",
             )
         self.changed.set()
 

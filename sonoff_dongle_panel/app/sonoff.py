@@ -1,7 +1,6 @@
 """Mirror of the SONOFF console: a single page that talks over one WebSocket.
 
-Another brand gets its own module with the same three functions (fetch, model_of,
-adapt), listed in panel.MIRRORS, plus a relay for its own protocol.
+Its live connection is handled by relay.py. The SMLIGHT one is in smlight.py.
 """
 
 import json
@@ -41,11 +40,13 @@ class UnsupportedConsole(ConsoleError):
     """The page was read but does not look like a console we can adapt."""
 
 
-async def fetch(session: aiohttp.ClientSession, ip: str, port: int) -> str:
-    """Read the console page. No client header is ever forwarded."""
+async def fetch(
+    session: aiohttp.ClientSession, ip: str, port: int, path: str = "/"
+) -> str:
+    """Read a page or a static file of the console. No client header is ever forwarded."""
     try:
         async with session.get(
-            f"http://{ip}:{port}/",
+            f"http://{ip}:{port}{path}",
             allow_redirects=False,
             timeout=aiohttp.ClientTimeout(total=20, connect=5),
         ) as response:

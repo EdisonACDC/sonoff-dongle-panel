@@ -8,6 +8,30 @@ from discovery import Dongle
 
 TEXTS = {
     "it": {
+        "manage_note": "Riavvio e aggiornamenti si trovano anche in Home Assistant.",
+        "unsupported_smlight": "Versione non supportata",
+        "unsupported_smlight_text": "Questa console non è una versione 3.4 riconosciuta,"
+        " quindi non viene adattata. Puoi gestire l'antenna in Home Assistant o aprire la sua"
+        " pagina, solo da casa o con VPN.",
+        "shared": "L'antenna ha già un accesso attivo",
+        "shared_text": "L'antenna non distingue gli utenti di Home Assistant e risulta già"
+        " aperta con l'accesso di un altro. Per continuare devi chiudere quell'accesso e"
+        " inserire la password.",
+        "shared_button": "Esci e accedi",
+        "device_apps": "Pagina non disponibile qui",
+        "device_apps_text": "Le pagine delle app installate sull'antenna non funzionano"
+        " attraverso Home Assistant. Apri la pagina dell'antenna da casa.",
+        "say_assistant": "Questa funzione (assistente AI o editor avanzato) non è "
+        "disponibile qui: caricherebbe codice da internet.",
+        "say_blocked": "Una richiesta della console è stata bloccata perché usciva da questa "
+        "pagina.",
+        "say_maybe": "Nessuna risposta dall'antenna. Il comando potrebbe essere già partito: "
+        "controlla prima di ripeterlo.",
+        "say_moved": "La console ha cambiato indirizzo. Torna all'elenco e riaprila.",
+        "say_offline": "L'antenna non risponde.",
+        "say_other_port": "Questa funzione (OTBR) usa un'altra porta dell'antenna e non è "
+        "disponibile qui. Aprila da casa.",
+        "say_too_large": "Il file supera il limite di 16 MB di Home Assistant.",
         "searching_text": "Nessuna antenna trovata finora. Appena ne trovo una, compare qui.",
         "address": "Indirizzo IP",
         "last_address": "Ultimo IP",
@@ -19,12 +43,8 @@ TEXTS = {
         "found_online": "{n} in rete",
         "auto_list": "L'elenco si aggiorna da solo.",
         "manage": "Gestisci",
-        "manage_note": "Riavvio e aggiornamenti sono in Home Assistant. La pagina dell'antenna"
-        " si apre solo da casa o con VPN.",
         "off_note": "Controlla che sia accesa e collegata alla rete. Quando torna, il pulsante"
         " si riattiva da solo.",
-        "off_note_page": 'Controlla che sia accesa e collegata alla rete. Quando torna, "Apri'
-        ' pagina" si riattiva da solo.',
         "unofficial": "Progetto non ufficiale, non affiliato a SONOFF o SMLIGHT.",
         "coffee": "Offrimi un caffè",
         "searching": "Sto cercando le antenne",
@@ -66,6 +86,29 @@ TEXTS = {
         "retry": "Riprova",
     },
     "en": {
+        "manage_note": "Restart and updates are also in Home Assistant.",
+        "unsupported_smlight": "Version not supported",
+        "unsupported_smlight_text": "This console is not a recognised 3.4 version, so it is"
+        " not adapted. You can manage the dongle in Home Assistant or open its page, only"
+        " from home or with a VPN.",
+        "shared": "The dongle already has an active login",
+        "shared_text": "The dongle cannot tell Home Assistant users apart and is already open"
+        " with somebody else's login. To continue, close that login and enter the password.",
+        "shared_button": "Log out and log in",
+        "device_apps": "Page not available here",
+        "device_apps_text": "Pages of apps installed on the dongle do not work through Home"
+        " Assistant. Open the dongle's page from home.",
+        "say_assistant": "This feature (AI assistant or advanced editor) is not "
+        "available here: it would load code from the Internet.",
+        "say_blocked": "A request of the console was blocked because it would leave this "
+        "page.",
+        "say_maybe": "No answer from the dongle. The command may already have been carried "
+        "out: check before repeating it.",
+        "say_moved": "The console has changed address. Go back to the list and open it again.",
+        "say_offline": "The dongle is not responding.",
+        "say_other_port": "This feature (OTBR) uses another port of the dongle and is not "
+        "available here. Open it from home.",
+        "say_too_large": "The file exceeds Home Assistant's 16 MB limit.",
         "searching_text": "No dongle found yet. As soon as one is found, it appears here.",
         "address": "IP address",
         "last_address": "Last IP",
@@ -77,12 +120,8 @@ TEXTS = {
         "found_online": "{n} online",
         "auto_list": "The list updates by itself.",
         "manage": "Manage",
-        "manage_note": "Restart and updates are in Home Assistant. The dongle's page opens only"
-        " from home or with a VPN.",
         "off_note": "Check that it is powered on and connected to the network. When it is back,"
         " the button works again by itself.",
-        "off_note_page": "Check that it is powered on and connected to the network. When it is"
-        ' back, "Open page" works again by itself.',
         "unofficial": "Unofficial project, not affiliated with SONOFF or SMLIGHT.",
         "coffee": "Buy me a coffee",
         "searching": "Looking for dongles",
@@ -122,6 +161,30 @@ TEXTS = {
         "retry": "Retry",
     },
     "de": {
+        "manage_note": "Neustart und Updates findest du auch in Home Assistant.",
+        "unsupported_smlight": "Version nicht unterstützt",
+        "unsupported_smlight_text": "Diese Konsole ist keine erkannte Version 3.4 und wird"
+        " daher nicht angepasst. Du kannst den Dongle in Home Assistant verwalten oder seine"
+        " Seite öffnen, nur zu Hause oder per VPN.",
+        "shared": "Der Dongle hat bereits eine aktive Anmeldung",
+        "shared_text": "Der Dongle unterscheidet die Benutzer von Home Assistant nicht und"
+        " ist bereits mit einer anderen Anmeldung geöffnet. Beende sie zuerst und gib dann"
+        " das Passwort ein.",
+        "shared_button": "Abmelden und anmelden",
+        "device_apps": "Seite hier nicht verfügbar",
+        "device_apps_text": "Seiten von Apps, die auf dem Dongle installiert sind,"
+        " funktionieren nicht über Home Assistant. Öffne die Seite des Dongles zu Hause.",
+        "say_assistant": "Diese Funktion (KI-Assistent oder erweiterter Editor) ist hier "
+        "nicht verfügbar: Sie würde Code aus dem Internet laden.",
+        "say_blocked": "Eine Anfrage der Konsole wurde blockiert, weil sie diese Seite "
+        "verlassen hätte.",
+        "say_maybe": "Keine Antwort vom Dongle. Der Befehl wurde vielleicht schon "
+        "ausgeführt: Prüfe das, bevor du ihn wiederholst.",
+        "say_moved": "Die Konsole hat ihre Adresse geändert. Öffne sie erneut über die Liste.",
+        "say_offline": "Der Dongle antwortet nicht.",
+        "say_other_port": "Diese Funktion (OTBR) nutzt einen anderen Port des Dongles und "
+        "ist hier nicht verfügbar. Öffne sie zu Hause.",
+        "say_too_large": "Die Datei überschreitet das Limit von 16 MB von Home Assistant.",
         "searching_text": "Bisher kein Dongle gefunden. Sobald einer gefunden wird, erscheint"
         " er hier.",
         "address": "IP-Adresse",
@@ -134,12 +197,8 @@ TEXTS = {
         "found_online": "{n} online",
         "auto_list": "Die Liste aktualisiert sich selbst.",
         "manage": "Verwalten",
-        "manage_note": "Neustart und Updates findest du in Home Assistant. Die Seite des"
-        " Dongles öffnet sich nur zu Hause oder per VPN.",
         "off_note": "Prüfe, ob er eingeschaltet und mit dem Netzwerk verbunden ist. Sobald er"
         " zurück ist, funktioniert die Schaltfläche wieder.",
-        "off_note_page": "Prüfe, ob er eingeschaltet und mit dem Netzwerk verbunden ist. Sobald"
-        ' er zurück ist, funktioniert "Seite öffnen" wieder.',
         "unofficial": "Inoffizielles Projekt, nicht mit SONOFF oder SMLIGHT verbunden.",
         "coffee": "Spendier mir einen Kaffee",
         "searching": "Dongles werden gesucht",
@@ -196,6 +255,7 @@ STYLE = _read("model.css") + "\n" + _read("extra.css")
 DRAWINGS = _read("drawings.svg") + "\n" + _read("mesh.svg")
 PICTURES = {brand: _read(f"{brand}.svg") for brand in ("sonoff", "smlight")}
 LIST_SCRIPT = _read("list.js")
+SMLIGHT_SCRIPT = _read("smlight.js")
 
 
 def language(accept: str) -> str:
@@ -207,7 +267,7 @@ def language(accept: str) -> str:
     return "en"
 
 
-def _script_json(value) -> str:
+def script_json(value) -> str:
     """JSON that can safely be placed inside a <script> element."""
     return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c")
 
@@ -221,20 +281,32 @@ def _document(lang: str, title: str, body: str, body_class: str = "") -> str:
     )
 
 
-def _message(lang: str, kind: str, body: str, *, off: bool = False) -> str:
+def _message(
+    lang: str, kind: str, body: str, *, off: bool = False, brand: str = "sonoff"
+) -> str:
     """A single card with a drawing, a title and what to do."""
     title = html.escape(TEXTS[lang][kind])
     return _document(
         lang,
         TEXTS[lang][kind],
-        f'<main class="one"><section class="card sonoff{" off" if off else ""}">'
-        f'<div class="pic" aria-hidden="true">{PICTURES["sonoff"]}</div>'
+        f'<main class="one"><section class="card {brand}{" off" if off else ""}">'
+        f'<div class="pic" aria-hidden="true">{PICTURES[brand]}</div>'
         f'<div class="body"><h1>{title}</h1>{body}</div></section></main>',
     )
 
 
-def message_page(lang: str, kind: str, status_url: str = "") -> str:
-    """Page shown instead of the console. With status_url it reopens by itself."""
+def message_page(
+    lang: str,
+    kind: str,
+    status_url: str = "",
+    *,
+    brand: str = "sonoff",
+    dongle: Dongle | None = None,
+) -> str:
+    """Page shown instead of the console. With status_url it reopens by itself.
+
+    With a dongle, it offers the other ways to manage it.
+    """
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
     body = f"<p>{text[kind + '_text']}</p>"
     if status_url:
@@ -246,23 +318,33 @@ def message_page(lang: str, kind: str, status_url: str = "") -> str:
             f'<p class="note">{text["auto"]}</p><div class="act">'
             '<button class="btn" type="button" onclick="location.reload()">'
             f"{text['retry']}</button></div>"
-            f"<script>const u={_script_json(status_url)};setInterval(async()=>{{try{{"
+            f"<script>const u={script_json(status_url)};setInterval(async()=>{{try{{"
             "const r=await fetch(u,{cache:'no-store'});"
             "if(r.ok&&(await r.json()).ready)location.reload()}catch{}},5000)</script>"
         )
-    return _message(lang, kind, body, off=kind != "forbidden")
+    if dongle:
+        path = html.escape(dongle.brand.manage)
+        body += (
+            f'<div class="act"><a class="btn" href="{path}" target="_top"'
+            ' onclick="if(parent.panelManage){event.preventDefault();'
+            "parent.panelManage(this.getAttribute('href'))}\">"
+            f'{text["manage"]}</a><a class="btn alt" href="http://{dongle.ip}/"'
+            f' target="_blank" rel="noopener noreferrer">{text["visit"]}</a></div>'
+        )
+    return _message(lang, kind, body, off=kind != "forbidden", brand=brand)
 
 
-def action_page(lang: str, kind: str, console_url: str) -> str:
+def action_page(lang: str, kind: str, console_url: str, *, brand: str = "sonoff") -> str:
     """Page with one button that opens the console again, only when pressed."""
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
     # Taking over is refused by the app itself while an update is running.
-    url = html.escape(console_url + ("?take=1" if kind == "elsewhere" else ""))
+    query = {"elsewhere": "?take=1", "shared": "?logout=1"}.get(kind, "")
+    url = html.escape(console_url + query)
     body = (
         f"<p>{text[kind + '_text']}</p>"
         f'<div class="act"><a class="btn" href="{url}">{text[kind + "_button"]}</a></div>'
     )
-    return _message(lang, kind, body)
+    return _message(lang, kind, body, brand=brand)
 
 
 def list_items(
@@ -275,7 +357,6 @@ def list_items(
     items = []
     for dongle, online in dongles:
         photo = photos.get(dongle.model.lower())
-        manage = dongle.brand.manage
         items.append(
             {
                 "id": dongle.id,
@@ -286,9 +367,8 @@ def list_items(
                 "ip": dongle.ip,
                 "state": states[online],
                 "photo": f"{ingress_path}/images/{photo}" if photo else "",
-                "open": "" if manage else f"{ingress_path}/d/{dongle.id}/",
-                "manage": manage,
-                "visit": f"http://{dongle.ip}/" if manage else "",
+                "open": f"{ingress_path}/d/{dongle.id}/",
+                "manage": dongle.brand.manage,
             }
         )
     return items
@@ -309,8 +389,7 @@ def list_page(lang: str, ingress_path: str, items: list[dict]) -> str:
 <dt data-part="ip-label"></dt><dd data-part="ip"></dd></dl>
 <p class="note" data-part="note"></p>
 <div class="act"><a class="btn" data-part="open">{text["open"]}</a>
-<a class="btn" data-part="manage" target="_top">{text["manage"]}</a>
-<a class="btn alt" data-part="visit" target="_blank" rel="noopener noreferrer">{text["visit"]}</a></div>
+<a class="btn alt" data-part="manage" target="_top">{text["manage"]}</a></div>
 </div></li></template>
 <main><header><h1>{text["list"]}</h1><p id="count" role="status"></p></header>
 <ul class="list" id="list"></ul>
@@ -320,8 +399,8 @@ def list_page(lang: str, ingress_path: str, items: list[dict]) -> str:
 <ul class="note"><li>{text["check_power"]}</li><li>{text["check_network"]}</li></ul></div></section>
 <footer><span>{text["unofficial"]}</span><a href="https://ko-fi.com/edisonacdc" target="_blank"
  rel="noopener noreferrer">☕ {text["coffee"]}</a></footer></main>
-<script>const DATA={_script_json(items)},TEXT={_script_json(TEXTS[lang])},
-LIST_URL={_script_json(ingress_path + "/list")};
+<script>const DATA={script_json(items)},TEXT={script_json(TEXTS[lang])},
+LIST_URL={script_json(ingress_path + "/list")};
 {LIST_SCRIPT}</script>"""
     return _document(lang, TEXTS[lang]["list"], body)
 
@@ -335,6 +414,8 @@ const page=frame.contentWindow.panelPage||"";
 const r=await fetch(base+"/leave?page="+page,{cache:"no-store"});
 if(!r.ok)throw 0;if((await r.json()).updating)return say(stay);
 frame.remove();location.href=url}catch{say(noAnswer)}finally{busy=false}}
+window.panelSay=say;window.panelManage=path=>window.parent===window?location.assign(path):
+window.parent.postMessage({type:"home-assistant/navigate",path},location.origin);
 function openAntenna(host){leave(home+"open?host="+encodeURIComponent(host))}
 document.querySelector("button").addEventListener("click",()=>leave(home))</script>"""
 
@@ -344,7 +425,7 @@ def frame_page(lang: str, ingress_path: str, dongle_id: str, name: str) -> str:
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
     base = f"{ingress_path}/d/{dongle_id}"
     script = FRAME_SCRIPT % tuple(
-        _script_json(value)
+        script_json(value)
         for value in (
             f"{ingress_path}/", base, TEXTS[lang]["stay"], TEXTS[lang]["no_answer"]
         )

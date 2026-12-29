@@ -1,7 +1,10 @@
 # Fattibilità: antenne SMLIGHT SLZB
 
-Studio per mostrare in futuro la console SMLIGHT nell'app. Dalla versione 0.3.0 queste
-antenne compaiono nell'elenco, ma senza console.
+> **Aggiornamento:** lo specchio per la serie 3.4 è stato realizzato nella versione
+> 0.4.0, dopo questo studio. Le scelte fatte sono in fondo alla pagina.
+
+Studio per mostrare la console SMLIGHT nell'app. Dalla versione 0.3.0 queste antenne
+compaiono nell'elenco.
 
 ## In breve
 
@@ -80,6 +83,20 @@ gestire questi dispositivi. Non mostra la console completa.
 
 - Mai le porte 6638 e 7638, usate dalla rete Zigbee.
 - Nessuna chiamata API non sicuramente di sola lettura durante le prove.
+
+## Scelte della versione 0.4.0
+
+- La versione si riconosce dai file statici. Se non è una 3.4 con la struttura prevista,
+  la console non viene adattata.
+- L'indirizzo di ogni console aperta contiene una chiave casuale, legata all'utente.
+- Ogni richiesta che può agire porta un codice accettato una volta sola. Anche se browser
+  o Home Assistant la ripetono, l'antenna la riceve una volta.
+- La libreria HTTP usata dall'app ripete da sola una GET se il collegamento cade. È stato
+  disattivato e un test lo controlla.
+- Un upload viene inviato all'antenna solo quando è arrivato tutto.
+- Una regola di sicurezza del browser blocca ciò che prova a uscire dal pannello.
+- Restano da verificare su un'antenna vera: contenuto delle singole pagine, sessione per
+  cookie o per IP, upload reali. Vedi [PROVE-0.4.0.md](PROVE-0.4.0.md).
 
 ## Fonti
 

@@ -56,16 +56,12 @@
     part("name").hidden = part("name-label").hidden = item.name === item.model;
     set(part("ip-label"), off ? TEXT.last_address : TEXT.address);
     set(part("ip"), item.ip);
-    const note = off ? TEXT[item.open ? "off_note" : "off_note_page"]
-      : item.open ? "" : TEXT.manage_note;
+    const note = off ? TEXT.off_note : item.manage ? TEXT.manage_note : "";
     set(part("note"), note);
     part("note").hidden = !note;
-    part("open").hidden = !item.open;
+    link(part("open"), off ? null : item.open);
     part("manage").hidden = !item.manage;
-    part("visit").hidden = !item.visit;
-    if (item.open) link(part("open"), off ? null : item.open);
     if (item.manage) link(part("manage"), item.manage);
-    if (item.visit) link(part("visit"), off ? null : item.visit);
   }
 
   function render(items) {

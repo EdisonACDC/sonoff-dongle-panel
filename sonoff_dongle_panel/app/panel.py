@@ -3,7 +3,7 @@
 - Home Assistant is used for one thing only: `zeroconf/subscribe_discovery`.
 - nginx is the only listener reachable from outside the container.
 - Only GET / and the console's own WebSocket ever reach a SONOFF dongle's web port.
-- Brands without a mirror are only listed: nothing is ever sent to them.
+- SMLIGHT dongles only receive what their open console asks, see smlight.py.
 - Each dongle gets at most one WebSocket from this app at any time.
 """
 
@@ -27,6 +27,7 @@ from aiohttp import web
 import discovery
 import pages
 import relay
+import smlight
 import sonoff
 from discovery import Dongle, Registry, follow_discovery
 
@@ -37,7 +38,6 @@ RUN_DIR = Path("/tmp/panel")
 IMAGES = Path(__file__).with_name("images")  # optional photos, e.g. dongle-m.webp
 HA_WS_URL = "ws://supervisor/core/websocket"
 PAGE_PORT = 8098
-WEB_PORT = 80
 ZIGBEE_PORTS = (6638, 7638)  # used by the Zigbee network: never touch them
 CHECK_SECONDS = 15  # a dongle is checked at most this often, and only if listed
 RETRY_SECONDS = 15
@@ -54,7 +54,7 @@ INGRESS_RE = re.compile(r"^/api/hassio_ingress/[A-Za-z0-9_-]+$")
 
 
 # Brands whose console can be opened here, by discovery.Brand.id.
-MIRRORS = {discovery.SONOFF.id: sonoff}
+MIRRORS = (discovery.SONOFF.id, discovery.SMLIGHT.id)
 
 
 # --------------------------------------------------------------------------- options
@@ -149,7 +149,32 @@ http {{
       proxy_set_header Accept-Language $http_accept_language;
       proxy_set_header X-Ingress-Path $http_x_ingress_path;
       proxy_set_header X-Remote-User-Groups $http_x_remote_user_groups;
+      proxy_set_header X-Remote-User-Id $http_x_remote_user_id;
       proxy_read_timeout 40s;
+    }}
+    # An open SMLIGHT console: see smlight.py for what goes on to the dongle.
+    location ~ "^/d/[0-9a-f]{{12}}/c/[0-9a-f]{{32}}/" {{
+      limit_except GET POST {{ deny all; }}
+      client_max_body_size 17m;
+      proxy_pass http://127.0.0.1:{page_port};
+      proxy_http_version 1.1;
+      proxy_next_upstream off;
+      proxy_pass_request_headers off;
+      proxy_set_header Connection "";
+      proxy_set_header Accept $http_accept;
+      proxy_set_header Accept-Language $http_accept_language;
+      proxy_set_header Content-Type $http_content_type;
+      proxy_set_header Sec-Fetch-Mode $http_sec_fetch_mode;
+      proxy_set_header Sec-Fetch-Site $http_sec_fetch_site;
+      proxy_set_header X-Requested-With $http_x_requested_with;
+      proxy_set_header X-Panel-Authorization $http_x_panel_authorization;
+      proxy_set_header X-Panel-Once $http_x_panel_once;
+      proxy_set_header X-Ingress-Path $http_x_ingress_path;
+      proxy_set_header X-Remote-User-Groups $http_x_remote_user_groups;
+      proxy_set_header X-Remote-User-Id $http_x_remote_user_id;
+      proxy_buffering off;
+      proxy_read_timeout 180s;
+      proxy_send_timeout 180s;
     }}
     location ~ "^/d/[0-9a-f]{{12}}/api/ws$" {{
       if ($http_upgrade !~* "^websocket$") {{ return 400; }}
@@ -192,6 +217,8 @@ async def start_nginx(
 @web.middleware
 async def guard(request: web.Request, handler) -> web.StreamResponse:
     """Accept only administrators arriving through Ingress."""
+    if request.method not in ("GET", "POST"):
+        raise web.HTTPMethodNotAllowed(request.method, ["GET", "POST"])
     # Older Supervisors do not send the groups: the console still opens, because it
     # has its own login, but the automatic one stays off (see login_for).
     if not INGRESS_RE.match(request.headers.get("X-Ingress-Path", "")):
@@ -212,6 +239,7 @@ class Panel:
         self.options = options
         self.session = session
         self.registry = Registry(MIRRORS)
+        self.smlight = smlight.Mirror()
         self._relays: dict[str, relay.Relay] = {}
         self._locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._new_pages: dict[str, None] = {}  # served, not connected yet
@@ -222,7 +250,7 @@ class Panel:
         self._online: dict[tuple[str, str], tuple[float, bool]] = {}
 
     def application(self) -> web.Application:
-        app = web.Application(middlewares=[guard])
+        app = web.Application(middlewares=[guard], client_max_size=smlight.MAX_BODY)
         app.router.add_get("/", self.handle_home)
         app.router.add_get("/list", self.handle_list)
         app.router.add_get("/images/{name}", self.handle_image)
@@ -233,7 +261,10 @@ class Panel:
         app.router.add_get("/d/{id:[0-9a-f]{12}}/status", self.handle_status)
         app.router.add_get("/d/{id:[0-9a-f]{12}}/elsewhere", self.handle_elsewhere)
         app.router.add_get("/d/{id:[0-9a-f]{12}}/full", self.handle_full)
+        app.router.add_get("/d/{id:[0-9a-f]{12}}/shared", self.handle_shared)
         app.router.add_get("/d/{id:[0-9a-f]{12}}/api/ws", self.handle_websocket)
+        console = "/d/{id:[0-9a-f]{12}}/c/{key:[0-9a-f]{32}}/{path:.*}"
+        app.router.add_route("*", console, self.smlight.handle)
         app.on_shutdown.append(self._close_all)
         return app
 
@@ -250,13 +281,12 @@ class Panel:
         return next(filter(None, addresses), None)
 
     async def _verify(self, dongle: Dongle) -> None:
-        mirror = MIRRORS[dongle.brand.id]
         try:
-            page = await mirror.fetch(self.session, dongle.ip, self.options.port)
+            page = await sonoff.fetch(self.session, dongle.ip, self.options.port)
         except sonoff.ConsoleError as err:
             LOG.info("%s at %s is not ready (%s)", dongle.name, dongle.ip, err)
             return
-        if model := mirror.model_of(page):
+        if model := sonoff.model_of(page):
             dongle.verified = True
             dongle.model = dongle.model or model
             LOG.info("Found %s at %s", dongle.name, dongle.ip)
@@ -280,6 +310,10 @@ class Panel:
             except TimeoutError:
                 pass
 
+    def _port(self, dongle: Dongle) -> int:
+        """The web port. The option is only meant for SONOFF dongles."""
+        return self.options.port if dongle.brand is discovery.SONOFF else smlight.PORT
+
     async def _check(self, dongle: Dongle) -> bool:
         """Tell whether a dongle is on the network, disturbing it as little as possible."""
         current = self._relays.get(dongle.id)
@@ -289,9 +323,9 @@ class Panel:
             key = dongle.id, dongle.ip
             checked, online = self._online.get(key, (float("-inf"), False))
             if time.monotonic() - checked >= CHECK_SECONDS:
-                mirrored = dongle.brand.id in MIRRORS
-                port = self.options.port if mirrored else WEB_PORT
-                online = await reachable(dongle.ip, port, page_needed=mirrored)
+                # An SMLIGHT dongle can be told to turn its web page off.
+                needed = dongle.brand is discovery.SONOFF
+                online = await reachable(dongle.ip, self._port(dongle), page_needed=needed)
                 self._online[key] = time.monotonic(), online
             return online
 
@@ -308,7 +342,8 @@ class Panel:
         if "X-Remote-User-Groups" not in request.headers:
             LOG.warning("Automatic login is off: please update the Supervisor")
             return None
-        if sum(login_name(d.name) == name for d in self.registry.usable()) > 1:
+        same = [d for d in self.registry.usable() if login_name(d.name) == name]
+        if sum(d.brand is discovery.SONOFF for d in same) > 1:
             LOG.warning("Automatic login is off: two dongles have the same name")
             return None
         if returning and login.renewed is not None:
@@ -385,7 +420,7 @@ class Panel:
 
     async def handle_status(self, request: web.Request) -> web.Response:
         dongle = self.registry.find(request.match_info["id"])
-        ready = bool(dongle) and await reachable(dongle.ip, self.options.port)
+        ready = bool(dongle) and await reachable(dongle.ip, self._port(dongle))
         return web.json_response({"ready": ready}, headers={"Cache-Control": "no-store"})
 
     async def handle_frame(self, request: web.Request) -> web.Response:
@@ -393,14 +428,17 @@ class Panel:
         ingress_path, lang = self._context(request)
         dongle_id = request.match_info["id"]
         dongle = next((d for d in self.registry.listed() if d.id == dongle_id), None)
-        if dongle and dongle.brand.id not in MIRRORS:
-            raise web.HTTPFound(f"{ingress_path}/")
         name = f"{dongle.brand.name} {dongle.name}" if dongle else ""
         return self._html(pages.frame_page(lang, ingress_path, dongle_id, name))
 
     async def handle_leave(self, request: web.Request) -> web.Response:
         """Close this window's console, unless an update is running."""
         dongle_id, page_id = request.match_info["id"], request.query.get("page", "")
+        if smlight.CODE_RE.match(page_id):
+            updating = not await self.smlight.leave(dongle_id, page_id)
+            return web.json_response(
+                {"updating": updating}, headers={"Cache-Control": "no-store"}
+            )
         updating = False
         async with self._locks[dongle_id]:
             current = self._relays.get(dongle_id)
@@ -431,15 +469,16 @@ class Panel:
 
     async def _console(self, request: web.Request, dongle: Dongle) -> web.Response:
         ingress_path, lang = self._context(request)
+        if dongle.brand is discovery.SMLIGHT:
+            return await self._smlight_console(request, dongle)
         take_over = "take" in request.query
         current = self._relays.get(dongle.id)
         if take_over and current and current.updating:
             raise web.HTTPFound(f"{ingress_path}/d/{dongle.id}/elsewhere")
         page_id = secrets.token_hex(8)
         try:
-            mirror = MIRRORS[dongle.brand.id]
-            page = await mirror.fetch(self.session, dongle.ip, self.options.port)
-            page = mirror.adapt(page, ingress_path, dongle, page_id)
+            page = await sonoff.fetch(self.session, dongle.ip, self.options.port)
+            page = sonoff.adapt(page, ingress_path, dongle, page_id)
         except sonoff.UnsupportedConsole as err:
             LOG.error("Console not supported: %s", err)
             return self._html(pages.message_page(lang, "unsupported"))
@@ -452,14 +491,38 @@ class Panel:
             self._takeovers[dongle.id] = page_id
         return self._html(page)
 
+    async def _smlight_console(
+        self, request: web.Request, dongle: Dongle
+    ) -> web.StreamResponse:
+        ingress_path, lang = self._context(request)
+        try:
+            return await self.smlight.open(request, dongle)
+        except sonoff.UnsupportedConsole as err:
+            LOG.warning("SMLIGHT console not supported: %s", err)
+            return self._html(
+                pages.message_page(lang, "unsupported_smlight", brand="smlight", dongle=dongle)
+            )
+        except sonoff.ConsoleError as err:
+            LOG.info("The dongle did not respond (%s)", err)
+            url = f"{ingress_path}/d/{dongle.id}/status"
+            return self._html(pages.message_page(lang, "offline", url, brand="smlight"))
+
+    async def handle_shared(self, request: web.Request) -> web.Response:
+        """Shown when an SMLIGHT dongle takes this user for another one."""
+        ingress_path, lang = self._context(request)
+        url = f"{ingress_path}/d/{request.match_info['id']}/console"
+        return self._html(pages.action_page(lang, "shared", url, brand="smlight"))
+
     async def handle_elsewhere(self, request: web.Request) -> web.Response:
         """Shown instead of the console while another window is using it."""
         ingress_path, lang = self._context(request)
         dongle_id = request.match_info["id"]
-        current = self._relays.get(dongle_id)
+        current = self._relays.get(dongle_id) or self.smlight.active(dongle_id)
         kind = "updating" if current and current.updating else "elsewhere"
         url = f"{ingress_path}/d/{dongle_id}/console"
-        return self._html(pages.action_page(lang, kind, url))
+        dongle = self.registry.find(dongle_id)
+        brand = dongle.brand.id if dongle else "sonoff"
+        return self._html(pages.action_page(lang, kind, url, brand=brand))
 
     async def handle_full(self, request: web.Request) -> web.Response:
         """Shown when the dongle itself has no free connections."""
@@ -470,6 +533,7 @@ class Panel:
     # ----------------------------------------------------------------- websocket
 
     async def _close_all(self, _: web.Application) -> None:
+        await self.smlight.close()
         await asyncio.gather(*(current.stop() for current in self._relays.values()))
 
     async def _may_enter(self, dongle_id: str, page_id: str) -> bool:
@@ -494,7 +558,8 @@ class Panel:
         dongle_id, page_id = request.match_info["id"], request.query.get("page", "")
         if not PAGE_RE.match(page_id) or page_id in self._left:
             raise web.HTTPBadRequest
-        if not self.registry.find(dongle_id):
+        dongle = self.registry.find(dongle_id)
+        if not dongle or dongle.brand is not discovery.SONOFF:
             raise web.HTTPBadGateway
 
         async def open_dongle() -> aiohttp.ClientWebSocketResponse:

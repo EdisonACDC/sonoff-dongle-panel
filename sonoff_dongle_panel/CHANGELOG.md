@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.0
+
+Versione sperimentale / Experimental version
+
+**Italiano**
+
+- Console SMLIGHT dentro Home Assistant, anche da remoto: "Apri console" e "← Antenne" come per SONOFF. Riguarda solo SLZB-OS 3.4; con altre versioni compare un avviso
+- "Gestisci" resta sulla scheda. "Apri pagina" compare solo quando la console non è supportata
+- Ogni comando viene inviato all'antenna una volta sola e solo dalla console aperta. L'app non chiama mai le API da sola
+- La sessione dell'antenna resta separata per ogni utente e per ogni antenna
+- Non disponibili attraverso Home Assistant, con un avviso: OTBR, assistente AI, editor avanzato degli script e pagine delle app installate sull'antenna
+- File fino a 16 MB, il limite di Home Assistant
+- Nessun accesso automatico per SMLIGHT. Nessun nuovo permesso
+
+**English**
+
+- SMLIGHT console inside Home Assistant, also remotely: "Open console" and "← Dongles" as for SONOFF. Only for SLZB-OS 3.4; other versions show a notice
+- "Manage" stays on the card. "Open page" only appears when the console is not supported
+- Each command is sent to the dongle once, and only from the open console. The app never calls the API by itself
+- The dongle's session is kept separate for each user and each dongle
+- Not available through Home Assistant, with a notice: OTBR, AI assistant, advanced script editor and pages of apps installed on the dongle
+- Files up to 16 MB, the limit of Home Assistant
+- No automatic login for SMLIGHT. No new permissions
+
 ## 0.3.1
 
 Versione sperimentale / Experimental version

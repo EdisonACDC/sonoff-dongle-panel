@@ -4,7 +4,7 @@ configuration:
     description: Optional. Name or IP address, only if the dongle is not found by itself.
   port:
     name: Web port
-    description: Port of the dongle's console, normally 80.
+    description: Port of the SONOFF console, normally 80.
   log_level:
     name: Log level
     description: How detailed the app's log is.

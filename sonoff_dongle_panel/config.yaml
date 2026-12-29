@@ -1,7 +1,7 @@
 name: Zigbee Dongle Panel
-version: "0.3.1"
+version: "0.4.0"
 slug: sonoff_dongle_panel
-description: Your network Zigbee dongles in one place, with the SONOFF web console
+description: Your network Zigbee dongles in one place, with the SONOFF and SMLIGHT web consoles
 url: https://github.com/EdisonACDC/sonoff-dongle-panel
 stage: experimental
 arch:

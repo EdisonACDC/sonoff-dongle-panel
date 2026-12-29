@@ -30,6 +30,7 @@ import discovery  # noqa: E402
 import pages  # noqa: E402
 import panel  # noqa: E402
 import relay  # noqa: E402
+import smlight  # noqa: E402
 import sonoff  # noqa: E402
 
 INGRESS = "/api/hassio_ingress/Test_Token-1"
@@ -135,7 +136,7 @@ def test_usable_ip():
 
 def test_registry():
     async def check():
-        reg = panel.Registry()
+        reg = panel.Registry(panel.MIRRORS)
         reg.handle_event({"add": [service("tube_zb", serial="x")]})
         assert not reg.listed()
         reg.handle_event({"add": [service(ips=("fe80::1", "192.168.1.10"))]})
@@ -146,13 +147,12 @@ def test_registry():
             ("SONOFF", "Dongle-MP10", "Dongle-MP10_AB", "192.168.1.11"),
             ("SMLIGHT", "SLZB-MR3", "SLZB-MR3", "192.168.1.12"),
         ]
-        # SMLIGHT is only listed: never verified, never opened.
+        # SMLIGHT is not contacted before somebody opens its console.
         assert [d.model for d in reg.unverified()] == ["Dongle-M", "Dongle-MP10"]
-        assert not reg.usable()
+        assert [d.model for d in reg.usable()] == ["SLZB-MR3"]
         for dongle in reg.unverified():
             dongle.verified = True
-        assert len(reg.usable()) == 2
-        assert reg.find(reg.listed()[-1].id) is None
+        assert len(reg.usable()) == 3
         # Gone from the network: still listed.
         reg.handle_event({"remove": [{"name": service("SONOFF Dongle-MP10_AB")["name"]}]})
         assert len(reg.listed()) == 3
@@ -214,10 +214,10 @@ def test_list_items():
         INGRESS, [(DONGLE, True), (slzb, False), (slzb, None)], photos
     )
     assert one["state"] == "online" and one["open"] == f"{INGRESS}/d/{DONGLE.id}/"
-    assert not one["photo"] and not one["manage"] and not one["visit"]
-    assert two["state"] == "off" and not two["open"] and three["state"] == "wait"
+    assert not one["photo"] and not one["manage"]
+    assert two["state"] == "off" and three["state"] == "wait"
     assert two["manage"] == "/config/integrations/integration/smlight"
-    assert two["visit"] == "http://192.168.1.12/"
+    assert three["open"] == f"{INGRESS}/d/{slzb.id}/"
     assert two["photo"] == INGRESS + "/images/slzb-mr3.webp?v=1"
     # Names from the network can neither close the script nor add elements.
     page = pages.list_page("it", INGRESS, [two])
@@ -361,6 +361,7 @@ class House:
         self.headers = {
             "X-Ingress-Path": INGRESS,
             "X-Remote-User-Groups": "system-admin",
+            "X-Remote-User-Id": "secret-user-1",
             "Accept-Language": "it",
             # What must never reach the dongle.
             "Cookie": "ingress_session=secret-cookie",
@@ -795,11 +796,11 @@ def test_list_with_one_dongle(tmp_path):
 def test_sonoff_and_smlight(tmp_path, monkeypatch):
     dongle, slzb = FakeDongle(PASSWORD), FakeSmlight()
     zigbee = FakeSmlight()
-    monkeypatch.setattr(panel, "WEB_PORT", free_port())
+    monkeypatch.setattr(smlight, "PORT", free_port())
     logins = {name: relay.AutoLogin(PASSWORD) for name in ("dongle-m_test", "slzb-mr3")}
 
     async def scenario():
-        servers = [await asyncio.start_server(slzb.handle, "127.0.0.3", panel.WEB_PORT)]
+        servers = [await asyncio.start_server(slzb.handle, "127.0.0.3", smlight.PORT)]
         for ip in ("127.0.0.1", "127.0.0.3"):
             for port in panel.ZIGBEE_PORTS:
                 servers.append(await asyncio.start_server(zigbee.handle, ip, port))
@@ -808,15 +809,11 @@ def test_sonoff_and_smlight(tmp_path, monkeypatch):
             await house.announce("SLZB-MR3", "127.0.0.3", "M1")
             items = await house.list()
             assert list(items) == ["Dongle-M_TEST", "SLZB-MR3"]
-            smlight = items["SLZB-MR3"]
-            assert smlight["state"] == "online" and smlight["manage"] and not smlight["open"]
+            assert items["SLZB-MR3"]["state"] == "online" and items["SLZB-MR3"]["manage"]
             assert items["Dongle-M_TEST"]["open"]
 
-            # No console for it, whatever address is tried.
+            # The SONOFF protocol is never used with it.
             base = house.base("SLZB-MR3")
-            async with house.browser.get(house.front + base, allow_redirects=False) as response:
-                assert response.headers["Location"] == INGRESS + "/"
-            assert "non risponde" in (await house.get(base + "console"))[1]
             with pytest.raises(aiohttp.WSServerHandshakeError):
                 await house.open(f"{base}api/ws?page={PAGE_ID}")
 

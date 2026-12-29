@@ -10,30 +10,39 @@
 > raggiungere di persona.
 
 Raccoglie in un'unica pagina di Home Assistant le tue antenne Zigbee di rete e apre
-la console web originale di quelle SONOFF. Funziona tramite Ingress, quindi è pensata
+la console web originale di quelle SONOFF e SMLIGHT. Funziona tramite Ingress, quindi è pensata
 per l'uso sia in casa sia da fuori con Nabu Casa, senza VPN e senza aprire porte.
 
 - **Le tue antenne**: marca, modello, nome, IP e stato. L'elenco si aggiorna da solo.
 - Trova le antenne da sola, senza scrivere l'IP.
-- Mostra la console SONOFF originale: non cambia aspetto o funzioni. In alto aggiunge
+- Mostra la console originale: non cambia aspetto o funzioni. In alto aggiunge
   solo una barra con **← Antenne**, per tornare all'elenco.
-- Il login si fa nella console. L'accesso automatico è facoltativo e spento
-  all'inizio.
-- Usa un solo collegamento per antenna: se la console è già aperta in un'altra
+- Il login si fa nella console. L'accesso automatico è facoltativo, spento
+  all'inizio e solo per SONOFF.
+- Tiene aperta una sola console per antenna: se la console è già aperta in un'altra
   finestra, puoi passare qui con **Usa qui**.
 
 | Modello | Nell'elenco | Console qui | Stato |
 |---|---|---|---|
 | SONOFF Dongle-M (Dongle Max) | Sì | Sì | In prova |
 | SONOFF Dongle-MP10 | Sì | Sì | Non ancora verificato |
-| SMLIGHT SLZB | Sì | Non ancora | In prova |
+| SMLIGHT SLZB con SLZB-OS 3.4 | Sì | Sì | Nuovo, in prova |
+| SMLIGHT SLZB con altre versioni | Sì | No | Avviso con "Gestisci" e "Apri pagina" |
 
-Per le SMLIGHT l'elenco offre due pulsanti:
+### Antenne SMLIGHT
 
-- **Gestisci** apre l'integrazione SMLIGHT, con riavvio e
-  aggiornamenti. L'integrazione va aggiunta a parte.
-- **Apri pagina** apre la pagina dell'antenna in una nuova scheda, solo da casa o con
-  VPN.
+- **Apri console** mostra la console originale, anche da fuori casa.
+- **Gestisci** apre l'integrazione SMLIGHT di Home Assistant, che va aggiunta a parte.
+- **Solo SLZB-OS 3.4.** La 3.5.0 cambia interfaccia: se aggiorni l'antenna, qui vedrai un
+  avviso finché l'app non sarà adattata.
+- **Ogni comando parte una volta sola.** Se manca la risposta, l'app non riprova e ti
+  avvisa che il comando potrebbe essere già partito: controlla prima di ripeterlo.
+- **Non disponibili qui**, con un avviso: OTBR (Thread), assistente AI, editor avanzato
+  degli script e pagine delle app installate sull'antenna. Aprile da casa.
+- **File fino a 16 MB**, il limite di Home Assistant.
+- **Login separato** per ogni amministratore. Se l'antenna non distingue gli utenti, l'app
+  permette un solo accesso alla volta e lo segnala. Non è ancora verificato quale dei due
+  casi valga.
 
 **Progetto non ufficiale, non affiliato a SONOFF o SMLIGHT.** I marchi sono dei
 rispettivi proprietari.
@@ -64,9 +73,9 @@ Se un'antenna SONOFF non viene trovata, puoi scriverne il nome o l'IP nell'opzio
   mai dal telefono.** Il file passa dal tuo browser: se la connessione cade,
   l'aggiornamento si interrompe. Fai prima un backup. Il pulsante **← Antenne** non lo
   interrompe, ma chiudere la pagina o passare a un'altra voce di Home Assistant sì.
-- **L'antenna accetta solo 4 collegamenti alla console**, compresi quelli aperti
+- **SONOFF: l'antenna accetta solo 4 collegamenti alla console**, compresi quelli aperti
   direttamente sul suo indirizzo. Chiudi le pagine che non usi.
-- **Login condiviso, non ancora verificato.** L'antenna vede tutti gli accessi
+- **SONOFF: login condiviso, non ancora verificato.** L'antenna vede tutti gli accessi
   dal pannello come provenienti da Home Assistant. Se ricordasse il login in base
   all'IP, un altro amministratore potrebbe trovare la console già aperta. Il
   pannello è visibile solo agli amministratori.
@@ -109,11 +118,16 @@ dell'app.
 - L'app contatta solo le antenne trovate, o quella scritta in `host`, sulla porta
   web. Non usa mai le porte 6638 e 7638, riservate alla rete Zigbee.
 - Mentre l'elenco è aperto, controlla se le antenne rispondono, al massimo ogni 15
-  secondi. Alle SMLIGHT non invia alcuna richiesta: prova solo ad aprire e chiudere il
+  secondi. Alle SMLIGHT non invia richieste: prova solo ad aprire e chiudere il
   collegamento.
+- **SMLIGHT:** quando apri la console, l'app legge la pagina iniziale e tre file per
+  riconoscere la versione. Poi inoltra solo ciò che fa la console aperta. Non passa
+  all'antenna cookie, token o intestazioni di Home Assistant. La sessione dell'antenna
+  resta nella memoria dell'app e si perde quando la riavvii.
 - La console SONOFF scarica lingue e firmware da `dongle-ota.sonoff.co`. È il tuo
   browser a farlo, quindi quel server può vedere l'indirizzo da cui apri Home
-  Assistant, compreso quello di Nabu Casa.
+  Assistant, compreso quello di Nabu Casa. Lo stesso vale per la console SMLIGHT, che
+  usa `updates.smlight.tech`, `raw.githubusercontent.com` e `ipwho.is`.
 
 ### ☕ Offrimi un caffè
 
@@ -127,28 +141,38 @@ Se il progetto ti è utile: <https://ko-fi.com/edisonacdc>
 > physically reach.
 
 Brings your network Zigbee dongles together on one Home Assistant page and opens the
-original web console of the SONOFF ones. It works through Ingress, so it is meant for
+original web console of the SONOFF and SMLIGHT ones. It works through Ingress, so it is meant for
 use both at home and remotely with Nabu Casa, with no VPN and no open ports.
 
 - **Your dongles**: brand, model, name, IP and status. The list updates by itself.
 - Finds the dongles by itself, no IP address needed.
-- Shows the original SONOFF console: look and features are unchanged. It only adds a
+- Shows the original console: look and features are unchanged. It only adds a
   bar at the top with **← Dongles**, to return to the list.
-- You log in on the console. Automatic login is optional and off by default.
-- Uses a single connection per dongle: if the console is already open in another
+- You log in on the console. Automatic login is optional, off by default and for
+  SONOFF only.
+- Keeps a single console open per dongle: if the console is already open in another
   window, you can switch with **Use here**.
 
 | Model | In the list | Console here | Status |
 |---|---|---|---|
 | SONOFF Dongle-M (Dongle Max) | Yes | Yes | Under test |
 | SONOFF Dongle-MP10 | Yes | Yes | Not verified yet |
-| SMLIGHT SLZB | Yes | Not yet | Under test |
+| SMLIGHT SLZB with SLZB-OS 3.4 | Yes | Yes | New, under test |
+| SMLIGHT SLZB with other versions | Yes | No | Notice with "Manage" and "Open page" |
 
-For SMLIGHT dongles the list offers two buttons:
+### SMLIGHT dongles
 
-- **Manage** opens the SMLIGHT integration, with restart and updates.
-  The integration must be added separately.
-- **Open page** opens the dongle's page in a new tab, only from home or with a VPN.
+- **Open console** shows the original console, also away from home.
+- **Manage** opens the SMLIGHT integration of Home Assistant, to be added separately.
+- **SLZB-OS 3.4 only.** Version 3.5.0 changes the interface: if you update the dongle, you
+  will see a notice here until the app is adapted.
+- **Each command is sent once.** If the answer is missing, the app does not try again and
+  warns you that the command may already have been carried out: check before repeating it.
+- **Not available here**, with a notice: OTBR (Thread), AI assistant, advanced script
+  editor and pages of apps installed on the dongle. Open them from home.
+- **Files up to 16 MB**, the limit of Home Assistant.
+- **Separate login** for each administrator. If the dongle cannot tell users apart, the app
+  allows one login at a time and says so. It is not verified yet which case applies.
 
 **Unofficial project, not affiliated with SONOFF or SMLIGHT.** Trademarks belong to
 their respective owners.
@@ -179,9 +203,9 @@ option. When it is set, the app uses only that address and lists only that dongl
   never from a phone.** The file goes through your browser: if the connection
   drops, the update is interrupted. Make a backup first. The **← Dongles** button does
   not interrupt it, but closing the page or opening another Home Assistant page does.
-- **The dongle accepts only 4 console connections**, including those opened directly
+- **SONOFF: the dongle accepts only 4 console connections**, including those opened directly
   on its address. Close the pages you do not use.
-- **Shared login, not verified yet.** The dongle sees every access from the panel
+- **SONOFF: shared login, not verified yet.** The dongle sees every access from the panel
   as coming from Home Assistant. If it remembered logins by IP address, another
   administrator could find the console already open. The panel is only shown to
   administrators.
@@ -226,9 +250,14 @@ restarted.
 - While the list is open, it checks whether the dongles respond, at most every 15
   seconds. It sends no request to SMLIGHT dongles: it only tries to open and close a
   connection.
+- **SMLIGHT:** when you open the console, the app reads the first page and three files to
+  recognise the version. After that it only forwards what the open console does. It does
+  not pass Home Assistant cookies, tokens or headers to the dongle. The dongle's session
+  stays in the app's memory and is lost when you restart it.
 - The SONOFF console downloads languages and firmware from `dongle-ota.sonoff.co`.
   Your browser does this, so that server can see the address you use to open Home
-  Assistant, including a Nabu Casa one.
+  Assistant, including a Nabu Casa one. The same applies to the SMLIGHT console, which
+  uses `updates.smlight.tech`, `raw.githubusercontent.com` and `ipwho.is`.
 
 ### ☕ Buy me a coffee
 
