@@ -1,6 +1,6 @@
 FROM ghcr.io/home-assistant/base:3.23-2026.11.1
 
-RUN apk add --no-cache nginx py3-aiohttp py3-cryptography
+RUN apk add --no-cache nginx py3-aiohttp
 
 COPY app /app
 COPY run.sh /run.sh

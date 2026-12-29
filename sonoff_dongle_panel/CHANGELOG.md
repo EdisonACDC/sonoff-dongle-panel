@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.0.0
+
+**Italiano**
+
+- **Niente più licenza.** Quella annunciata nelle versioni 0.5 e 0.6 non ci sarà: tolti prova di 10 giorni, blocco, chiavi, codice istanza ed email
+- La console si apre sempre, con o senza donazione
+- **Donazione consigliata:** un riquadro sopra l'elenco invita a sostenere il progetto. L'importo lo scegli tu
+- Chi aggiorna non deve fare niente: le impostazioni restano. Se avevi inserito una chiave, non serve più
+- L'app non chiede più l'accesso alla propria cartella di configurazione
+- L'app non è più segnata come sperimentale
+- Compatibile con SONOFF Dongle-M e SMLIGHT SLZB con SLZB-OS 3.4. La 3.5 non è ancora supportata, la SONOFF Dongle-MP10 non è ancora verificata
+
+**English**
+
+- **No more license.** The one announced in versions 0.5 and 0.6 will not happen: 10-day trial, lock, keys, instance code and e-mail are gone
+- The console always opens, with or without a donation
+- **Recommended donation:** a box above the list invites you to support the project. You choose the amount
+- If you update there is nothing to do: your settings stay. If you had entered a key, it is no longer needed
+- The app no longer asks for access to its own configuration folder
+- The app is no longer marked as experimental
+- Compatible with SONOFF Dongle-M and SMLIGHT SLZB with SLZB-OS 3.4. Version 3.5 is not supported yet, the SONOFF Dongle-MP10 is not verified yet
+
 ## 0.6.0
 
 Versione sperimentale / Experimental version

@@ -9,14 +9,8 @@
 
 ## Italiano
 
-> **Prova e licenza.** L'app si prova per 10 giorni, poi serve una **licenza a prezzo
-> libero, da 5 euro**. Si paga una volta sola. A prova finita vedi ancora l'elenco e lo stato delle antenne, ma
-> per aprire una nuova console serve la licenza. **Il blocco parte dalla versione 1.0.0**,
-> che darà a tutti 10 nuovi giorni: fino ad allora la console si apre sempre.
-> L'antenna e la rete Zigbee non vengono mai toccate.
-
-> ⚠️ **Versione sperimentale, in prova.** Non usarla su un'antenna che non puoi
-> raggiungere di persona.
+> **Donazione consigliata.** Se Remote Dongle Mirror ti è utile, ti consiglio di sostenere il
+> progetto con una donazione. L'importo lo scegli tu: <https://ko-fi.com/edisonacdc>
 
 Raccoglie in un'unica pagina di Home Assistant le tue antenne Zigbee di rete e apre
 la loro console web originale. Vedi i [modelli compatibili](#modelli-compatibili).
@@ -41,16 +35,16 @@ rispettivi proprietari e servono solo a indicare i modelli compatibili.
 
 | Modello | Nell'elenco | Console qui | Stato |
 |---|---|---|---|
-| SONOFF Dongle-M (Dongle Max) | Sì | Sì | In prova |
-| SONOFF Dongle-MP10 | Sì | Sì | Non ancora verificato |
-| SMLIGHT SLZB con SLZB-OS 3.4 | Sì | Sì | Nuovo, in prova |
+| SONOFF Dongle-M (Dongle Max) | Sì | Sì | Compatibile |
+| SONOFF Dongle-MP10 | Sì | Sì | Non ancora verificata |
+| SMLIGHT SLZB con SLZB-OS 3.4 | Sì | Sì | Compatibile |
 | SMLIGHT SLZB con altre versioni | Sì | No | Avviso con "Gestisci" e "Apri pagina" |
 
 ### Antenne SMLIGHT
 
 - **Apri console** mostra la console originale, anche da fuori casa.
 - **Gestisci** apre l'integrazione SMLIGHT di Home Assistant, che va aggiunta a parte.
-- **Solo SLZB-OS 3.4.** La 3.5.0 cambia interfaccia: se aggiorni l'antenna, qui vedrai un
+- **Solo SLZB-OS 3.4.** La 3.5 ha un'altra interfaccia e non è ancora supportata. Se aggiorni l'antenna, qui vedrai un
   avviso finché l'app non sarà adattata.
 - **Ogni comando parte una volta sola.** Se manca la risposta, l'app non riprova e ti
   avvisa che il comando potrebbe essere già partito: controlla prima di ripeterlo.
@@ -62,34 +56,8 @@ rispettivi proprietari e servono solo a indicare i modelli compatibili.
   casi valga.
 
 > L'app prima si chiamava *Zigbee Dongle Panel*, e all'inizio *SONOFF Dongle Panel*.
-> L'indirizzo del repository è rimasto lo stesso: non serve reinstallarla, e licenza e codice
-> restano validi.
-
-### Prova e licenza
-
-- Un riquadro sopra l'elenco dice se la prova è in corso, se è finita o se la licenza è
-  attiva. **Ottieni la licenza** apre la pagina per acquistarla e inserirla, in 3 passi.
-- **Ogni licenza vale per un solo Home Assistant**, riconosciuto da un codice casuale come
-  `0123-4567-89AS`. Il codice non contiene dati della casa o della rete.
-- Si acquista su <https://ko-fi.com/edisonacdc>, a prezzo libero da 5 euro, una volta sola. Poi l'app prepara un'email con il codice già
-  scritto: aggiungi il tuo nome e la invii tu. L'app non invia nulla da sola. Se l'email non si
-  apre, c'è **Copia il testo**.
-- **Apri con Gmail** (dalla 0.5.5) prepara la stessa email in Gmail, nel browser. È pensato per
-  il computer. Se lo premi, indirizzo, oggetto e testo con il codice passano a Google già
-  all'apertura, prima dell'invio.
-- La chiave arriva per email, di solito entro 24 ore.
-- **Usa l'app per altri 3 giorni** compare a prova finita e si può usare una volta sola,
-  mentre aspetti la chiave.
-- Una console già aperta, un aggiornamento o un backup non vengono mai interrotti.
-- **Nessun server e nessuna telemetria**: la chiave viene controllata nell'app, senza
-  inviare dati.
-- Il codice, la data della prova e la licenza sono salvati nei dati dell'app e nella sua cartella di
-  configurazione, quindi finiscono anche nei backup di Home Assistant. Se disinstalli
-  l'app, i dati vengono cancellati ma la cartella resta, a meno che tu scelga di eliminarla.
-  Reinstallando, la prova quindi non riparte e codice e licenza non si perdono.
-- Se elimini anche la cartella, il codice cambia e la chiave non vale più. Se passi a un
-  computer nuovo, ripristina un backup di Home Assistant che comprende l'app: codice e
-  licenza restano gli stessi.
+> L'indirizzo del repository è rimasto lo stesso: non serve reinstallarla, e le
+> impostazioni restano.
 
 ### Installazione
 
@@ -156,8 +124,7 @@ dell'app.
   (`host_network`). Il permesso tecnicamente consente molto di più, ma l'app non
   fa altre richieste. Il token resta nell'app: non viene inviato al browser o
   all'antenna, né scritto nei log.
-- **`app_config`** (dalla 0.5.0): l'app può scrivere nella propria cartella di
-  configurazione, solo per codice, data della prova e licenza. Non vede quelle delle altre app.
+- **Nessuna telemetria:** l'app non invia dati a chi l'ha creata.
 - L'immagine dell'app si scarica da GitHub, che conta i download in modo anonimo.
 - L'app contatta solo le antenne trovate, o quella scritta in `host`, sulla porta
   web. Non usa mai le porte 6638 e 7638, riservate alla rete Zigbee.
@@ -173,22 +140,19 @@ dell'app.
   Assistant, compreso quello di Nabu Casa. Lo stesso vale per la console SMLIGHT, che
   usa `updates.smlight.tech`, `raw.githubusercontent.com` e `ipwho.is`.
 
-### ☕ Offrimi un caffè
+### Donazione consigliata
 
-Se il progetto ti è utile: <https://ko-fi.com/edisonacdc>
+Se Remote Dongle Mirror ti è utile, ti consiglio di sostenere il
+progetto con una donazione. L'importo lo scegli tu: <https://ko-fi.com/edisonacdc>
+
+Tutte le funzioni sono disponibili con o senza donazione.
 
 ---
 
 ## English
 
-> **Trial and license.** You can try the app for 10 days, then you need a **pay what you
-> want license, from 5 euros**. You pay only once. After the trial you still see the list and the status of
-> your dongles, but opening a new console requires the license. **The lock starts with
-> version 1.0.0**, which will give everyone 10 new days: until then the console always
-> opens. The dongle and the Zigbee network are never touched.
-
-> ⚠️ **Experimental version, under test.** Do not use it on a dongle you cannot
-> physically reach.
+> **Recommended donation.** If Remote Dongle Mirror is useful to you, I recommend supporting
+> the project with a donation. You choose the amount: <https://ko-fi.com/edisonacdc>
 
 Brings your network Zigbee dongles together on one Home Assistant page and opens the
 their original web console. See the [compatible models](#compatible-models).
@@ -213,16 +177,16 @@ their respective owners and are only used to name the compatible models.
 
 | Model | In the list | Console here | Status |
 |---|---|---|---|
-| SONOFF Dongle-M (Dongle Max) | Yes | Yes | Under test |
+| SONOFF Dongle-M (Dongle Max) | Yes | Yes | Compatible |
 | SONOFF Dongle-MP10 | Yes | Yes | Not verified yet |
-| SMLIGHT SLZB with SLZB-OS 3.4 | Yes | Yes | New, under test |
+| SMLIGHT SLZB with SLZB-OS 3.4 | Yes | Yes | Compatible |
 | SMLIGHT SLZB with other versions | Yes | No | Notice with "Manage" and "Open page" |
 
 ### SMLIGHT dongles
 
 - **Open console** shows the original console, also away from home.
 - **Manage** opens the SMLIGHT integration of Home Assistant, to be added separately.
-- **SLZB-OS 3.4 only.** Version 3.5.0 changes the interface: if you update the dongle, you
+- **SLZB-OS 3.4 only.** Version 3.5 has another interface and is not supported yet. If you update the dongle, you
   will see a notice here until the app is adapted.
 - **Each command is sent once.** If the answer is missing, the app does not try again and
   warns you that the command may already have been carried out: check before repeating it.
@@ -233,33 +197,8 @@ their respective owners and are only used to name the compatible models.
   allows one login at a time and says so. It is not verified yet which case applies.
 
 > The app was previously called *Zigbee Dongle Panel*, and at first *SONOFF Dongle Panel*.
-> The repository address is unchanged: there is no need to reinstall it, and license and code
-> stay valid.
-
-### Trial and license
-
-- A box above the list tells whether the trial is in progress, has ended or the license is
-  active. **Get the license** opens the page to buy it and enter it, in 3 steps.
-- **Each license is valid for one Home Assistant only**, recognised by a random code such as
-  `0123-4567-89AS`. The code contains no data about your home or network.
-- You can buy it at <https://ko-fi.com/edisonacdc>, pay what you want from 5 euros, only once. Then the app prepares an e-mail with the
-  code already written: you add your name and send it. The app sends nothing by itself. If the
-  e-mail does not open, use **Copy the text**.
-- **Open with Gmail** (from 0.5.5) prepares the same e-mail in Gmail, in the browser. It is
-  meant for computers. If you press it, address, subject and text with the code are passed to
-  Google as soon as it opens, before sending.
-- The key arrives by e-mail, usually within 24 hours.
-- **Use the app for 3 more days** appears when the trial has ended and works only once,
-  while you wait for the key.
-- A console that is already open, an update or a backup is never interrupted.
-- **No server and no telemetry**: the key is checked inside the app, without sending data.
-- The code, the trial date and the license are stored in the app's data and in its configuration
-  folder, so they are also included in Home Assistant backups. Uninstalling the app deletes
-  the data but keeps the folder, unless you choose to delete it. Reinstalling therefore does
-  not restart the trial and does not lose the code or the license.
-- If you delete the folder too, the code changes and the key is no longer valid. If you move to
-  a new computer, restore a Home Assistant backup that includes the app: code and license stay
-  the same.
+> The repository address is unchanged: there is no need to reinstall it, and your
+> settings stay.
 
 ### Installation
 
@@ -326,8 +265,7 @@ restarted.
   (`host_network`). The permission technically allows much more, but the app makes
   no other request. The token stays in the app: it is never sent to the browser or
   the dongle, nor written to the logs.
-- **`app_config`** (from 0.5.0): the app can write to its own configuration folder, only for
-  the code, the trial date and the license. It cannot see those of other apps.
+- **No telemetry:** the app sends no data to its author.
 - The app's image is downloaded from GitHub, which counts downloads anonymously.
 - The app only contacts the dongles it found, or the one set in `host`, on their web
   port. It never uses ports 6638 and 7638, which belong to the Zigbee network.
@@ -343,16 +281,19 @@ restarted.
   Assistant, including a Nabu Casa one. The same applies to the SMLIGHT console, which
   uses `updates.smlight.tech`, `raw.githubusercontent.com` and `ipwho.is`.
 
-### ☕ Buy me a coffee
+### Recommended donation
 
-If you find this project useful: <https://ko-fi.com/edisonacdc>
+If Remote Dongle Mirror is useful to you, I recommend supporting
+the project with a donation. You choose the amount: <https://ko-fi.com/edisonacdc>
+
+All features are available with or without a donation.
 
 ## Licenza del codice / Code license
 
-**Italiano:** dalla versione 0.5.0 il codice è **proprietario**: puoi leggerlo, ma tutti i
-diritti sono riservati ([LICENSE](LICENSE)). **Fino alla 0.4.0 resta MIT**
+**Italiano:** dalla versione 0.5.0 il codice è **proprietario**: puoi leggerlo e
+chiunque può installare e usare le versioni ufficiali dell'app, ma tutti i diritti sono riservati ([LICENSE](LICENSE)). **Fino alla 0.4.0 resta MIT**
 ([testo](https://github.com/EdisonACDC/sonoff-dongle-panel/blob/c28619c/LICENSE)).
 
-**English:** from version 0.5.0 the code is **proprietary**: you can read it, but all rights
-are reserved ([LICENSE](LICENSE)). **Versions up to 0.4.0 stay under MIT**
+**English:** from version 0.5.0 the code is **proprietary**: you can read it and
+anyone can install and use the official versions of the app, but all rights are reserved ([LICENSE](LICENSE)). **Versions up to 0.4.0 stay under MIT**
 ([text](https://github.com/EdisonACDC/sonoff-dongle-panel/blob/c28619c/LICENSE)).

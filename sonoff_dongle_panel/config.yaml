@@ -1,13 +1,13 @@
 name: Remote Dongle Mirror
-version: "0.6.0"
+version: "1.0.0"
 slug: sonoff_dongle_panel
 description: >-
   Your dongle's console in Home Assistant, at home and remotely. Compatible with SONOFF Dongle-M
-  and SMLIGHT SLZB with SLZB-OS 3.4. Unofficial project. 10-day trial, then a one-time, pay what
-  you want license from 5 euros (required from version 1.0.0)
+  and SMLIGHT SLZB with SLZB-OS 3.4. Unofficial project. Recommended
+  donation: https://ko-fi.com/edisonacdc
 url: https://github.com/EdisonACDC/sonoff-dongle-panel
 image: ghcr.io/edisonacdc/sonoff-dongle-panel
-stage: experimental
+stage: stable
 arch:
   - aarch64
   - amd64
@@ -15,11 +15,6 @@ homeassistant: "2026.12.0"
 init: false
 startup: application
 boot: auto
-# Only this app's own folder: it keeps the instance code, the trial date and the licence.
-map:
-  - type: app_config
-    read_only: false
-    path: /config
 ingress: true
 ingress_port: 8099
 panel_title: Remote Dongle Mirror

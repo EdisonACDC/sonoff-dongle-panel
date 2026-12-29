@@ -1,6 +1,6 @@
 """Tests with a fake dongle and a fake Home Assistant. No real device is contacted.
 
-Run: pip install aiohttp cryptography pytest pyyaml && pytest
+Run: pip install aiohttp pytest pyyaml && pytest
 The end-to-end tests need nginx (in PATH, or its path in the NGINX variable).
 """
 
@@ -17,7 +17,6 @@ import shutil
 import socket
 import sys
 import time
-from datetime import date
 from pathlib import Path
 
 import aiohttp
@@ -29,7 +28,6 @@ from yarl import URL
 ROOT = Path(__file__).parents[1] / "sonoff_dongle_panel"
 sys.path.insert(0, str(ROOT / "app"))
 import discovery
-import licensing  # noqa: E402
 import pages  # noqa: E402
 import panel  # noqa: E402
 import relay  # noqa: E402
@@ -121,21 +119,19 @@ def test_update_path_is_unchanged():
     # No new permissions without asking.
     allowed = {"name", "version", "slug", "description", "url", "stage", "arch", "init",
                "homeassistant", "startup", "boot", "ingress", "ingress_port", "panel_title",
-               "panel_icon", "panel_admin", "homeassistant_api", "options", "schema", "map", "image"}
+               "panel_icon", "panel_admin", "homeassistant_api", "options", "schema", "image"}
     assert set(config) == allowed
-    # Only the app's own configuration folder.
-    assert config["map"] == [{"type": "app_config", "read_only": False, "path": "/config"}]
 
 
-def test_name_and_price():
+def test_name_and_donation():
     repo = ROOT.parent
     config = yaml.safe_load((ROOT / "config.yaml").read_text("utf-8"))
     names = (config["name"], config["panel_title"], pages.NAME,
              yaml.safe_load((repo / "repository.yaml").read_text("utf-8"))["name"])
     assert set(names) == {"Remote Dongle Mirror"}
-    # What must not change with the name: updates, image and licences depend on it.
+    assert config["stage"] == "stable"
+    # What must not change with the name: the updates depend on it.
     assert config["image"] == "ghcr.io/edisonacdc/sonoff-dongle-panel"
-    assert licensing.PUBLIC_KEY == "lRFyF99IXhZGLmNE8G2MfwEDrm55d9siUnYILFjZM7g"
     assert pages.KOFI == "https://ko-fi.com/edisonacdc"
     texts = {
         path: path.read_text("utf-8")
@@ -146,14 +142,21 @@ def test_name_and_price():
         # The README says once per language how the app was called before.
         assert text.count("Zigbee Dongle Panel") == (2 if path.name == "README.md" else 0), path
         assert "Antenne Zigbee" not in text
-        assert not re.search(r"\b(da|from|ab) 3 euro", text, re.I), path
-    plan = {"kind": "trial", "badge": "9", "title": "", "text": "", "note": "", "button": "", "left": 9}
+        # No price, no key, no trial, and no word that says it costs nothing.
+        gone = r"euro|gratis|gratuit|kostenlos|\bfree\b|ko-fi\.com/s/|DP2|\btrial|10 giorni|Testphase|speriment"
+        assert not re.search(gone, text, re.I), path
+        if path.name in ("config.yaml", "DOCS.md", "README.md"):
+            assert "https://ko-fi.com/edisonacdc" in text and "donation" in text, path
     for lang, text in pages.TEXTS.items():
-        assert " 5 " in text["step1_text"] and "Nabu Casa" in text["remote"]
-        page = pages.list_page(lang, INGRESS, [], plan)
+        assert "Nabu Casa" in text["remote"]
+        page = pages.list_page(lang, INGRESS, [])
         assert "<h1>Remote Dongle Mirror</h1>" in page and "<title>Remote Dongle Mirror</title>" in page
         assert html.escape(text["tagline"]) in page and html.escape(text["unofficial"]) in page
-        assert f'href="{pages.KOFI}"' in page
+        # One box above the list, with one link that opens only with a click.
+        assert page.count(pages.KOFI) == 1 and page.count('class="card donate"') == 1
+        assert page.index(html.escape(text["donate_text"])) < page.index('id="list"')
+        assert f'<a class="btn" href="{pages.KOFI}" target="_blank"' in page
+        assert "window.open" not in page
 
 
 def test_language():
@@ -224,7 +227,7 @@ def test_password_goes_to_one_dongle_only():
         headers = {}
 
     login = relay.AutoLogin(PASSWORD)
-    app = panel.Panel(panel.Options(logins={"dongle-m_test": login}), None, None)
+    app = panel.Panel(panel.Options(logins={"dongle-m_test": login}), None)
     other = discovery.Dongle("S2", "Dongle-M_OTHER", "192.168.1.11", verified=True)
     app.registry._dongles = {"S1": DONGLE, "S2": other}
     assert app.login_for(DONGLE, Request, False) is login
@@ -253,19 +256,14 @@ def test_list_items():
     assert two["manage"] == "/config/integrations/integration/smlight"
     assert three["open"] == f"{INGRESS}/d/{slzb.id}/"
     assert two["photo"] == INGRESS + "/images/slzb-mr3.webp?v=1"
-    name = "</script><b>{date}<img src=x>"
-    status = licensing.Status("licensed", name=name, issued=date(2026, 12, 29))
-    plan = pages.license_plan("it", status)
-    assert plan["text"] == f"Licenza di {name}, rilasciata il 29/12/2026."
-    assert plan["note"] == ""  # the code is only in the licence page
     # Names from the network can neither close the script nor add elements.
-    page = pages.list_page("it", INGRESS, [two], plan)
+    page = pages.list_page("it", INGRESS, [two])
     assert "<b>" not in page and "<img" not in page and page.count("</script>") == 1
     assert "innerHTML" not in page and "insertAdjacentHTML" not in page
 
 
 def test_nothing_external():
-    made = [pages.list_page(lang, INGRESS, [], pages.license_plan(lang, licensing.Status("ended"))) for lang in pages.TEXTS]
+    made = [pages.list_page(lang, INGRESS, []) for lang in pages.TEXTS]
     made += [pages.message_page("it", "offline", "/s"), pages.frame_page("it", INGRESS, "a", "b")]
     made += [pages.action_page("it", kind, "/c") for kind in ("elsewhere", "updating", "full")]
     for page in made:
@@ -451,13 +449,7 @@ class House:
         ha, out = [
             await self.stack.enter_async_context(aiohttp.ClientSession()) for _ in range(2)
         ]
-        folders = [self.tmp_path / "data", self.tmp_path / "config"]
-        for folder in folders:
-            folder.mkdir(exist_ok=True)
-        self.keeper = licensing.Keeper(folders)
-        self.app = panel.Panel(
-            panel.Options(port=self.port, logins=self.logins), out, self.keeper
-        )
+        self.app = panel.Panel(panel.Options(port=self.port, logins=self.logins), out)
         self.runner = await serve(self.app.application(), "127.0.0.1", page_port)
         self.stack.push_async_callback(self.runner.cleanup)
         self.nginx = await panel.start_nginx(
@@ -1023,5 +1015,40 @@ def test_two_consoles_and_selector(tmp_path):
                 house.front + "/open?host=evil.example/x", allow_redirects=False
             ) as response:
                 assert response.headers["Location"] == INGRESS + "/"
+
+    asyncio.run(scenario())
+
+
+@needs_nginx
+def test_update_from_a_version_with_licences(tmp_path, monkeypatch):
+    """What 0.5 and 0.6 left on the disk is ignored, and their open pages go to the list."""
+    saved = {"preview": {"start": 1, "seen": 9e9, "grace": 1}, "trial": {"start": 1, "seen": 9e9},
+             "instance": "0123-4567-89AS", "license": "DP2.a.b"}
+    options = {"host": "192.168.1.10", "port": 81, "log_level": "debug",
+               "auto_login": [{"dongle": "Dongle-M_TEST", "password": PASSWORD}]}
+    for text in (json.dumps(saved), json.dumps({**saved, "license": ""}), "{", None):
+        file = tmp_path / "license.json"
+        file.unlink(missing_ok=True)
+        if text is not None:
+            file.write_text(text)
+        (tmp_path / "options.json").write_text(json.dumps(options))
+        loaded = panel.load_options(tmp_path / "options.json")
+        assert (loaded.host, loaded.port, loaded.log_level) == ("192.168.1.10", 81, "debug")
+        assert loaded.logins["dongle-m_test"].password == PASSWORD
+
+    async def scenario():
+        async with House(tmp_path, {"127.0.0.1": FakeDongle()}) as house:
+            await house.announce()
+            for path in ("/license", "/license?d=" + "0" * 12):
+                async with house.browser.get(house.front + path, allow_redirects=False) as r:
+                    assert r.status == 302 and r.headers["Location"] == INGRESS + "/"
+            async with house.browser.post(house.front + "/license", data=b"DP2.a.b") as r:
+                assert r.status == 403  # nothing receives keys any more
+            status, page = await house.get("/")
+            assert status == 200 and "Donazione consigliata" in page
+            assert (await house.get(house.base()))[0] == 200  # the console opens
+            ws = await house.open()
+            await first(ws)
+            await echo(ws)
 
     asyncio.run(scenario())

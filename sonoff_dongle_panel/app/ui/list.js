@@ -64,19 +64,7 @@
     if (item.manage) link(part("manage"), item.manage);
   }
 
-  // The licence box: only its texts, its colour and the length of the bar change.
-  function plan(license) {
-    const box = document.getElementById("plan");
-    const part = name => box.querySelector(`[data-plan="${name}"]`);
-    box.className = "card plan " + license.kind;
-    for (const name of ["badge", "title", "text", "note", "button"]) set(part(name), license[name]);
-    part("note").hidden = !license.note;
-    part("bar").hidden = !license.left;
-    part("bar").firstElementChild.style.width = license.left * 100 / TRIAL_DAYS + "%";
-  }
-
-  function render({ items, license }) {
-    plan(license);
+  function render({ items }) {
     const cards = new Map([...list.children].map(card => [card.dataset.id, card]));
     items.forEach((item, position) => {
       const card = cards.get(item.id) || create(item);

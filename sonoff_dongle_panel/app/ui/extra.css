@@ -14,32 +14,10 @@
 .framed iframe{flex:1;min-height:0;width:100%;border:0}
 .found{margin-bottom:16px}
 .found p{margin:2px 0 0;color:var(--soft)}
-/* Licence: one box, and its page in three steps. */
-.plan{--tone:var(--brand);--tint:var(--btn);flex-direction:row;align-items:center;gap:16px;padding:16px 20px;margin-bottom:24px;border-left:6px solid var(--tone)}
-.plan.licensed{--tone:var(--ok);--tint:var(--ok-bg)}
-.plan.ended,.plan.grace{--tone:var(--off);--tint:var(--off-bg)}
-.badge{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;font-size:22px;font-weight:700;color:var(--tone);background:var(--tint)}
-.about{flex:1;min-width:0}
-.about h2{font-size:18px}
-.about p{margin:2px 0 0;overflow-wrap:anywhere}
-.about .note{margin-top:6px}
-.days{height:8px;margin-top:10px;border-radius:99px;background:var(--line);overflow:hidden}
-.days i{display:block;height:100%;border-radius:99px;background:var(--tone)}
-.plan .btn{flex:none}
-.plan.licensed .btn{background:var(--btn);color:var(--ink);border-color:var(--line)}
-.license{display:grid;gap:16px}
-.license .plan{margin:0}
-.license a:not(.btn){color:inherit}
-.steps{list-style:none;counter-reset:step;display:grid;gap:16px;margin:0;padding:0}
-.steps>li{counter-increment:step;position:relative;gap:12px;padding:20px 20px 20px 68px}
-.steps>li::before{content:counter(step);position:absolute;left:20px;top:18px;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-weight:700;color:var(--brand-ink);background:var(--brand)}
-.steps h2{font-size:18px}
-.steps .btn{flex:0 1 auto}
-.steps #copied:empty{display:none}
-.steps form{display:grid;gap:12px;margin:0}
-.steps textarea{width:100%;padding:10px;font:14px/1.4 ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:10px;resize:vertical;overflow-wrap:anywhere}
-.steps textarea:focus-visible{outline:3px solid var(--a);outline-offset:2px}
-.steps .warn{border-radius:10px}
-.license .act .btn{flex:1 1 150px}
-.license>.warn{border-radius:10px}
-@media(max-width:480px){.plan{flex-wrap:wrap;padding:16px}.plan .btn{flex:1 1 100%}.steps>li{padding:16px}.steps>li::before{left:16px;top:16px}.steps h2{display:flex;align-items:center;min-height:32px;padding-left:44px}}
+/* The invitation to donate, above the list. */
+.donate{flex-direction:row;align-items:center;gap:12px 20px;padding:16px 20px;margin-bottom:24px;border-left:6px solid var(--brand)}
+.donate div{flex:1;min-width:0}
+.donate h2{font-size:18px}
+.donate p{margin:2px 0 0;font-size:15px;color:var(--soft)}
+.donate .btn{flex:none}
+@media(max-width:480px){.donate{flex-direction:column;align-items:stretch;padding:16px}}
