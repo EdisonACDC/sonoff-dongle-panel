@@ -2,7 +2,9 @@
 
 import asyncio
 import base64
+import html
 import json
+from datetime import date
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -16,6 +18,7 @@ DAY = licensing.DAY
 NOW = licensing.CLOCK_START + 100 * DAY
 PRIVATE = Ed25519PrivateKey.generate()
 GOOD = {"v": 1, "id": "T-1", "name": "Ada", "iat": "2027-01-05"}
+ISSUED = date(2027, 1, 5)
 
 
 def b64(raw: bytes) -> str:
@@ -70,7 +73,7 @@ def test_published_settings(monkeypatch):
 
 def test_good_keys():
     key = sign(GOOD)
-    assert licensing.verify(key) == licensing.License("T-1", "Ada")
+    assert licensing.verify(key) == licensing.License("T-1", "Ada", ISSUED)
     broken = "\r\n ".join(key[i:i + 20] for i in range(0, len(key), 20))
     assert licensing.verify(f"\ufeff {broken}\u200b\n").name == "Ada"
     raw = json.dumps({**GOOD, "name": "Zoë 李"}, ensure_ascii=False).encode()
@@ -186,7 +189,7 @@ def test_licence_is_kept(folders, monkeypatch):
     clock.wait(400 * DAY)
     for gone in folders:
         (gone / licensing.FILE_NAME).unlink()
-        assert keeper(folders, clock).status == licensing.Status("licensed", name="Ada")
+        assert keeper(folders, clock).status == licensing.Status("licensed", name="Ada", issued=ISSUED)
     monkeypatch.setattr(licensing, "REVOKED", frozenset({"T-1"}))
     kept = keeper(folders, clock)
     assert kept.revoked and kept.status.kind == "ended"
@@ -232,7 +235,7 @@ def test_licence_page(tmp_path, monkeypatch, caplog):
                 ) as r:
                     return r.status, (await r.json())["error"] if r.status == 200 else None
 
-            assert "10 giorni" in (await house.get("/"))[1]
+            assert "Restano 10 giorni su 10" in (await house.get("/"))[1]
             ws = await house.open()
             await first(ws)
             clock = Clock(house.keeper._seen + 11 * DAY)
@@ -246,10 +249,12 @@ def test_licence_page(tmp_path, monkeypatch, caplog):
                 assert r.status == 302
                 page_url = r.headers["Location"].removeprefix(INGRESS)
             _, page = await house.get(page_url)
-            for text in ("Prova finita", "Licenza a prezzo libero, da 3 euro", pages.KOFI,
-                         "Inserisci licenza", "Ho già pagato", "http://127.0.0.1/",
+            for text in ("Prova finita", "Prezzo libero, da 3 euro", pages.KOFI,
+                         "Inserisci la chiave", "Usa l'app per altri 3 giorni", "http://127.0.0.1/",
                          "La chiave arriva per email, di solito entro 24 ore"):
-                assert text in page
+                assert html.escape(text) in page
+            assert "non si blocca" not in page  # from 1.0.0 it does
+            assert page.count('id="error"') == 1 and 'role="alert" hidden' in page
             await echo(ws)
 
             # Another site cannot send anything, nor can who is not an administrator.
@@ -265,7 +270,7 @@ def test_licence_page(tmp_path, monkeypatch, caplog):
             assert house.keeper.status.kind == "grace"
             assert (await house.get(base))[0] == 200
             clock.now += 4 * DAY
-            assert "Ho già pagato" not in (await house.get(page_url))[1]
+            assert "altri 3 giorni" not in (await house.get(page_url))[1]
             assert await post("/license", "DP1.a.b") == (200, "invalid")
 
             assert await post("/license", evil) == (200, "")
@@ -283,9 +288,29 @@ def test_licence_page(tmp_path, monkeypatch, caplog):
 def test_pages_in_every_language(folders):
     clock = Clock()
     kept = keeper(folders, clock)
-    for wait in (0, 9 * DAY, DAY):
+    seen = []
+    for wait in (0, 8 * DAY, DAY, DAY, 0, 2 * DAY, DAY, 0):
         clock.wait(wait)
         for lang in pages.TEXTS:
             page = pages.license_page(lang, INGRESS, kept, None)
-            assert "{n}" not in page and pages.KOFI in page
-            assert ('id="paid"' in page) == (kept.status.kind == "ended")
+            box = pages.license_box(pages.license_plan(lang, kept.status), "/x")
+            assert "{" not in box and page.count('id="plan"') == 1
+            assert (pages.KOFI in page) == (kept.license is None)
+            assert ('id="paid"' in page) == kept.grace_available
+            assert (pages.TEXTS[lang]["plan_preview"] in page) == (kept.license is None)
+            if lang == "it":
+                plan = pages.license_plan(lang, kept.status)
+                seen.append((plan["title"], plan["text"], plan["left"]))
+        kept.start_grace()  # does something only once, after the end
+        if len(seen) == 7:
+            kept.enter(sign(GOOD))
+    assert seen == [
+        ("Prova in corso", "Restano 10 giorni su 10.", 10),
+        ("Prova in corso", "Restano 2 giorni su 10.", 2),
+        ("Prova in corso", "Ultimo giorno: la prova finisce entro 24 ore.", 1),
+        ("Prova finita", "I 10 giorni di prova sono passati.", 0),
+        ("Prova finita", "Sblocco attivo: restano 3 giorni.", 0),
+        ("Prova finita", "Ultimo giorno: lo sblocco finisce entro 24 ore.", 0),
+        ("Prova finita", "I 10 giorni di prova sono passati.", 0),
+        ("Licenza attiva", "Licenza di Ada, rilasciata il 05/01/2027.", 0),
+    ]

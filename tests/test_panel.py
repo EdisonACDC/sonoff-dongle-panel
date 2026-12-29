@@ -1,6 +1,6 @@
 """Tests with a fake dongle and a fake Home Assistant. No real device is contacted.
 
-Run: pip install aiohttp pytest pyyaml && pytest
+Run: pip install aiohttp cryptography pytest pyyaml && pytest
 The end-to-end tests need nginx (in PATH, or its path in the NGINX variable).
 """
 
@@ -16,6 +16,7 @@ import shutil
 import socket
 import sys
 import time
+from datetime import date
 from pathlib import Path
 
 import aiohttp
@@ -222,14 +223,18 @@ def test_list_items():
     assert two["manage"] == "/config/integrations/integration/smlight"
     assert three["open"] == f"{INGRESS}/d/{slzb.id}/"
     assert two["photo"] == INGRESS + "/images/slzb-mr3.webp?v=1"
+    name = "</script><b>{date}<img src=x>"
+    status = licensing.Status("licensed", name=name, issued=date(2026, 12, 29))
+    plan = pages.license_plan("it", status)
+    assert plan["text"] == f"Licenza di {name}, rilasciata il 29/12/2026."
     # Names from the network can neither close the script nor add elements.
-    page = pages.list_page("it", INGRESS, [two], "Licenza di </script><b>")
-    assert "<b>" not in page and page.count("</script>") == 1
+    page = pages.list_page("it", INGRESS, [two], plan)
+    assert "<b>" not in page and "<img" not in page and page.count("</script>") == 1
     assert "innerHTML" not in page and "insertAdjacentHTML" not in page
 
 
 def test_nothing_external():
-    made = [pages.list_page(lang, INGRESS, [], "") for lang in pages.TEXTS]
+    made = [pages.list_page(lang, INGRESS, [], pages.license_plan(lang, licensing.Status("ended"))) for lang in pages.TEXTS]
     made += [pages.message_page("it", "offline", "/s"), pages.frame_page("it", INGRESS, "a", "b")]
     made += [pages.action_page("it", kind, "/c") for kind in ("elsewhere", "updating", "full")]
     for page in made:

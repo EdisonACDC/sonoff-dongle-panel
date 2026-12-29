@@ -10,26 +10,34 @@ from discovery import Dongle
 TEXTS = {
     "it": {
         "license": "Licenza",
-        "license_of": "Licenza di {name}",
-        "trial_days": "Prova: {n} giorni rimasti.",
-        "trial_last": "Prova: ultimo giorno.",
-        "grace_days": "Sblocco temporaneo: {n} giorni rimasti.",
-        "grace_last": "Sblocco temporaneo: ultimo giorno.",
-        "ended": "Prova finita",
-        "ended_open": "Prova finita. La console si apre lo stesso: la licenza servirà dalla versione 1.0.0.",
-        "ended_closed": "Prova finita. Per aprire la console serve una licenza.",
-        "license_preview": "In questa versione la console si apre sempre. Il blocco arriverà con la 1.0.0, che darà a tutti 10 nuovi giorni di prova.",
-        "license_safe": "L'antenna e la rete Zigbee continuano a funzionare anche senza licenza.",
-        "license_price": "Licenza a prezzo libero, da 3 euro",
-        "license_buy": "Acquista la licenza",
-        "license_wait": "La chiave arriva per email, di solito entro 24 ore.",
-        "license_label": "Inserisci licenza",
-        "license_save": "Attiva",
-        "license_offline": "Il controllo avviene qui, senza inviare dati.",
-        "license_paid": "Ho già pagato",
-        "license_paid_text": "Sblocca l'app per 3 giorni, una volta sola, mentre aspetti la chiave. Non invia dati a nessuno.",
+        "plan_licensed": "Licenza attiva",
+        "plan_licensed_text": "Licenza di {name}, rilasciata il {date}.",
+        "plan_trial": "Prova in corso",
+        "plan_trial_text": "Restano {n} giorni su {total}.",
+        "plan_trial_last": "Ultimo giorno: la prova finisce entro 24 ore.",
+        "plan_grace": "Prova finita",
+        "plan_grace_text": "Sblocco attivo: restano {n} giorni.",
+        "plan_grace_last": "Ultimo giorno: lo sblocco finisce entro 24 ore.",
+        "plan_ended": "Prova finita",
+        "plan_ended_text": "Per aprire la console serve una licenza.",
+        "plan_ended_open": "I {total} giorni di prova sono passati.",
+        "plan_preview": "Versione di prova: per ora non si blocca niente.",
+        "plan_button": "Ottieni la licenza",
+        "plan_button_licensed": "Vedi licenza",
+        "license_safe": "Antenna e rete Zigbee funzionano sempre, anche senza licenza.",
+        "step1": "Acquista la licenza",
+        "step1_text": "Prezzo libero, da 3 euro.",
+        "license_buy": "Acquista su Ko-fi",
+        "step2": "Aspetta la chiave",
+        "step2_text": "La chiave arriva per email, di solito entro 24 ore.",
+        "license_paid": "Usa l'app per altri 3 giorni",
+        "license_paid_text": "Hai già pagato? Continua mentre aspetti la chiave. Vale una volta sola e non invia dati a nessuno.",
+        "step3": "Inserisci la chiave",
+        "license_label": "Incolla qui tutta la chiave, da DP1 fino alla fine.",
+        "license_save": "Attiva licenza",
+        "license_offline": "Il controllo avviene nell'app, senza inviare dati.",
         "license_help": "Serve aiuto? Scrivimi su Ko-fi",
-        "license_thanks": "Grazie! La licenza è attiva.",
+        "license_thanks": "Grazie! Puoi usare tutte le console.",
         "license_invalid": "Chiave non valida. Copiala tutta, da DP1 fino alla fine.",
         "license_revoked": "Questa licenza è stata annullata. Se pensi sia un errore, scrivimi.",
         "license_unavailable": "Questa versione non può ancora verificare le licenze. Aggiorna l'app.",
@@ -113,26 +121,34 @@ TEXTS = {
     },
     "en": {
         "license": "License",
-        "license_of": "License of {name}",
-        "trial_days": "Trial: {n} days left.",
-        "trial_last": "Trial: last day.",
-        "grace_days": "Temporary unlock: {n} days left.",
-        "grace_last": "Temporary unlock: last day.",
-        "ended": "Trial ended",
-        "ended_open": "Trial ended. The console still opens: the license will be needed from version 1.0.0.",
-        "ended_closed": "Trial ended. A license is needed to open the console.",
-        "license_preview": "In this version the console always opens. The lock comes with 1.0.0, which will give everyone 10 new trial days.",
-        "license_safe": "The dongle and the Zigbee network keep working without a license too.",
-        "license_price": "Pay what you want license, from 3 euros",
-        "license_buy": "Buy the license",
-        "license_wait": "The key arrives by e-mail, usually within 24 hours.",
-        "license_label": "Enter license",
-        "license_save": "Activate",
-        "license_offline": "The check is done here, without sending any data.",
-        "license_paid": "I have already paid",
-        "license_paid_text": "Unlocks the app for 3 days, only once, while you wait for the key. It sends no data to anyone.",
+        "plan_licensed": "License active",
+        "plan_licensed_text": "License of {name}, issued on {date}.",
+        "plan_trial": "Trial in progress",
+        "plan_trial_text": "{n} days left out of {total}.",
+        "plan_trial_last": "Last day: the trial ends within 24 hours.",
+        "plan_grace": "Trial ended",
+        "plan_grace_text": "Unlocked: {n} days left.",
+        "plan_grace_last": "Last day: the unlock ends within 24 hours.",
+        "plan_ended": "Trial ended",
+        "plan_ended_text": "A license is needed to open the console.",
+        "plan_ended_open": "The {total} trial days have passed.",
+        "plan_preview": "Trial version: nothing is locked for now.",
+        "plan_button": "Get the license",
+        "plan_button_licensed": "View license",
+        "license_safe": "The dongle and the Zigbee network always work, even without a license.",
+        "step1": "Buy the license",
+        "step1_text": "Pay what you want, from 3 euros.",
+        "license_buy": "Buy on Ko-fi",
+        "step2": "Wait for the key",
+        "step2_text": "The key arrives by e-mail, usually within 24 hours.",
+        "license_paid": "Use the app for 3 more days",
+        "license_paid_text": "Already paid? Carry on while you wait for the key. It works only once and sends no data to anyone.",
+        "step3": "Enter the key",
+        "license_label": "Paste the whole key here, from DP1 to the end.",
+        "license_save": "Activate license",
+        "license_offline": "The check is done inside the app, without sending any data.",
         "license_help": "Need help? Write to me on Ko-fi",
-        "license_thanks": "Thank you! The license is active.",
+        "license_thanks": "Thank you! You can use all the consoles.",
         "license_invalid": "Key not valid. Copy all of it, from DP1 to the end.",
         "license_revoked": "This license has been revoked. If you think it is a mistake, write to me.",
         "license_unavailable": "This version cannot verify licenses yet. Update the app.",
@@ -213,26 +229,34 @@ TEXTS = {
     },
     "de": {
         "license": "Lizenz",
-        "license_of": "Lizenz von {name}",
-        "trial_days": "Testphase: noch {n} Tage.",
-        "trial_last": "Testphase: letzter Tag.",
-        "grace_days": "Vorübergehend freigeschaltet: noch {n} Tage.",
-        "grace_last": "Vorübergehend freigeschaltet: letzter Tag.",
-        "ended": "Testphase beendet",
-        "ended_open": "Testphase beendet. Die Konsole öffnet sich trotzdem: Die Lizenz ist erst ab Version 1.0.0 nötig.",
-        "ended_closed": "Testphase beendet. Zum Öffnen der Konsole ist eine Lizenz nötig.",
-        "license_preview": "In dieser Version öffnet sich die Konsole immer. Die Sperre kommt mit 1.0.0, die allen 10 neue Testtage gibt.",
-        "license_safe": "Der Dongle und das Zigbee-Netzwerk funktionieren auch ohne Lizenz weiter.",
-        "license_price": "Lizenz zum freien Preis, ab 3 Euro",
-        "license_buy": "Lizenz kaufen",
-        "license_wait": "Der Schlüssel kommt per E-Mail, normalerweise innerhalb von 24 Stunden.",
-        "license_label": "Lizenz eingeben",
-        "license_save": "Aktivieren",
-        "license_offline": "Die Prüfung erfolgt hier, ohne Daten zu senden.",
-        "license_paid": "Ich habe bereits bezahlt",
-        "license_paid_text": "Schaltet die App einmalig für 3 Tage frei, während du auf den Schlüssel wartest. Sendet keine Daten.",
+        "plan_licensed": "Lizenz aktiv",
+        "plan_licensed_text": "Lizenz von {name}, ausgestellt am {date}.",
+        "plan_trial": "Testphase läuft",
+        "plan_trial_text": "Noch {n} von {total} Tagen.",
+        "plan_trial_last": "Letzter Tag: Die Testphase endet innerhalb von 24 Stunden.",
+        "plan_grace": "Testphase beendet",
+        "plan_grace_text": "Freigeschaltet: noch {n} Tage.",
+        "plan_grace_last": "Letzter Tag: Die Freischaltung endet innerhalb von 24 Stunden.",
+        "plan_ended": "Testphase beendet",
+        "plan_ended_text": "Zum Öffnen der Konsole ist eine Lizenz nötig.",
+        "plan_ended_open": "Die {total} Testtage sind vorbei.",
+        "plan_preview": "Testversion: Vorerst wird nichts gesperrt.",
+        "plan_button": "Lizenz holen",
+        "plan_button_licensed": "Lizenz ansehen",
+        "license_safe": "Der Dongle und das Zigbee-Netzwerk funktionieren immer, auch ohne Lizenz.",
+        "step1": "Lizenz kaufen",
+        "step1_text": "Freier Preis, ab 3 Euro.",
+        "license_buy": "Auf Ko-fi kaufen",
+        "step2": "Auf den Schlüssel warten",
+        "step2_text": "Der Schlüssel kommt per E-Mail, normalerweise innerhalb von 24 Stunden.",
+        "license_paid": "App weitere 3 Tage nutzen",
+        "license_paid_text": "Schon bezahlt? Mach weiter, während du auf den Schlüssel wartest. Das geht nur einmal und sendet keine Daten.",
+        "step3": "Schlüssel eingeben",
+        "license_label": "Füge hier den ganzen Schlüssel ein, von DP1 bis zum Ende.",
+        "license_save": "Lizenz aktivieren",
+        "license_offline": "Die Prüfung erfolgt in der App, ohne Daten zu senden.",
         "license_help": "Brauchst du Hilfe? Schreib mir auf Ko-fi",
-        "license_thanks": "Danke! Die Lizenz ist aktiv.",
+        "license_thanks": "Danke! Du kannst alle Konsolen nutzen.",
         "license_invalid": "Schlüssel ungültig. Kopiere ihn vollständig, von DP1 bis zum Ende.",
         "license_revoked": "Diese Lizenz wurde widerrufen. Falls das ein Irrtum ist, schreib mir.",
         "license_unavailable": "Diese Version kann noch keine Lizenzen prüfen. Aktualisiere die App.",
@@ -451,16 +475,51 @@ def list_items(
     return items
 
 
-def license_line(lang: str, status: licensing.Status) -> str:
-    """The state of trial and licence, as plain text."""
-    text = TEXTS[lang]
-    if status.kind == "licensed":
-        return text["license_of"].replace("{name}", status.name)
-    if status.kind == "ended":
-        return text["ended_closed" if licensing.ENFORCED else "ended_open"]
-    if status.days == 1:
-        return text[status.kind + "_last"]
-    return text[status.kind + "_days"].replace("{n}", str(status.days))
+DATES = {"it": "%d/%m/%Y", "en": "%Y-%m-%d", "de": "%d.%m.%Y"}
+
+
+def license_plan(lang: str, status: licensing.Status) -> dict:
+    """What the licence box shows. Everything is plain text; list.js updates it."""
+    text, kind = TEXTS[lang], status.kind
+    key = f"plan_{kind}_text"
+    if kind in ("trial", "grace") and status.days == 1:
+        key = f"plan_{kind}_last"
+    elif kind == "ended" and not licensing.ENFORCED:
+        key = "plan_ended_open"
+    line = text[key].replace("{n}", str(status.days))
+    line = line.replace("{total}", str(licensing.TRIAL_DAYS))
+    if kind == "licensed":
+        # The name comes last: whatever it contains is not replaced again.
+        line = line.replace("{date}", status.issued.strftime(DATES[lang]))
+        line = line.replace("{name}", status.name)
+    return {
+        "kind": kind,
+        "badge": {"licensed": "✓", "ended": "!"}.get(kind, str(status.days)),
+        "title": text[f"plan_{kind}"],
+        "text": line,
+        "note": "" if licensing.ENFORCED or kind == "licensed" else text["plan_preview"],
+        "button": text["plan_button_licensed" if kind == "licensed" else "plan_button"],
+        # Only the trial has a bar: days left, out of ten.
+        "left": status.days if kind == "trial" else 0,
+    }
+
+
+def license_box(plan: dict, url: str = "") -> str:
+    """The only box about the licence, the same in the list and in its page."""
+    text = {key: html.escape(str(value)) for key, value in plan.items()}
+    total = licensing.TRIAL_DAYS
+    hidden = {True: "", False: " hidden"}
+    button = f'<a class="btn" data-plan="button" href="{html.escape(url)}">{text["button"]}</a>'
+    return (
+        f'<section class="card plan {text["kind"]}" id="plan">'
+        f'<span class="badge" data-plan="badge" aria-hidden="true">{text["badge"]}</span>'
+        f'<div class="about"><h2 data-plan="title">{text["title"]}</h2>'
+        f'<p data-plan="text">{text["text"]}</p>'
+        f'<div class="days" data-plan="bar" aria-hidden="true"{hidden[bool(plan["left"])]}>'
+        f'<i style="width:{plan["left"] * 100 // total}%"></i></div>'
+        f'<p class="note" data-plan="note"{hidden[bool(plan["note"])]}>{text["note"]}</p></div>'
+        f'{button if url else ""}</section>'
+    )
 
 
 LICENSE_SCRIPT = """<script>const url=%s,errors=%s,note=document.getElementById("error");
@@ -481,47 +540,43 @@ def license_page(
     """Trial, purchase and key. Shown instead of a console once the trial has ended."""
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
     status = keeper.status
-    line = html.escape(license_line(lang, status))
     outside = 'target="_blank" rel="noopener noreferrer"'
+    box = license_box(license_plan(lang, status))
+    steps = ""
     if status.kind == "licensed":
-        title, body = line, f"<p>{text['license_thanks']}</p>"
+        body = f"<p>{text['license_thanks']}</p>"
     else:
-        ended = status.kind == "ended"
-        title = text["ended"] if ended else text["license"]
-        body = f"<p>{line.removeprefix(title + '. ')}</p>"
-        if not licensing.ENFORCED:
-            body += f'<p class="note">{text["license_preview"]}</p>'
-        body += (
-            f'<p class="note">{text["license_safe"]}</p>'
-            f'<h2>{text["license_price"]}</h2>'
-            f'<div class="act"><a class="btn" href="{KOFI}" {outside}>'
-            f'{text["license_buy"]}</a></div>'
-            f'<p>{text["license_wait"]}</p>'
-        )
-        if ended and keeper.grace_available:
-            body += (
-                '<div class="act"><button class="btn alt" type="button" id="paid">'
-                f'{text["license_paid"]}</button></div>'
+        body = f'<p class="note">{text["license_safe"]}</p>'
+        more = ""
+        if keeper.grace_available:
+            more = (
                 f'<p class="note">{text["license_paid_text"]}</p>'
+                '<button class="btn alt" type="button" id="paid">'
+                f'{text["license_paid"]}</button>'
             )
         warning = text["license_revoked"] if keeper.revoked else ""
-        body += (
+        steps = (
+            f'<ol class="steps"><li class="card"><h2>{text["step1"]}</h2>'
+            f'<p>{text["step1_text"]}</p>'
+            f'<a class="btn" href="{KOFI}" {outside}>{text["license_buy"]}</a></li>'
+            f'<li class="card"><h2>{text["step2"]}</h2><p>{text["step2_text"]}</p>{more}</li>'
+            f'<li class="card"><h2>{text["step3"]}</h2>'
             f'<form id="form"><label for="key">{text["license_label"]}</label>'
             '<textarea id="key" rows="4" maxlength="4096" required spellcheck="false"'
-            ' autocomplete="off" autocapitalize="off" placeholder="DP1."></textarea>'
+            ' autocomplete="off" autocapitalize="off" placeholder="DP1."'
+            ' aria-describedby="error"></textarea>'
             f'<p id="error" class="warn" role="alert"{"" if warning else " hidden"}>{warning}</p>'
-            f'<div class="act"><button class="btn" type="submit">{text["license_save"]}'
-            f'</button></div><p class="note">{text["license_offline"]}</p></form>'
+            f'<button class="btn" type="submit">{text["license_save"]}</button>'
+            f'<p class="note">{text["license_offline"]}</p></form></li></ol>'
         )
-        body += f'<p><a href="{KOFI}" {outside}>{text["license_help"]}</a></p>'
+        steps += f'<p class="help"><a href="{KOFI}" {outside}>{text["license_help"]}</a></p>'
     links = f'<a class="btn alt" href="{html.escape(ingress_path)}/">← {text["back"]}</a>'
     if dongle and keeper.allowed:
         url = html.escape(f"{ingress_path}/d/{dongle.id}/")
         links = f'<a class="btn" href="{url}">{text["open"]}</a>{links}'
     elif dongle:
-        body += f'<p class="note">{text["license_visit"]}</p>'
+        steps += f'<p class="note">{text["license_visit"]}</p>'
         links += f'<a class="btn alt" href="http://{dongle.ip}/" {outside}>{text["visit"]}</a>'
-    body += f'<div class="act">{links}</div>'
     errors = {k: TEXTS[lang]["license_" + k] for k in ("invalid", "revoked", "unavailable")}
     errors["no_answer"] = TEXTS[lang]["no_answer"]
     script = LICENSE_SCRIPT % (
@@ -530,12 +585,12 @@ def license_page(
     return _document(
         lang,
         TEXTS[lang]["license"],
-        '<main class="one"><section class="card license"><div class="body">'
-        f"<h1>{title}</h1>{body}</div></section></main>{script}",
+        f'<main class="one license"><h1>{text["license"]}</h1>{box}{body}{steps}'
+        f'<div class="act">{links}</div></main>{script}',
     )
 
 
-def list_page(lang: str, ingress_path: str, items: list[dict], line: str) -> str:
+def list_page(lang: str, ingress_path: str, items: list[dict], plan: dict) -> str:
     """Home page, always shown first. list.js fills and updates it."""
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
     pictures = "".join(
@@ -552,8 +607,8 @@ def list_page(lang: str, ingress_path: str, items: list[dict], line: str) -> str
 <div class="act"><a class="btn" data-part="open">{text["open"]}</a>
 <a class="btn alt" data-part="manage" target="_top">{text["manage"]}</a></div>
 </div></li></template>
-<main><header><h1>{text["list"]}</h1><p id="count" role="status"></p>
-<p class="trial"><span id="license"></span> <a href="{html.escape(ingress_path)}/license">{text["license"]}</a></p></header>
+<main><header><h1>{text["list"]}</h1><p id="count" role="status"></p></header>
+{license_box(plan, ingress_path + "/license")}
 <ul class="list" id="list"></ul>
 <section class="card sonoff" id="searching" hidden>
 <div class="pic" aria-hidden="true">{PICTURES["sonoff"]}</div>
@@ -561,8 +616,8 @@ def list_page(lang: str, ingress_path: str, items: list[dict], line: str) -> str
 <ul class="note"><li>{text["check_power"]}</li><li>{text["check_network"]}</li></ul></div></section>
 <footer><span>{text["unofficial"]}</span><a href="{KOFI}" target="_blank"
  rel="noopener noreferrer">☕ {text["coffee"]}</a></footer></main>
-<script>const DATA={script_json({"items": items, "license": line})},TEXT={script_json(TEXTS[lang])},
-LIST_URL={script_json(ingress_path + "/list")};
+<script>const DATA={script_json({"items": items, "license": plan})},TEXT={script_json(TEXTS[lang])},
+TRIAL_DAYS={licensing.TRIAL_DAYS},LIST_URL={script_json(ingress_path + "/list")};
 {LIST_SCRIPT}</script>"""
     return _document(lang, TEXTS[lang]["list"], body)
 

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.5.1
+
+Versione sperimentale / Experimental version
+
+**Italiano**
+
+- Licenza più chiara: sopra le antenne c'è un solo riquadro, con licenza attiva, prova in corso o prova finita. Sostituisce la riga in piccolo
+- Barra con i giorni di prova rimasti su 10
+- Pagina "Licenza" in 3 passi: acquista, aspetta la chiave, inseriscila
+- "Ho già pagato" ora si chiama "Usa l'app per altri 3 giorni". Compare solo a prova finita e il riquadro mostra i giorni rimasti
+- La licenza attiva mostra nome e data
+- Per ora non si blocca niente: il riquadro lo dice chiaramente
+
+**English**
+
+- Clearer license: a single box above the dongles, with license active, trial in progress or trial ended. It replaces the small line
+- Bar with the trial days left out of 10
+- "License" page in 3 steps: buy, wait for the key, enter it
+- "I have already paid" is now "Use the app for 3 more days". It only appears after the trial, and the box shows the days left
+- The active license shows name and date
+- Nothing is locked for now: the box says so clearly
+
 ## 0.5.0
 
 Versione sperimentale / Experimental version

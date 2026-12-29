@@ -416,15 +416,15 @@ class Panel:
         """List of the dongles. It appears at once, then keeps itself updated."""
         ingress_path, lang = self._context(request)
         items = await self._items(ingress_path, 0.7)
-        line = pages.license_line(lang, self.keeper.status)
-        return self._html(pages.list_page(lang, ingress_path, items, line))
+        plan = pages.license_plan(lang, self.keeper.status)
+        return self._html(pages.list_page(lang, ingress_path, items, plan))
 
     async def handle_list(self, request: web.Request) -> web.Response:
         ingress_path, lang = self._context(request)
         items = await self._items(ingress_path, None)
-        line = pages.license_line(lang, self.keeper.status)
+        plan = pages.license_plan(lang, self.keeper.status)
         return web.json_response(
-            {"items": items, "license": line}, headers={"Cache-Control": "no-store"}
+            {"items": items, "license": plan}, headers={"Cache-Control": "no-store"}
         )
 
     # ------------------------------------------------------------------- licence

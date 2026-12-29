@@ -56,6 +56,7 @@ class InvalidKey(Exception):
 class License:
     id: str
     name: str
+    issued: date
 
 
 def _decode(text: str) -> bytes:
@@ -92,7 +93,7 @@ def verify(key: str) -> License:
         issued = data["iat"]
         if type(data["v"]) is not int or data["v"] != 1 or not DATE_RE.fullmatch(issued):
             raise ValueError
-        date.fromisoformat(issued)
+        issued = date.fromisoformat(issued)
         license_id, name = data["id"], data["name"]
         if not isinstance(license_id, str) or not isinstance(name, str):
             raise ValueError
@@ -104,7 +105,7 @@ def verify(key: str) -> License:
         raise InvalidKey("invalid")
     if license_id in REVOKED:
         raise InvalidKey("revoked")
-    return License(license_id, name[:200])
+    return License(license_id, name[:200], issued)
 
 
 def _time(value) -> float | None:
@@ -122,6 +123,7 @@ class Status:
     kind: str  # licensed, trial, grace or ended
     days: int = 0  # still available, the current one included
     name: str = ""
+    issued: date | None = None
 
 
 class Keeper:
@@ -234,7 +236,7 @@ class Keeper:
     def status(self) -> Status:
         self.tick()
         if self.license:
-            return Status("licensed", name=self.license.name)
+            return Status("licensed", name=self.license.name, issued=self.license.issued)
         if days := self._left(self._start, TRIAL_DAYS):
             return Status("trial", min(days, TRIAL_DAYS))
         if self._grace is not None and (days := self._left(self._grace, GRACE_DAYS)):

@@ -58,11 +58,11 @@ rispettivi proprietari.
 
 ### Prova e licenza
 
-- I giorni rimasti si vedono sopra l'elenco. **Licenza** apre la pagina per acquistarla e
-  inserirla.
+- Un riquadro sopra l'elenco dice se la prova è in corso, se è finita o se la licenza è
+  attiva. **Ottieni la licenza** apre la pagina per acquistarla e inserirla, in 3 passi.
 - Si acquista su <https://ko-fi.com/edisonacdc>. La chiave arriva per email, di solito
   entro 24 ore.
-- **Ho già pagato** compare a prova finita e sblocca l'app per 3 giorni, una volta sola,
+- **Usa l'app per altri 3 giorni** compare a prova finita e si può usare una volta sola,
   mentre aspetti la chiave.
 - Una console già aperta, un aggiornamento o un backup non vengono mai interrotti.
 - **Nessun server e nessuna telemetria**: la chiave viene controllata nell'app, senza
@@ -213,11 +213,12 @@ their respective owners.
 
 ### Trial and license
 
-- The days left are shown above the list. **License** opens the page to buy it and enter it.
+- A box above the list tells whether the trial is in progress, has ended or the license is
+  active. **Get the license** opens the page to buy it and enter it, in 3 steps.
 - You can buy it at <https://ko-fi.com/edisonacdc>. The key arrives by e-mail, usually
   within 24 hours.
-- **I have already paid** appears when the trial has ended and unlocks the app for 3 days,
-  only once, while you wait for the key.
+- **Use the app for 3 more days** appears when the trial has ended and works only once,
+  while you wait for the key.
 - A console that is already open, an update or a backup is never interrupted.
 - **No server and no telemetry**: the key is checked inside the app, without sending data.
 - The trial date and the license are stored in the app's data and in its configuration
