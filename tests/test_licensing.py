@@ -368,7 +368,7 @@ def test_licence_page(tmp_path, monkeypatch, caplog):
                 assert r.status == 302
                 page_url = r.headers["Location"].removeprefix(INGRESS)
             _, page = await house.get(page_url)
-            for text in ("Prova finita", "Prezzo libero, da 3 euro", pages.KOFI,
+            for text in ("Prova finita", "Prezzo libero, da 5 euro. Si paga una volta sola.", pages.KOFI,
                          "Prepara l'email", "Copia il testo", "Inserisci la chiave", "Usa l'app per altri 3 giorni", "http://127.0.0.1/",
                          "La chiave arriva per email, di solito entro 24 ore"):
                 assert html.escape(text) in page
@@ -411,11 +411,11 @@ def test_licence_page(tmp_path, monkeypatch, caplog):
 def test_mail(folders):
     kept = keeper(folders, Clock())
     expected = {
-        "it": ("Richiesta licenza " + CODE,
+        "it": ("Remote Dongle Mirror: richiesta licenza " + CODE,
                ["Codice: " + CODE, "Il mio nome: ", "Email usata su Ko-fi (se diversa): "]),
-        "en": ("License request " + CODE,
+        "en": ("Remote Dongle Mirror: license request " + CODE,
                ["Code: " + CODE, "My name: ", "E-mail used on Ko-fi (if different): "]),
-        "de": ("Lizenzanfrage " + CODE,
+        "de": ("Remote Dongle Mirror: Lizenzanfrage " + CODE,
                ["Code: " + CODE, "Mein Name: ", "E-Mail bei Ko-fi (falls abweichend): "]),
     }
     for lang, (subject, lines) in expected.items():

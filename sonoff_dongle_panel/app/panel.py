@@ -1,4 +1,4 @@
-"""Zigbee Dongle Panel: lists network Zigbee dongles and mirrors their console.
+"""Remote Dongle Mirror: lists network Zigbee dongles and mirrors their console.
 
 - Home Assistant is used for one thing only: `zeroconf/subscribe_discovery`.
 - nginx is the only listener reachable from outside the container.

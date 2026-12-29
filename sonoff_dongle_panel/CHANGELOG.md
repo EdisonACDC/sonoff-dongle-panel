@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.6.0
+
+Versione sperimentale / Experimental version
+
+**Italiano**
+
+- **Nuovo nome: Remote Dongle Mirror.** "La console della tua antenna in Home Assistant, a casa e da remoto". Cambia anche la voce nella barra laterale, prima "Antenne Zigbee"
+- È la stessa app: non serve reinstallarla. Impostazioni, prova, licenza e codice restano validi
+- **Licenza a prezzo libero, da 5 euro invece di 3.** Si paga una volta sola
+- L'email per la licenza ha il nuovo nome nell'oggetto
+- Spiegato meglio che da fuori casa serve un accesso remoto a Home Assistant, per esempio Nabu Casa
+- Per ora non si blocca niente
+
+**English**
+
+- **New name: Remote Dongle Mirror.** "Your dongle's console in Home Assistant, at home and remotely". The sidebar entry changes too, it was "Antenne Zigbee"
+- It is the same app: no need to reinstall it. Settings, trial, license and code stay valid
+- **Pay what you want license, from 5 euros instead of 3.** You pay only once
+- The license e-mail has the new name in its subject
+- Clearer explanation that away from home you need remote access to Home Assistant, for example Nabu Casa
+- Nothing is locked for now
+
 ## 0.5.5
 
 Versione sperimentale / Experimental version

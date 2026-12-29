@@ -12,6 +12,8 @@
 .bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft);font-weight:600}
 .warn{flex:none;margin:0;padding:10px 16px;font-weight:600;color:var(--off);background:var(--off-bg)}
 .framed iframe{flex:1;min-height:0;width:100%;border:0}
+.found{margin-bottom:16px}
+.found p{margin:2px 0 0;color:var(--soft)}
 /* Licence: one box, and its page in three steps. */
 .plan{--tone:var(--brand);--tint:var(--btn);flex-direction:row;align-items:center;gap:16px;padding:16px 20px;margin-bottom:24px;border-left:6px solid var(--tone)}
 .plan.licensed{--tone:var(--ok);--tint:var(--ok-bg)}

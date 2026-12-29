@@ -1,16 +1,23 @@
-# Zigbee Dongle Panel
+# Remote Dongle Mirror
+
+*La console della tua antenna in Home Assistant, a casa e da remoto*
+
+*Your dongle's console in Home Assistant, at home and remotely*
 
 ⚠️ Versione sperimentale, in prova / Experimental version, under test.
 
 **Italiano**
 
-- **Prova di 10 giorni, poi licenza a prezzo libero, da 3 euro.** Il blocco parte dalla
-  versione 1.0.0: fino ad allora la console si apre sempre. **Ottieni la licenza**, sopra
+- **Prova di 10 giorni, poi licenza a prezzo libero, da 5 euro.** Si paga una volta sola. Il
+  blocco parte dalla versione 1.0.0: fino ad allora la console si apre sempre. **Ottieni la licenza**, sopra
   l'elenco, mostra come acquistarla e inserirla.
 - **Ogni licenza vale per un solo Home Assistant.** Dopo l'acquisto la pagina prepara
   l'email per chiedere la chiave: la invii tu. Il codice resta se reinstalli l'app, a meno che tu elimini anche la
   sua cartella di configurazione.
-- Avvia l'app e apri **Antenne Zigbee** dalla barra laterale: vedi l'elenco
+- Compatibile con SONOFF Dongle-M e Dongle-MP10 (non ancora verificata) e con SMLIGHT SLZB con
+  SLZB-OS 3.4. **Progetto non ufficiale**, non affiliato a SONOFF o SMLIGHT.
+- Da fuori casa serve un accesso remoto a Home Assistant, per esempio Nabu Casa.
+- Avvia l'app e apri **Remote Dongle Mirror** dalla barra laterale: vedi l'elenco
   delle antenne trovate.
 - **← Antenne**, sopra la console, chiude il collegamento e torna all'elenco.
 - `host`: facoltativo. Compilalo solo se l'antenna non viene trovata da sola.
@@ -29,13 +36,16 @@
 
 **English**
 
-- **10-day trial, then a pay what you want license, from 3 euros.** The lock starts with
-  version 1.0.0: until then the console always opens. **Get the license**, above the
+- **10-day trial, then a pay what you want license, from 5 euros.** You pay only once. The
+  lock starts with version 1.0.0: until then the console always opens. **Get the license**, above the
   list, shows how to buy it and enter it.
 - **Each license is valid for one Home Assistant only.** After buying, the page
   prepares the e-mail that asks for the key: you send it. The code stays if you reinstall the app, unless you also delete
   its configuration folder.
-- Start the app and open **Antenne Zigbee** from the sidebar to see the dongles
+- Compatible with SONOFF Dongle-M and Dongle-MP10 (not verified yet) and with SMLIGHT SLZB with
+  SLZB-OS 3.4. **Unofficial project**, not affiliated with SONOFF or SMLIGHT.
+- Away from home you need remote access to Home Assistant, for example Nabu Casa.
+- Start the app and open **Remote Dongle Mirror** from the sidebar to see the dongles
   found.
 - **← Dongles**, above the console, closes the connection and returns to the list.
 - `host`: optional. Fill it in only if the dongle is not found automatically.
@@ -51,5 +61,7 @@
   never from a phone.
 - It is not verified yet whether SONOFF dongles remember logins by IP address:
   another administrator could find the console already open.
+
+☕ [Offrimi un caffè / Buy me a coffee](https://ko-fi.com/edisonacdc)
 
 [Documentazione completa / Full documentation](https://github.com/EdisonACDC/sonoff-dongle-panel)

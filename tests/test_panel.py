@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 import gzip
 import hashlib
+import html
 import json
 import logging
 import os
@@ -124,6 +125,35 @@ def test_update_path_is_unchanged():
     assert set(config) == allowed
     # Only the app's own configuration folder.
     assert config["map"] == [{"type": "app_config", "read_only": False, "path": "/config"}]
+
+
+def test_name_and_price():
+    repo = ROOT.parent
+    config = yaml.safe_load((ROOT / "config.yaml").read_text("utf-8"))
+    names = (config["name"], config["panel_title"], pages.NAME,
+             yaml.safe_load((repo / "repository.yaml").read_text("utf-8"))["name"])
+    assert set(names) == {"Remote Dongle Mirror"}
+    # What must not change with the name: updates, image and licences depend on it.
+    assert config["image"] == "ghcr.io/edisonacdc/sonoff-dongle-panel"
+    assert licensing.PUBLIC_KEY == "lRFyF99IXhZGLmNE8G2MfwEDrm55d9siUnYILFjZM7g"
+    assert pages.KOFI == "https://ko-fi.com/edisonacdc"
+    texts = {
+        path: path.read_text("utf-8")
+        for path in (ROOT / "config.yaml", ROOT / "DOCS.md", ROOT / "Dockerfile", ROOT / "app/pages.py",
+                     repo / "README.md", repo / "LICENSE", repo / "assets/icon.svg")
+    }
+    for path, text in texts.items():
+        # The README says once per language how the app was called before.
+        assert text.count("Zigbee Dongle Panel") == (2 if path.name == "README.md" else 0), path
+        assert "Antenne Zigbee" not in text
+        assert not re.search(r"\b(da|from|ab) 3 euro", text, re.I), path
+    plan = {"kind": "trial", "badge": "9", "title": "", "text": "", "note": "", "button": "", "left": 9}
+    for lang, text in pages.TEXTS.items():
+        assert " 5 " in text["step1_text"] and "Nabu Casa" in text["remote"]
+        page = pages.list_page(lang, INGRESS, [], plan)
+        assert "<h1>Remote Dongle Mirror</h1>" in page and "<title>Remote Dongle Mirror</title>" in page
+        assert html.escape(text["tagline"]) in page and html.escape(text["unofficial"]) in page
+        assert f'href="{pages.KOFI}"' in page
 
 
 def test_language():

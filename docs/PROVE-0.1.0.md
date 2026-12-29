@@ -42,5 +42,5 @@ La prova C dice se l'accesso resta valido dopo aver chiuso la pagina.
 
 ## Se qualcosa non va
 
-Copia il registro dell'app (**Impostazioni → App → SONOFF Dongle Panel →
+Copia il registro dell'app (**Impostazioni → App → Remote Dongle Mirror →
 Registro**). Può contenere l'IP locale dell'antenna: toglilo se lo pubblichi.

@@ -13,7 +13,7 @@ TEXTS = {
         "plan_code": "Codice di questo Home Assistant: {code}",
         "code_unsaved": "Per ora non acquistare: l'app non riesce a salvare i dati della licenza. Riavviala o scrivimi. Intanto le console si aprono.",
         "step1": "Acquista la licenza",
-        "step1_text": "Prezzo libero, da 3 euro.",
+        "step1_text": "Prezzo libero, da 5 euro. Si paga una volta sola.",
         "step2": "Prepara l'email",
         "step2_text": "Oggetto e testo sono già pronti: aggiungi il tuo nome e premi Invia. L'app non invia nulla da sola.",
         "mail_open": "Apri l'email",
@@ -25,7 +25,7 @@ TEXTS = {
         "mail_wait": "La chiave arriva per email, di solito entro 24 ore.",
         "mail_to": "A",
         "mail_subject_label": "Oggetto",
-        "mail_subject": "Richiesta licenza {code}",
+        "mail_subject": "Remote Dongle Mirror: richiesta licenza {code}",
         "mail_body": "Codice: {code}\nIl mio nome: \nEmail usata su Ko-fi (se diversa): ",
         "step3": "Inserisci la chiave",
         "license_other": "Questa chiave è per un altro Home Assistant. Chiedi la tua al passo 2.",
@@ -118,6 +118,8 @@ TEXTS = {
         "forbidden": "Accesso riservato",
         "forbidden_text": "Solo gli amministratori di Home Assistant possono aprire"
         " questa pagina.",
+        "tagline": "La console della tua antenna in Home Assistant, a casa e da remoto",
+        "remote": "Da fuori casa serve un accesso remoto a Home Assistant, per esempio Nabu Casa.",
         "list": "Le tue antenne",
         "name": "Nome",
         "open": "Apri console",
@@ -138,7 +140,7 @@ TEXTS = {
         "plan_code": "Code of this Home Assistant: {code}",
         "code_unsaved": "Do not buy for now: the app cannot save the license data. Restart it or write to me. Meanwhile the consoles open.",
         "step1": "Buy the license",
-        "step1_text": "Pay what you want, from 3 euros.",
+        "step1_text": "Pay what you want, from 5 euros. You pay only once.",
         "step2": "Prepare the e-mail",
         "step2_text": "Subject and text are ready: add your name and press Send. The app sends nothing by itself.",
         "mail_open": "Open the e-mail",
@@ -150,7 +152,7 @@ TEXTS = {
         "mail_wait": "The key arrives by e-mail, usually within 24 hours.",
         "mail_to": "To",
         "mail_subject_label": "Subject",
-        "mail_subject": "License request {code}",
+        "mail_subject": "Remote Dongle Mirror: license request {code}",
         "mail_body": "Code: {code}\nMy name: \nE-mail used on Ko-fi (if different): ",
         "step3": "Enter the key",
         "license_other": "This key is for another Home Assistant. Ask for yours in step 2.",
@@ -241,6 +243,8 @@ TEXTS = {
         "full_button": "Retry",
         "forbidden": "Restricted access",
         "forbidden_text": "Only Home Assistant administrators can open this page.",
+        "tagline": "Your dongle's console in Home Assistant, at home and remotely",
+        "remote": "Away from home you need remote access to Home Assistant, for example Nabu Casa.",
         "list": "Your dongles",
         "name": "Name",
         "open": "Open console",
@@ -260,7 +264,7 @@ TEXTS = {
         "plan_code": "Code dieses Home Assistant: {code}",
         "code_unsaved": "Kaufe vorerst nicht: Die App kann die Lizenzdaten nicht speichern. Starte sie neu oder schreib mir. Die Konsolen öffnen sich trotzdem.",
         "step1": "Lizenz kaufen",
-        "step1_text": "Freier Preis, ab 3 Euro.",
+        "step1_text": "Freier Preis, ab 5 Euro. Du zahlst nur einmal.",
         "step2": "E-Mail vorbereiten",
         "step2_text": "Betreff und Text sind fertig: Ergänze deinen Namen und tippe auf Senden. Die App sendet nichts von selbst.",
         "mail_open": "E-Mail öffnen",
@@ -272,7 +276,7 @@ TEXTS = {
         "mail_wait": "Der Schlüssel kommt per E-Mail, normalerweise innerhalb von 24 Stunden.",
         "mail_to": "An",
         "mail_subject_label": "Betreff",
-        "mail_subject": "Lizenzanfrage {code}",
+        "mail_subject": "Remote Dongle Mirror: Lizenzanfrage {code}",
         "mail_body": "Code: {code}\nMein Name: \nE-Mail bei Ko-fi (falls abweichend): ",
         "step3": "Schlüssel eingeben",
         "license_other": "Dieser Schlüssel ist für ein anderes Home Assistant. Fordere deinen in Schritt 2 an.",
@@ -367,6 +371,8 @@ TEXTS = {
         "forbidden": "Zugriff eingeschränkt",
         "forbidden_text": "Nur Administratoren von Home Assistant können diese Seite"
         " öffnen.",
+        "tagline": "Die Konsole deines Dongles in Home Assistant, zu Hause und unterwegs",
+        "remote": "Unterwegs brauchst du einen Fernzugriff auf Home Assistant, zum Beispiel Nabu Casa.",
         "list": "Deine Dongles",
         "name": "Name",
         "open": "Konsole öffnen",
@@ -387,6 +393,7 @@ TEXTS = {
 }
 
 UI = Path(__file__).with_name("ui")
+NAME = "Remote Dongle Mirror"  # the same in every language
 KOFI = "https://ko-fi.com/edisonacdc"  # also where to buy a licence, for now
 LICENSE_EMAIL = "edisonacdc88@gmail.com"  # where customers ask for their key
 
@@ -421,7 +428,7 @@ def _document(lang: str, title: str, body: str, body_class: str = "") -> str:
     return (
         f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        f"<title>{html.escape(title)}</title><style>{STYLE}</style></head>"
+        f"<title>{html.escape(title if title == NAME else f'{title} - {NAME}')}</title><style>{STYLE}</style></head>"
         f'<body class="{body_class}">{DRAWINGS}{body}</body></html>'
     )
 
@@ -701,19 +708,20 @@ def list_page(lang: str, ingress_path: str, items: list[dict], plan: dict) -> st
 <div class="act"><a class="btn" data-part="open">{text["open"]}</a>
 <a class="btn alt" data-part="manage" target="_top">{text["manage"]}</a></div>
 </div></li></template>
-<main><header><h1>{text["list"]}</h1><p id="count" role="status"></p></header>
+<main><header><h1>{NAME}</h1><p>{text["tagline"]}</p></header>
 {license_box(plan, ingress_path + "/license")}
+<div class="found"><h2>{text["list"]}</h2><p id="count" role="status"></p></div>
 <ul class="list" id="list"></ul>
 <section class="card sonoff" id="searching" hidden>
 <div class="pic" aria-hidden="true">{PICTURES["sonoff"]}</div>
 <div class="body"><h2>{text["searching"]}</h2><p class="note">{text["searching_text"]}</p>
 <ul class="note"><li>{text["check_power"]}</li><li>{text["check_network"]}</li></ul></div></section>
-<footer><span>{text["unofficial"]}</span><a href="{KOFI}" target="_blank"
+<footer><span>{text["remote"]} {text["unofficial"]}</span><a href="{KOFI}" target="_blank"
  rel="noopener noreferrer">☕ {text["coffee"]}</a></footer></main>
 <script>const DATA={script_json({"items": items, "license": plan})},TEXT={script_json(TEXTS[lang])},
 TRIAL_DAYS={licensing.TRIAL_DAYS},LIST_URL={script_json(ingress_path + "/list")};
 {LIST_SCRIPT}</script>"""
-    return _document(lang, TEXTS[lang]["list"], body)
+    return _document(lang, NAME, body)
 
 
 FRAME_SCRIPT = """<script>const home=%s,base=%s,stay=%s,noAnswer=%s;

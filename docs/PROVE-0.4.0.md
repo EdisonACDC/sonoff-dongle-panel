@@ -100,5 +100,5 @@ bene.
 
 ## Se qualcosa non funziona
 
-Copia le ultime righe da **Impostazioni → App → Zigbee Dongle Panel → Registro**.
+Copia le ultime righe da **Impostazioni → App → Remote Dongle Mirror → Registro**.
 Prima di inviarle, togli indirizzi IP e nomi che non vuoi mostrare.

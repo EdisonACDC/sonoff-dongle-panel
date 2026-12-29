@@ -1,4 +1,7 @@
-# Zigbee Dongle Panel
+# Remote Dongle Mirror
+
+**La console della tua antenna in Home Assistant, a casa e da remoto**<br>
+**Your dongle's console in Home Assistant, at home and remotely**
 
 [Italiano](#italiano) · [English](#english)
 
@@ -7,7 +10,7 @@
 ## Italiano
 
 > **Prova e licenza.** L'app si prova per 10 giorni, poi serve una **licenza a prezzo
-> libero, da 3 euro**. A prova finita vedi ancora l'elenco e lo stato delle antenne, ma
+> libero, da 5 euro**. Si paga una volta sola. A prova finita vedi ancora l'elenco e lo stato delle antenne, ma
 > per aprire una nuova console serve la licenza. **Il blocco parte dalla versione 1.0.0**,
 > che darà a tutti 10 nuovi giorni: fino ad allora la console si apre sempre.
 > L'antenna e la rete Zigbee non vengono mai toccate.
@@ -16,8 +19,11 @@
 > raggiungere di persona.
 
 Raccoglie in un'unica pagina di Home Assistant le tue antenne Zigbee di rete e apre
-la console web originale di quelle SONOFF e SMLIGHT. Funziona tramite Ingress, quindi è pensata
-per l'uso sia in casa sia da fuori con Nabu Casa, senza VPN e senza aprire porte.
+la loro console web originale. Vedi i [modelli compatibili](#modelli-compatibili).
+
+**Da fuori casa serve un accesso remoto a Home Assistant**, per esempio Nabu Casa. L'app non lo
+fornisce: si apre dentro Home Assistant, quindi funziona da remoto se Home Assistant è già
+raggiungibile da fuori. Non devi aprire porte verso l'antenna.
 
 - **Le tue antenne**: marca, modello, nome, IP e stato. L'elenco si aggiorna da solo.
 - Trova le antenne da sola, senza scrivere l'IP.
@@ -27,6 +33,11 @@ per l'uso sia in casa sia da fuori con Nabu Casa, senza VPN e senza aprire porte
   all'inizio e solo per SONOFF.
 - Tiene aperta una sola console per antenna: se la console è già aperta in un'altra
   finestra, puoi passare qui con **Usa qui**.
+
+### Modelli compatibili
+
+**Progetto non ufficiale, non affiliato a SONOFF o SMLIGHT.** I marchi sono dei
+rispettivi proprietari e servono solo a indicare i modelli compatibili.
 
 | Modello | Nell'elenco | Console qui | Stato |
 |---|---|---|---|
@@ -50,11 +61,9 @@ per l'uso sia in casa sia da fuori con Nabu Casa, senza VPN e senza aprire porte
   permette un solo accesso alla volta e lo segnala. Non è ancora verificato quale dei due
   casi valga.
 
-**Progetto non ufficiale, non affiliato a SONOFF o SMLIGHT.** I marchi sono dei
-rispettivi proprietari.
-
-> L'app prima si chiamava *SONOFF Dongle Panel*. L'indirizzo del repository è rimasto
-> lo stesso, quindi non serve reinstallarla.
+> L'app prima si chiamava *Zigbee Dongle Panel*, e all'inizio *SONOFF Dongle Panel*.
+> L'indirizzo del repository è rimasto lo stesso: non serve reinstallarla, e licenza e codice
+> restano validi.
 
 ### Prova e licenza
 
@@ -62,7 +71,7 @@ rispettivi proprietari.
   attiva. **Ottieni la licenza** apre la pagina per acquistarla e inserirla, in 3 passi.
 - **Ogni licenza vale per un solo Home Assistant**, riconosciuto da un codice casuale come
   `0123-4567-89AS`. Il codice non contiene dati della casa o della rete.
-- Si acquista su <https://ko-fi.com/edisonacdc>. Poi l'app prepara un'email con il codice già
+- Si acquista su <https://ko-fi.com/edisonacdc>, a prezzo libero da 5 euro, una volta sola. Poi l'app prepara un'email con il codice già
   scritto: aggiungi il tuo nome e la invii tu. L'app non invia nulla da sola. Se l'email non si
   apre, c'è **Copia il testo**.
 - **Apri con Gmail** (dalla 0.5.5) prepara la stessa email in Gmail, nel browser. È pensato per
@@ -89,10 +98,10 @@ Servono Home Assistant OS 2026.12 o più recente e un account amministratore.
 1. Premi il pulsante in alto e conferma l'aggiunta del repository. In
    alternativa: **Impostazioni → App → App store → ⋮ → Repository** e incolla
    `https://github.com/EdisonACDC/sonoff-dongle-panel`.
-2. Cerca **Zigbee Dongle Panel** nello store e premi **Installa**. Home Assistant
+2. Cerca **Remote Dongle Mirror** nello store e premi **Installa**. Home Assistant
    scarica l'app già pronta.
 3. Premi **Avvia** e attiva **Mostra nella barra laterale**.
-4. Apri **Antenne Zigbee** dalla barra laterale.
+4. Apri **Remote Dongle Mirror** dalla barra laterale.
 
 Se un'antenna SONOFF non viene trovata, puoi scriverne il nome o l'IP nell'opzione
 `host`. Se la compili, l'app usa solo quell'indirizzo e nell'elenco vedi solo quella.
@@ -173,7 +182,7 @@ Se il progetto ti è utile: <https://ko-fi.com/edisonacdc>
 ## English
 
 > **Trial and license.** You can try the app for 10 days, then you need a **pay what you
-> want license, from 3 euros**. After the trial you still see the list and the status of
+> want license, from 5 euros**. You pay only once. After the trial you still see the list and the status of
 > your dongles, but opening a new console requires the license. **The lock starts with
 > version 1.0.0**, which will give everyone 10 new days: until then the console always
 > opens. The dongle and the Zigbee network are never touched.
@@ -182,8 +191,11 @@ Se il progetto ti è utile: <https://ko-fi.com/edisonacdc>
 > physically reach.
 
 Brings your network Zigbee dongles together on one Home Assistant page and opens the
-original web console of the SONOFF and SMLIGHT ones. It works through Ingress, so it is meant for
-use both at home and remotely with Nabu Casa, with no VPN and no open ports.
+their original web console. See the [compatible models](#compatible-models).
+
+**Away from home you need remote access to Home Assistant**, for example Nabu Casa. The app does
+not provide it: it opens inside Home Assistant, so it works remotely if Home Assistant can already
+be reached from outside. You do not have to open any port to the dongle.
 
 - **Your dongles**: brand, model, name, IP and status. The list updates by itself.
 - Finds the dongles by itself, no IP address needed.
@@ -193,6 +205,11 @@ use both at home and remotely with Nabu Casa, with no VPN and no open ports.
   SONOFF only.
 - Keeps a single console open per dongle: if the console is already open in another
   window, you can switch with **Use here**.
+
+### Compatible models
+
+**Unofficial project, not affiliated with SONOFF or SMLIGHT.** Trademarks belong to
+their respective owners and are only used to name the compatible models.
 
 | Model | In the list | Console here | Status |
 |---|---|---|---|
@@ -215,11 +232,9 @@ use both at home and remotely with Nabu Casa, with no VPN and no open ports.
 - **Separate login** for each administrator. If the dongle cannot tell users apart, the app
   allows one login at a time and says so. It is not verified yet which case applies.
 
-**Unofficial project, not affiliated with SONOFF or SMLIGHT.** Trademarks belong to
-their respective owners.
-
-> The app was previously called *SONOFF Dongle Panel*. The repository address is
-> unchanged, so there is no need to reinstall it.
+> The app was previously called *Zigbee Dongle Panel*, and at first *SONOFF Dongle Panel*.
+> The repository address is unchanged: there is no need to reinstall it, and license and code
+> stay valid.
 
 ### Trial and license
 
@@ -227,7 +242,7 @@ their respective owners.
   active. **Get the license** opens the page to buy it and enter it, in 3 steps.
 - **Each license is valid for one Home Assistant only**, recognised by a random code such as
   `0123-4567-89AS`. The code contains no data about your home or network.
-- You can buy it at <https://ko-fi.com/edisonacdc>. Then the app prepares an e-mail with the
+- You can buy it at <https://ko-fi.com/edisonacdc>, pay what you want from 5 euros, only once. Then the app prepares an e-mail with the
   code already written: you add your name and send it. The app sends nothing by itself. If the
   e-mail does not open, use **Copy the text**.
 - **Open with Gmail** (from 0.5.5) prepares the same e-mail in Gmail, in the browser. It is
@@ -253,10 +268,10 @@ You need Home Assistant OS 2026.12 or newer and an administrator account.
 1. Press the button at the top and confirm adding the repository. Alternatively:
    **Settings → Apps → App store → ⋮ → Repositories** and paste
    `https://github.com/EdisonACDC/sonoff-dongle-panel`.
-2. Find **Zigbee Dongle Panel** in the store and press **Install**. Home Assistant
+2. Find **Remote Dongle Mirror** in the store and press **Install**. Home Assistant
    downloads the app ready to use.
 3. Press **Start** and enable **Show in sidebar**.
-4. Open **Antenne Zigbee** from the sidebar.
+4. Open **Remote Dongle Mirror** from the sidebar.
 
 If a SONOFF dongle is not found, you can enter its name or IP address in the `host`
 option. When it is set, the app uses only that address and lists only that dongle.
