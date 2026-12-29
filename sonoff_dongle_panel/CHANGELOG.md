@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.1
+
+Versione sperimentale / Experimental version
+
+**Italiano**
+
+- Nuova grafica per l'elenco, la ricerca, gli avvisi e la barra **← Antenne**, con
+  tema chiaro e scuro. Le console originali non cambiano.
+- Un'antenna non raggiungibile diventa grigia e il suo pulsante si disattiva. Si
+  riattiva da solo quando torna.
+- Conteggio delle antenne trovate e in rete.
+- L'elenco si aggiorna senza ricaricare la pagina e senza sfarfallii.
+
+**English**
+
+- New look for the list, the search, the notices and the **← Dongles** bar, with light
+  and dark themes. The original consoles are unchanged.
+- A dongle that cannot be reached turns grey and its button is disabled. It works
+  again by itself when the dongle is back.
+- Count of the dongles found and online.
+- The list updates without reloading the page and without flickering.
+
 ## 0.3.0
 
 Versione sperimentale / Experimental version

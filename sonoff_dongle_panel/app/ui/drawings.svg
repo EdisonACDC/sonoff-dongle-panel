@@ -1,0 +1,22 @@
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="antenna-2" viewBox="0 0 340 230"><defs>
+<linearGradient id="antenna-2ant" x1="0" x2="1"><stop stop-color="#5a6a7d"/><stop offset="1" stop-color="#1d2835"/></linearGradient>
+<linearGradient id="antenna-2joint" x1="0" x2="1"><stop stop-color="#8fa1b5"/><stop offset=".5" stop-color="#d9e3ec"/><stop offset="1" stop-color="#6d7f93"/></linearGradient>
+<linearGradient id="antenna-2front" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fdfefe"/><stop offset="1" stop-color="#bccbd9"/></linearGradient>
+<linearGradient id="antenna-2top" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d3dee8"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+<ellipse cx="170" cy="212" rx="132.16000000000003" ry="11" fill="#020a16" opacity=".38"/>
+<path d="M86 140 L64 34" stroke="url(#antenna-2ant)" stroke-width="15" stroke-linecap="round"/><path d="M83 134 L61 38" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/><rect x="73" y="126" width="26" height="22" rx="6" fill="url(#antenna-2joint)"/><path d="M254 140 L276 34" stroke="url(#antenna-2ant)" stroke-width="15" stroke-linecap="round"/><path d="M251 134 L273 38" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/><rect x="241" y="126" width="26" height="22" rx="6" fill="url(#antenna-2joint)"/>
+<path d="M72 132 H268 Q280 132 285 146 L288 158 H52 L55 146 Q60 132 72 132Z" fill="url(#antenna-2top)"/>
+<rect x="52" y="152" width="236" height="56" rx="13" fill="url(#antenna-2front)"/><path d="M65 153.5H275" stroke="#fff" stroke-width="2"/>
+<circle cx="82" cy="180" r="12" fill="#ffb020" opacity=".25"/><circle cx="82" cy="180" r="6" fill="#ff9d0a"/><g fill="#33475c"><rect x="222" y="167" width="42" height="27" rx="4"/></g><path d="M230 194v-13h6v-6h14v6h6v13" fill="#0e1a27"/><rect x="108" y="177" width="78" height="6" rx="3" fill="#91a4b8"/></symbol>
+<symbol id="antenna-3" viewBox="0 0 340 230"><defs>
+<linearGradient id="antenna-3ant" x1="0" x2="1"><stop stop-color="#5a6a7d"/><stop offset="1" stop-color="#1d2835"/></linearGradient>
+<linearGradient id="antenna-3joint" x1="0" x2="1"><stop stop-color="#8fa1b5"/><stop offset=".5" stop-color="#d9e3ec"/><stop offset="1" stop-color="#6d7f93"/></linearGradient>
+<linearGradient id="antenna-3front" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fdfefe"/><stop offset="1" stop-color="#bccbd9"/></linearGradient>
+<linearGradient id="antenna-3top" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d3dee8"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+<ellipse cx="170" cy="212" rx="96.32000000000001" ry="11" fill="#020a16" opacity=".38"/>
+<path d="M118 126 L104 34" stroke="url(#antenna-3ant)" stroke-width="15" stroke-linecap="round"/><path d="M115 120 L101 38" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/><rect x="105" y="112" width="26" height="22" rx="6" fill="url(#antenna-3joint)"/><path d="M222 126 L236 34" stroke="url(#antenna-3ant)" stroke-width="15" stroke-linecap="round"/><path d="M219 120 L233 38" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/><rect x="209" y="112" width="26" height="22" rx="6" fill="url(#antenna-3joint)"/>
+<path d="M104 118 H236 Q248 118 253 132 L256 144 H84 L87 132 Q92 118 104 118Z" fill="url(#antenna-3top)"/>
+<rect x="84" y="138" width="172" height="72" rx="13" fill="url(#antenna-3front)"/><path d="M97 139.5H243" stroke="#fff" stroke-width="2"/>
+<g fill="#5b6cf5"><circle cx="112" cy="162" r="6"/><circle cx="134" cy="162" r="6"/></g><circle cx="156" cy="162" r="12" fill="#37d67a" opacity=".25"/><circle cx="156" cy="162" r="6" fill="#1fb863"/><rect x="194" y="166" width="42" height="28" rx="4" fill="#33475c"/><path d="M202 194v-13h6v-6h14v6h6v13" fill="#0e1a27"/><rect x="104" y="184" width="66" height="6" rx="3" fill="#91a4b8"/></symbol>
+</defs></svg>

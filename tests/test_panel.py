@@ -22,6 +22,7 @@ import aiohttp
 import pytest
 import yaml
 from aiohttp import web
+from yarl import URL
 
 ROOT = Path(__file__).parents[1] / "sonoff_dongle_panel"
 sys.path.insert(0, str(ROOT / "app"))
@@ -141,9 +142,9 @@ def test_registry():
         reg.handle_event({"add": [service("SONOFF Dongle-MP10_AB", ("192.168.1.11",), "S2")]})
         reg.handle_event({"add": [service("SLZB-MR3", ("192.168.1.12",), "S1")]})
         assert [(d.brand.name, d.model, d.name, d.ip) for d in reg.listed()] == [
-            ("SMLIGHT", "SLZB-MR3", "SLZB-MR3", "192.168.1.12"),
             ("SONOFF", "Dongle-M", "Dongle-M_TEST", "192.168.1.10"),
             ("SONOFF", "Dongle-MP10", "Dongle-MP10_AB", "192.168.1.11"),
+            ("SMLIGHT", "SLZB-MR3", "SLZB-MR3", "192.168.1.12"),
         ]
         # SMLIGHT is only listed: never verified, never opened.
         assert [d.model for d in reg.unverified()] == ["Dongle-M", "Dongle-MP10"]
@@ -151,7 +152,7 @@ def test_registry():
         for dongle in reg.unverified():
             dongle.verified = True
         assert len(reg.usable()) == 2
-        assert reg.find(reg.listed()[0].id) is None
+        assert reg.find(reg.listed()[-1].id) is None
         # Gone from the network: still listed.
         reg.handle_event({"remove": [{"name": service("SONOFF Dongle-MP10_AB")["name"]}]})
         assert len(reg.listed()) == 3
@@ -160,7 +161,7 @@ def test_registry():
         assert [d.ip for d in reg.unverified()] == ["192.168.1.99"]
         # Another dongle took the address of the missing one.
         reg.handle_event({"add": [service("SONOFF Dongle-M_NEW", ("192.168.1.11",), "S3")]})
-        assert [d.name for d in reg.listed()][1:] == ["Dongle-M_NEW", "Dongle-M_TEST"]
+        assert [d.name for d in reg.listed()][:2] == ["Dongle-M_NEW", "Dongle-M_TEST"]
 
     asyncio.run(check())
 
@@ -204,18 +205,34 @@ def test_password_goes_to_one_dongle_only():
     assert app.login_for(DONGLE, Request, False) is None
 
 
-def test_cards():
+def test_list_items():
     slzb = discovery.Dongle(
-        "S3", "SLZB-MR3<b>", "192.168.1.12", brand=discovery.SMLIGHT, model="SLZB-MR3"
+        "S3", "x</script><b>", "192.168.1.12", brand=discovery.SMLIGHT, model="SLZB-MR3"
     )
-    text = pages.cards("it", INGRESS, [(DONGLE, True), (slzb, False), (slzb, None)])
-    one, two, three = text.split("</article>")[:3]
-    assert "Apri console" in one and "In rete" in one and "192.168.1.10" in one
-    assert "<b>" not in text
-    assert "Apri console" not in two and "Non raggiungibile" in two
-    assert 'data-ha="/config/integrations/integration/smlight"' in two
-    assert 'href="http://192.168.1.12/" target="_blank"' in two
-    assert "solo da casa o con VPN" in two and "Verifica in corso" in three
+    photos = {"slzb-mr3": "slzb-mr3.webp?v=1"}
+    one, two, three = pages.list_items(
+        INGRESS, [(DONGLE, True), (slzb, False), (slzb, None)], photos
+    )
+    assert one["state"] == "online" and one["open"] == f"{INGRESS}/d/{DONGLE.id}/"
+    assert not one["photo"] and not one["manage"] and not one["visit"]
+    assert two["state"] == "off" and not two["open"] and three["state"] == "wait"
+    assert two["manage"] == "/config/integrations/integration/smlight"
+    assert two["visit"] == "http://192.168.1.12/"
+    assert two["photo"] == INGRESS + "/images/slzb-mr3.webp?v=1"
+    # Names from the network can neither close the script nor add elements.
+    page = pages.list_page("it", INGRESS, [two])
+    assert "<b>" not in page and page.count("</script>") == 1
+    assert "innerHTML" not in page and "insertAdjacentHTML" not in page
+
+
+def test_nothing_external():
+    made = [pages.list_page(lang, INGRESS, []) for lang in pages.TEXTS]
+    made += [pages.message_page("it", "offline", "/s"), pages.frame_page("it", INGRESS, "a", "b")]
+    made += [pages.action_page("it", kind, "/c") for kind in ("elsewhere", "updating", "full")]
+    for page in made:
+        links = set(re.findall(r"https?://[^\"'<> ]+", page))
+        assert links <= {"https://ko-fi.com/edisonacdc"}
+        assert "@import" not in page and not re.search(r"url\((?!#)", page)
 
 
 def test_transfers():
@@ -433,6 +450,11 @@ class House:
     def base(self, name="Dongle-M_TEST"):
         return next(f"/d/{d.id}/" for d in self.app.registry.listed() if d.name == name)
 
+    async def list(self):
+        status, text = await self.get("/list")
+        assert status == 200
+        return {item["name"]: item for item in json.loads(text)}
+
     async def load(self, path=None):
         """Load the console and return its WebSocket path, as the browser sees it."""
         path = path or self.base() + "console"
@@ -483,7 +505,7 @@ def test_privacy_and_access(tmp_path, caplog):
     async def scenario():
         async with House(tmp_path, {"127.0.0.1": dongle}) as house:
             assert "Sto cercando" in (await house.get("/"))[1]
-            assert "Sto cercando" in (await house.get("/list"))[1]
+            assert await house.list() == {}
             await house.announce()
             status, page = await house.get("/")
             assert status == 200 and TOKEN not in page
@@ -732,9 +754,10 @@ def test_list_with_one_dongle(tmp_path):
         async with House(tmp_path, {"127.0.0.1": dongle}) as house:
             await house.announce()
             _, page = await house.get("/")
-            assert "Le tue antenne" in page and "Verifica in corso" in page
-            _, text = await house.get("/list")
-            assert text.count("<article") == 1 and "In rete" in text and "Apri console" in text
+            assert "Le tue antenne" in page and '"state": "online"' in page
+            items = await house.list()
+            assert list(items) == ["Dongle-M_TEST"]
+            assert items["Dongle-M_TEST"]["state"] == "online"
             assert not dongle.open  # the list alone opens no console
             _, page = await house.get(house.base())
             assert "← Antenne" in page and house.base() + "console" in page
@@ -759,7 +782,7 @@ def test_list_with_one_dongle(tmp_path):
                 ws = await house.open()
                 await first(ws)
                 house.app._online.clear()
-                assert "In rete" in (await house.get("/list"))[1]
+                assert (await house.list())["Dongle-M_TEST"]["state"] == "online"
                 assert len(checks) == 1
                 await ws.close()
             finally:
@@ -783,11 +806,11 @@ def test_sonoff_and_smlight(tmp_path, monkeypatch):
         async with House(tmp_path, {"127.0.0.1": dongle}, logins) as house:
             await house.announce()
             await house.announce("SLZB-MR3", "127.0.0.3", "M1")
-            _, text = await house.get("/list")
-            smlight, sonoff_card = text.split("</article>")[:2]
-            assert "SMLIGHT SLZB-MR3" in smlight and "In rete" in smlight
-            assert "Gestisci in Home Assistant" in smlight and "Apri console" not in smlight
-            assert "Apri console" in sonoff_card
+            items = await house.list()
+            assert list(items) == ["Dongle-M_TEST", "SLZB-MR3"]
+            smlight = items["SLZB-MR3"]
+            assert smlight["state"] == "online" and smlight["manage"] and not smlight["open"]
+            assert items["Dongle-M_TEST"]["open"]
 
             # No console for it, whatever address is tried.
             base = house.base("SLZB-MR3")
@@ -804,7 +827,7 @@ def test_sonoff_and_smlight(tmp_path, monkeypatch):
             # Web page turned off (an SMLIGHT option): the dongle is still there.
             servers[0].close()
             house.app._online.clear()
-            assert "In rete" in (await house.get("/list"))[1].split("</article>")[0]
+            assert (await house.list())["SLZB-MR3"]["state"] == "online"
         for server in servers:
             server.close()
 
@@ -821,7 +844,7 @@ def test_dongle_disappears_and_returns(tmp_path, monkeypatch):
     async def scenario():
         async with House(tmp_path, {"127.0.0.1": dongle}) as house:
             await house.announce()
-            assert "In rete" in (await house.get("/list"))[1]
+            assert (await house.list())["Dongle-M_TEST"]["state"] == "online"
             name = service()["name"]
             await house.ha_clients[0].send_json(
                 {"id": 1, "type": "event", "event": {"remove": [{"name": name}]}}
@@ -829,15 +852,37 @@ def test_dongle_disappears_and_returns(tmp_path, monkeypatch):
             found = house.app.registry.listed()[0]
             await until(lambda: not found.present)
             found.ip = "127.0.0.9"  # nobody answers there
-            _, text = await house.get("/list")
-            assert "Non raggiungibile" in text and "Dongle-M_TEST" in text
+            assert (await house.list())["Dongle-M_TEST"]["state"] == "off"
             _, page = await house.get(house.base() + "console")
             assert "non risponde" in page and "setInterval" in page
             status = house.base() + "status"
             assert json.loads((await house.get(status))[1])["ready"] is False
             await house.announce()
-            assert "In rete" in (await house.get("/list"))[1]
+            assert (await house.list())["Dongle-M_TEST"]["state"] == "online"
             assert json.loads((await house.get(status))[1])["ready"] is True
+
+    asyncio.run(scenario())
+
+
+@needs_nginx
+def test_photos(tmp_path, monkeypatch):
+    images = tmp_path / "images"
+    images.mkdir()
+    (images / "dongle-m.webp").write_bytes(b"RIFFfake")
+    (tmp_path / "secret.webp").write_bytes(b"secret")
+    monkeypatch.setattr(panel, "IMAGES", images)
+
+    async def scenario():
+        async with House(tmp_path, {"127.0.0.1": FakeDongle()}) as house:
+            await house.announce()
+            photo = (await house.list())["Dongle-M_TEST"]["photo"]
+            async with house.browser.get(house.front + photo.removeprefix(INGRESS)) as response:
+                assert response.status == 200 and response.content_type == "image/webp"
+                assert await response.read() == b"RIFFfake"
+            for bad in ("dongle-mp10.webp", "..%2Fsecret.webp", "%2E%2E%2Fsecret.webp"):
+                url = URL(f"{house.front}/images/{bad}", encoded=True)
+                async with house.browser.get(url) as response:
+                    assert response.status in (400, 404)
 
     asyncio.run(scenario())
 
@@ -857,7 +902,7 @@ def test_switching_many_times(tmp_path):
         async with House(tmp_path, {"127.0.0.1": one, "127.0.0.2": two}, logins) as house:
             await house.announce()
             await house.announce("SONOFF Dongle-MP10_AB", "127.0.0.2", "S2")
-            assert (await house.get("/list"))[1].count("Apri console") == 2
+            assert len(await house.list()) == 2
             bases = [house.base(), house.base("Dongle-MP10_AB")]
             for turn in range(40):
                 base, dongle = bases[turn % 2], (one, two)[turn % 2]
@@ -918,8 +963,8 @@ def test_two_consoles_and_selector(tmp_path):
         async with House(tmp_path, dongles, logins) as house:
             await house.announce()
             await house.announce("SONOFF Dongle-MP10_AB", "127.0.0.2", "S2")
-            _, page = await house.get("/list")
-            assert page.count("In rete") == 2 and "Dongle-MP10_AB" in page
+            items = await house.list()
+            assert [i["state"] for i in items.values()] == ["online"] * 2
             ids = {d.name: d.id for d in house.app.registry.usable()}
             # The password reaches only the dongle it was written for.
             one = await house.open(await house.load(f"/d/{ids['Dongle-M_TEST']}/console"))

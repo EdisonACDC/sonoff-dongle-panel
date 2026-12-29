@@ -1,0 +1,14 @@
+/* Additions to the model: links used as buttons, single messages, console bar. */
+[hidden]{display:none!important}
+.btn[aria-disabled=true]{background:var(--btn);color:var(--soft);cursor:not-allowed;filter:none}
+.wait .state{color:var(--soft);background:var(--btn)}
+.one{max-width:560px}
+.one h1{font-size:24px}
+.one p{margin:0}
+.one ul{margin:0;padding-left:20px;color:var(--soft)}
+.framed{height:100vh;height:100dvh;display:flex;flex-direction:column}
+.bar{flex:none;display:flex;align-items:center;gap:12px;padding:4px 8px;background:var(--card);border-bottom:1px solid var(--line)}
+.bar .btn{flex:none;min-height:44px;padding:8px 14px}
+.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft);font-weight:600}
+.warn{flex:none;margin:0;padding:10px 16px;font-weight:600;color:var(--off);background:var(--off-bg)}
+.framed iframe{flex:1;min-height:0;width:100%;border:0}

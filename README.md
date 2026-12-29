@@ -30,7 +30,7 @@ per l'uso sia in casa sia da fuori con Nabu Casa, senza VPN e senza aprire porte
 
 Per le SMLIGHT l'elenco offre due pulsanti:
 
-- **Gestisci in Home Assistant** apre l'integrazione SMLIGHT, con riavvio e
+- **Gestisci** apre l'integrazione SMLIGHT, con riavvio e
   aggiornamenti. L'integrazione va aggiunta a parte.
 - **Apri pagina** apre la pagina dell'antenna in una nuova scheda, solo da casa o con
   VPN.
@@ -146,7 +146,7 @@ use both at home and remotely with Nabu Casa, with no VPN and no open ports.
 
 For SMLIGHT dongles the list offers two buttons:
 
-- **Manage in Home Assistant** opens the SMLIGHT integration, with restart and updates.
+- **Manage** opens the SMLIGHT integration, with restart and updates.
   The integration must be added separately.
 - **Open page** opens the dongle's page in a new tab, only from home or with a VPN.
 

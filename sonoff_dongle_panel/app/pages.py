@@ -2,13 +2,32 @@
 
 import html
 import json
+from pathlib import Path
 
 from discovery import Dongle
 
 TEXTS = {
     "it": {
+        "searching_text": "Nessuna antenna trovata finora. Appena ne trovo una, compare qui.",
+        "address": "Indirizzo IP",
+        "last_address": "Ultimo IP",
+        "state_online": "In rete",
+        "state_off": "Non raggiungibile",
+        "state_wait": "Verifica in corso",
+        "found_one": "{n} trovata",
+        "found": "{n} trovate",
+        "found_online": "{n} in rete",
+        "auto_list": "L'elenco si aggiorna da solo.",
+        "manage": "Gestisci",
+        "manage_note": "Riavvio e aggiornamenti sono in Home Assistant. La pagina dell'antenna"
+        " si apre solo da casa o con VPN.",
+        "off_note": "Controlla che sia accesa e collegata alla rete. Quando torna, il pulsante"
+        " si riattiva da solo.",
+        "off_note_page": 'Controlla che sia accesa e collegata alla rete. Quando torna, "Apri'
+        ' pagina" si riattiva da solo.',
+        "unofficial": "Progetto non ufficiale, non affiliato a SONOFF o SMLIGHT.",
+        "coffee": "Offrimi un caffè",
         "searching": "Sto cercando le antenne",
-        "searching_text": "Nessuna antenna trovata finora. L'elenco si aggiorna da solo.",
         "offline": "L'antenna non risponde",
         "offline_text": "Potrebbe essere spenta o in riavvio.",
         "unsupported": "Console non riconosciuta",
@@ -31,17 +50,9 @@ TEXTS = {
         "forbidden_text": "Solo gli amministratori di Home Assistant possono aprire"
         " questa pagina.",
         "list": "Le tue antenne",
-        "model": "Modello",
         "name": "Nome",
-        "address": "IP",
-        "online": "In rete",
-        "not_online": "Non raggiungibile",
-        "checking": "Verifica in corso…",
         "open": "Apri console",
-        "manage": "Gestisci in Home Assistant",
-        "manage_note": "Riavvio e aggiornamenti si trovano nell'integrazione.",
         "visit": "Apri pagina",
-        "visit_note": "solo da casa o con VPN.",
         "back": "Antenne",
         "console": "Console",
         "stay": "È in corso un aggiornamento o un backup. Attendi che finisca, poi"
@@ -55,8 +66,26 @@ TEXTS = {
         "retry": "Riprova",
     },
     "en": {
+        "searching_text": "No dongle found yet. As soon as one is found, it appears here.",
+        "address": "IP address",
+        "last_address": "Last IP",
+        "state_online": "Online",
+        "state_off": "Not reachable",
+        "state_wait": "Checking",
+        "found_one": "{n} found",
+        "found": "{n} found",
+        "found_online": "{n} online",
+        "auto_list": "The list updates by itself.",
+        "manage": "Manage",
+        "manage_note": "Restart and updates are in Home Assistant. The dongle's page opens only"
+        " from home or with a VPN.",
+        "off_note": "Check that it is powered on and connected to the network. When it is back,"
+        " the button works again by itself.",
+        "off_note_page": "Check that it is powered on and connected to the network. When it is"
+        ' back, "Open page" works again by itself.',
+        "unofficial": "Unofficial project, not affiliated with SONOFF or SMLIGHT.",
+        "coffee": "Buy me a coffee",
         "searching": "Looking for dongles",
-        "searching_text": "No dongle found yet. The list updates by itself.",
         "offline": "The dongle is not responding",
         "offline_text": "It may be powered off or restarting.",
         "unsupported": "Console not recognised",
@@ -78,17 +107,9 @@ TEXTS = {
         "forbidden": "Restricted access",
         "forbidden_text": "Only Home Assistant administrators can open this page.",
         "list": "Your dongles",
-        "model": "Model",
         "name": "Name",
-        "address": "IP",
-        "online": "On the network",
-        "not_online": "Not reachable",
-        "checking": "Checking…",
         "open": "Open console",
-        "manage": "Manage in Home Assistant",
-        "manage_note": "Restart and updates are in the integration.",
         "visit": "Open page",
-        "visit_note": "only from home or with a VPN.",
         "back": "Dongles",
         "console": "Console",
         "stay": "An update or a backup is running. Wait until it finishes, then try again.",
@@ -101,9 +122,27 @@ TEXTS = {
         "retry": "Retry",
     },
     "de": {
+        "searching_text": "Bisher kein Dongle gefunden. Sobald einer gefunden wird, erscheint"
+        " er hier.",
+        "address": "IP-Adresse",
+        "last_address": "Letzte IP",
+        "state_online": "Online",
+        "state_off": "Nicht erreichbar",
+        "state_wait": "Wird geprüft",
+        "found_one": "{n} gefunden",
+        "found": "{n} gefunden",
+        "found_online": "{n} online",
+        "auto_list": "Die Liste aktualisiert sich selbst.",
+        "manage": "Verwalten",
+        "manage_note": "Neustart und Updates findest du in Home Assistant. Die Seite des"
+        " Dongles öffnet sich nur zu Hause oder per VPN.",
+        "off_note": "Prüfe, ob er eingeschaltet und mit dem Netzwerk verbunden ist. Sobald er"
+        " zurück ist, funktioniert die Schaltfläche wieder.",
+        "off_note_page": "Prüfe, ob er eingeschaltet und mit dem Netzwerk verbunden ist. Sobald"
+        ' er zurück ist, funktioniert "Seite öffnen" wieder.',
+        "unofficial": "Inoffizielles Projekt, nicht mit SONOFF oder SMLIGHT verbunden.",
+        "coffee": "Spendier mir einen Kaffee",
         "searching": "Dongles werden gesucht",
-        "searching_text": "Bisher kein Dongle gefunden. Die Liste aktualisiert sich"
-        " selbst.",
         "offline": "Der Dongle antwortet nicht",
         "offline_text": "Er ist möglicherweise ausgeschaltet oder startet neu.",
         "unsupported": "Konsole nicht erkannt",
@@ -127,17 +166,9 @@ TEXTS = {
         "forbidden_text": "Nur Administratoren von Home Assistant können diese Seite"
         " öffnen.",
         "list": "Deine Dongles",
-        "model": "Modell",
         "name": "Name",
-        "address": "IP",
-        "online": "Im Netzwerk",
-        "not_online": "Nicht erreichbar",
-        "checking": "Wird geprüft…",
         "open": "Konsole öffnen",
-        "manage": "In Home Assistant verwalten",
-        "manage_note": "Neustart und Updates findest du in der Integration.",
         "visit": "Seite öffnen",
-        "visit_note": "nur zu Hause oder per VPN.",
         "back": "Dongles",
         "console": "Konsole",
         "stay": "Eine Aktualisierung oder ein Backup läuft. Warte, bis es fertig ist,"
@@ -153,15 +184,18 @@ TEXTS = {
     },
 }
 
-STYLE = """:root{color-scheme:light dark}*{box-sizing:border-box}
-body{font:1rem/1.5 system-ui,sans-serif;max-width:34rem;margin:12vh auto 2rem;
-padding:0 1.25rem}h1{font-size:1.4rem;text-wrap:balance}h2{font-size:1rem;
-margin:1.75rem 0 .25rem}ul{margin:0;padding-left:1.25rem}
-button,.button{font:inherit;border:1px solid #8888;border-radius:.6rem;
-background:#8881;color:inherit;cursor:pointer}button,.button{display:inline-block;
-text-decoration:none;margin-top:1.5rem;
-padding:.65rem 1.4rem}button:hover,.button:hover{background:#8883}
-:focus-visible{outline:3px solid #1a9bb5;outline-offset:2px}"""
+UI = Path(__file__).with_name("ui")
+
+
+def _read(name: str) -> str:
+    return (UI / name).read_text("utf-8").strip()
+
+
+# The look comes from the design model; everything is inlined, nothing is external.
+STYLE = _read("model.css") + "\n" + _read("extra.css")
+DRAWINGS = _read("drawings.svg") + "\n" + _read("mesh.svg")
+PICTURES = {brand: _read(f"{brand}.svg") for brand in ("sonoff", "smlight")}
+LIST_SCRIPT = _read("list.js")
 
 
 def language(accept: str) -> str:
@@ -173,12 +207,29 @@ def language(accept: str) -> str:
     return "en"
 
 
-def _document(lang: str, title: str, body: str) -> str:
+def _script_json(value) -> str:
+    """JSON that can safely be placed inside a <script> element."""
+    return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c")
+
+
+def _document(lang: str, title: str, body: str, body_class: str = "") -> str:
     return (
         f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         f"<title>{html.escape(title)}</title><style>{STYLE}</style></head>"
-        f"<body><main><h1>{html.escape(title)}</h1>{body}</main></body></html>"
+        f'<body class="{body_class}">{DRAWINGS}{body}</body></html>'
+    )
+
+
+def _message(lang: str, kind: str, body: str, *, off: bool = False) -> str:
+    """A single card with a drawing, a title and what to do."""
+    title = html.escape(TEXTS[lang][kind])
+    return _document(
+        lang,
+        TEXTS[lang][kind],
+        f'<main class="one"><section class="card sonoff{" off" if off else ""}">'
+        f'<div class="pic" aria-hidden="true">{PICTURES["sonoff"]}</div>'
+        f'<div class="body"><h1>{title}</h1>{body}</div></section></main>',
     )
 
 
@@ -191,13 +242,15 @@ def message_page(lang: str, kind: str, status_url: str = "") -> str:
             f"<li>{text[key]}</li>" for key in ("check_power", "check_network", "check_wait")
         )
         body += (
-            f"<h2>{text['checks']}</h2><ul>{checks}</ul><p>{text['auto']}</p>"
-            f'<button type="button" onclick="location.reload()">{text["retry"]}</button>'
-            f"<script>const u={json.dumps(status_url)};setInterval(async()=>{{try{{"
+            f"<div><strong>{text['checks']}</strong><ul>{checks}</ul></div>"
+            f'<p class="note">{text["auto"]}</p><div class="act">'
+            '<button class="btn" type="button" onclick="location.reload()">'
+            f"{text['retry']}</button></div>"
+            f"<script>const u={_script_json(status_url)};setInterval(async()=>{{try{{"
             "const r=await fetch(u,{cache:'no-store'});"
             "if(r.ok&&(await r.json()).ready)location.reload()}catch{}},5000)</script>"
         )
-    return _document(lang, TEXTS[lang][kind], body)
+    return _message(lang, kind, body, off=kind != "forbidden")
 
 
 def action_page(lang: str, kind: str, console_url: str) -> str:
@@ -207,96 +260,71 @@ def action_page(lang: str, kind: str, console_url: str) -> str:
     url = html.escape(console_url + ("?take=1" if kind == "elsewhere" else ""))
     body = (
         f"<p>{text[kind + '_text']}</p>"
-        f'<a class="button" href="{url}">{text[kind + "_button"]}</a>'
+        f'<div class="act"><a class="btn" href="{url}">{text[kind + "_button"]}</a></div>'
     )
-    return _document(lang, TEXTS[lang][kind], body)
+    return _message(lang, kind, body)
 
 
-CARD_STYLE = """.card{border:1px solid #8886;border-radius:.9rem;padding:1.1rem;
-margin:1rem 0}.card h2{margin:0;font-size:1.1rem;overflow-wrap:anywhere}
-.state{margin:.15rem 0 .75rem}.state::before{content:"";display:inline-block;
-width:.65rem;height:.65rem;border-radius:50%;margin-right:.45rem;background:#8a8a8a}
-.state.online::before{background:#1f9d55}.state.not_online::before{background:#d64545}
-dl{display:grid;grid-template-columns:auto 1fr;gap:.15rem 1rem;margin:0}
-dt{opacity:.75}dd{margin:0;overflow-wrap:anywhere}.card .button{margin-top:1rem;
-margin-right:.5rem}.card small{display:block;margin-top:.75rem;opacity:.8}"""
-
-LIST_SCRIPT = """<script>const box=document.getElementById("list");let last="";
-async function update(){if(document.hidden)return;try{
-const r=await fetch(%s,{cache:"no-store"});if(!r.ok)return;const t=await r.text();
-if(t===last)return;last=t;const id=document.activeElement&&document.activeElement.id;
-box.innerHTML=t;const f=id&&document.getElementById(id);if(f)f.focus()}catch{}}
-box.addEventListener("click",e=>{const a=e.target.closest("[data-ha]");
-if(!a||window.parent===window)return;e.preventDefault();window.parent.postMessage(
-{type:"home-assistant/navigate",path:a.dataset.ha},location.origin)});
-document.addEventListener("visibilitychange",update);
-(async()=>{for(;;){await update();await new Promise(r=>setTimeout(r,5000))}})()
-</script>"""
-
-
-def _card(lang: str, ingress_path: str, dongle: Dongle, online: bool | None) -> str:
-    text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
-    state = {True: "online", False: "not_online", None: "checking"}[online]
-    rows = [("model", dongle.model or "—"), ("name", dongle.name), ("address", dongle.ip)]
-    details = "".join(
-        f"<dt>{text[key]}</dt><dd>{html.escape(value)}</dd>" for key, value in rows
-    )
-    if dongle.brand.manage:
-        path = html.escape(dongle.brand.manage)
-        actions = (
-            f'<a class="button" id="m{dongle.id}" href="{path}" data-ha="{path}"'
-            f' target="_top">{text["manage"]}</a>'
-            f'<a class="button" id="v{dongle.id}" href="http://{dongle.ip}/"'
-            f' target="_blank" rel="noopener noreferrer">{text["visit"]}</a>'
-            f"<small>{text['manage_note']} {text['visit']}: {text['visit_note']}</small>"
+def list_items(
+    ingress_path: str,
+    dongles: list[tuple[Dongle, bool | None]],
+    photos: dict[str, str],
+) -> list[dict]:
+    """Data for list.js: (dongle, reachable or not checked yet)."""
+    states = {True: "online", False: "off", None: "wait"}
+    items = []
+    for dongle, online in dongles:
+        photo = photos.get(dongle.model.lower())
+        manage = dongle.brand.manage
+        items.append(
+            {
+                "id": dongle.id,
+                "brand": dongle.brand.id,
+                "brandName": dongle.brand.name,
+                "model": dongle.model,
+                "name": dongle.name,
+                "ip": dongle.ip,
+                "state": states[online],
+                "photo": f"{ingress_path}/images/{photo}" if photo else "",
+                "open": "" if manage else f"{ingress_path}/d/{dongle.id}/",
+                "manage": manage,
+                "visit": f"http://{dongle.ip}/" if manage else "",
+            }
         )
-    else:
-        actions = (
-            f'<a class="button" id="o{dongle.id}"'
-            f' href="{ingress_path}/d/{dongle.id}/">{text["open"]}</a>'
-        )
-    title = html.escape(f"{dongle.brand.name} {dongle.model or dongle.name}")
-    return (
-        f'<article class="card"><h2>{title}</h2>'
-        f'<p class="state {state}">{text[state]}</p><dl>{details}</dl>{actions}</article>'
-    )
+    return items
 
 
-def cards(
-    lang: str, ingress_path: str, dongles: list[tuple[Dongle, bool | None]]
-) -> str:
-    """The changing part of the list: (dongle, reachable or not checked yet)."""
-    if dongles:
-        return "".join(_card(lang, ingress_path, d, online) for d, online in dongles)
+def list_page(lang: str, ingress_path: str, items: list[dict]) -> str:
+    """Home page, always shown first. list.js fills and updates it."""
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
-    return (
-        f"<h2>{text['searching']}</h2><p>{text['searching_text']}</p>"
-        f"<ul><li>{text['check_power']}</li><li>{text['check_network']}</li></ul>"
+    pictures = "".join(
+        f'<template id="drawing-{brand}">{picture}</template>'
+        for brand, picture in PICTURES.items()
     )
-
-
-def list_page(
-    lang: str, ingress_path: str, dongles: list[tuple[Dongle, bool | None]]
-) -> str:
-    """Home page, always shown first."""
-    body = (
-        f"<style>{CARD_STYLE}body{{margin-top:2rem}}</style>"
-        f'<div id="list">{cards(lang, ingress_path, dongles)}</div>'
-        + LIST_SCRIPT % json.dumps(f"{ingress_path}/list")
-    )
+    body = f"""{pictures}<template id="card"><li class="card">
+<div class="pic" aria-hidden="true"></div><div class="body">
+<div class="top"><div><h2 data-part="title"></h2><span class="brand" data-part="brand"></span></div>
+<span class="state" data-part="state"></span></div>
+<dl><dt data-part="name-label">{text["name"]}</dt><dd data-part="name"></dd>
+<dt data-part="ip-label"></dt><dd data-part="ip"></dd></dl>
+<p class="note" data-part="note"></p>
+<div class="act"><a class="btn" data-part="open">{text["open"]}</a>
+<a class="btn" data-part="manage" target="_top">{text["manage"]}</a>
+<a class="btn alt" data-part="visit" target="_blank" rel="noopener noreferrer">{text["visit"]}</a></div>
+</div></li></template>
+<main><header><h1>{text["list"]}</h1><p id="count" role="status"></p></header>
+<ul class="list" id="list"></ul>
+<section class="card sonoff" id="searching" hidden>
+<div class="pic" aria-hidden="true">{PICTURES["sonoff"]}</div>
+<div class="body"><h2>{text["searching"]}</h2><p class="note">{text["searching_text"]}</p>
+<ul class="note"><li>{text["check_power"]}</li><li>{text["check_network"]}</li></ul></div></section>
+<footer><span>{text["unofficial"]}</span><a href="https://ko-fi.com/edisonacdc" target="_blank"
+ rel="noopener noreferrer">☕ {text["coffee"]}</a></footer></main>
+<script>const DATA={_script_json(items)},TEXT={_script_json(TEXTS[lang])},
+LIST_URL={_script_json(ingress_path + "/list")};
+{LIST_SCRIPT}</script>"""
     return _document(lang, TEXTS[lang]["list"], body)
 
-
-FRAME_STYLE = """:root{color-scheme:light dark}*{box-sizing:border-box}
-html,body{margin:0;height:100%}body{display:flex;flex-direction:column;
-height:100dvh;font:1rem/1.4 system-ui,sans-serif}header{display:flex;flex:none;
-align-items:center;gap:.75rem;padding:0 .5rem;border-bottom:1px solid #8886}
-button{font:inherit;font-weight:600;min-height:44px;padding:0 .75rem;border:0;
-border-radius:.5rem;background:none;color:inherit;cursor:pointer;flex:none}
-button:hover{background:#8883}:focus-visible{outline:3px solid #1a9bb5;
-outline-offset:-3px}header span{overflow:hidden;text-overflow:ellipsis;
-white-space:nowrap;opacity:.8}#note{flex:none;margin:0;padding:.6rem 1rem;
-background:#ffe2a8;color:#3d2a00}iframe{flex:1;min-height:0;width:100%;border:0}"""
 
 FRAME_SCRIPT = """<script>const home=%s,base=%s,stay=%s,noAnswer=%s;
 const frame=document.querySelector("iframe"),note=document.getElementById("note");
@@ -316,19 +344,16 @@ def frame_page(lang: str, ingress_path: str, dongle_id: str, name: str) -> str:
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
     base = f"{ingress_path}/d/{dongle_id}"
     script = FRAME_SCRIPT % tuple(
-        json.dumps(value)
+        _script_json(value)
         for value in (
             f"{ingress_path}/", base, TEXTS[lang]["stay"], TEXTS[lang]["no_answer"]
         )
     )
-    return (
-        f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        f"<title>{html.escape(name) or text['console']}</title>"
-        f"<style>{FRAME_STYLE}</style></head><body>"
-        f'<header><button type="button">← {text["back"]}</button>'
-        f'<span>{html.escape(name)}</span></header><p id="note" role="alert" hidden></p>'
+    body = (
+        '<div class="bar"><button class="btn alt" type="button">'
+        f'← {text["back"]}</button><span>{html.escape(name)}</span></div>'
+        '<p id="note" class="warn" role="alert" hidden></p>'
         f'<iframe src="{base}/console" title="{text["console"]}"'
-        ' allow="clipboard-write; fullscreen"></iframe>'
-        f"{script}</body></html>"
+        f' allow="clipboard-write; fullscreen"></iframe>{script}'
     )
+    return _document(lang, name or TEXTS[lang]["console"], body, "framed")

@@ -1,0 +1,123 @@
+// Keeps the list updated in place. Everything that comes from the network is set as
+// text or as an attribute, never as HTML.
+(() => {
+  const list = document.getElementById("list");
+  const count = document.getElementById("count");
+  const searching = document.getElementById("searching");
+  const template = document.getElementById("card");
+  let last = JSON.stringify(DATA);
+
+  const set = (node, value) => {
+    if (node.textContent !== value) node.textContent = value;
+  };
+  const link = (node, address) => {
+    if (node.getAttribute("href") === address) return;
+    if (address) {
+      node.href = address;
+      node.removeAttribute("aria-disabled");
+    } else {
+      node.removeAttribute("href");
+      node.setAttribute("aria-disabled", "true");
+    }
+  };
+
+  function create(item) {
+    const card = template.content.firstElementChild.cloneNode(true);
+    card.dataset.id = item.id;
+    return card;
+  }
+
+  function picture(card, item) {
+    const wanted = item.photo || item.brand;
+    if (card.dataset.picture === wanted) return;
+    card.dataset.picture = wanted;
+    const box = card.querySelector(".pic");
+    const drawing = () => {
+      const source = document.getElementById("drawing-" + item.brand);
+      box.replaceChildren(document.importNode(source.content, true));
+    };
+    if (!item.photo) return drawing();
+    const photo = new Image();
+    photo.alt = "";
+    photo.onerror = drawing;
+    photo.src = item.photo;
+    box.replaceChildren(photo);
+  }
+
+  function update(card, item) {
+    const off = item.state === "off";
+    const part = name => card.querySelector(`[data-part="${name}"]`);
+    card.className = `card ${item.brand}${item.state === "online" ? "" : " " + item.state}`;
+    picture(card, item);
+    set(part("title"), item.model || item.name);
+    set(part("brand"), item.brandName);
+    set(part("state"), TEXT["state_" + item.state]);
+    set(part("name"), item.name);
+    part("name").hidden = part("name-label").hidden = item.name === item.model;
+    set(part("ip-label"), off ? TEXT.last_address : TEXT.address);
+    set(part("ip"), item.ip);
+    const note = off ? TEXT[item.open ? "off_note" : "off_note_page"]
+      : item.open ? "" : TEXT.manage_note;
+    set(part("note"), note);
+    part("note").hidden = !note;
+    part("open").hidden = !item.open;
+    part("manage").hidden = !item.manage;
+    part("visit").hidden = !item.visit;
+    if (item.open) link(part("open"), off ? null : item.open);
+    if (item.manage) link(part("manage"), item.manage);
+    if (item.visit) link(part("visit"), off ? null : item.visit);
+  }
+
+  function render(items) {
+    const cards = new Map([...list.children].map(card => [card.dataset.id, card]));
+    items.forEach((item, position) => {
+      const card = cards.get(item.id) || create(item);
+      cards.delete(item.id);
+      update(card, item);
+      if (list.children[position] !== card) {
+        list.insertBefore(card, list.children[position] || null);
+      }
+    });
+    cards.forEach(card => card.remove());
+    searching.hidden = items.length > 0;
+    const online = items.filter(item => item.state === "online").length;
+    const waiting = items.some(item => item.state === "wait");
+    let found = (items.length === 1 ? TEXT.found_one : TEXT.found).replace("{n}", items.length);
+    if (!waiting && online < items.length) {
+      found += ", " + TEXT.found_online.replace("{n}", online);
+    }
+    set(count, items.length ? `${found}. ${TEXT.auto_list}` : TEXT.auto_list);
+  }
+
+  async function refresh() {
+    if (document.hidden) return;
+    try {
+      const response = await fetch(LIST_URL, { cache: "no-store" });
+      if (!response.ok) return;
+      const text = await response.text();
+      if (text === last) return;
+      render(JSON.parse(text));
+      last = text;
+    } catch {}
+  }
+
+  // Inside Home Assistant, move its own page instead of loading it again.
+  list.addEventListener("click", event => {
+    const manage = event.target.closest('[data-part="manage"]');
+    if (!manage || window.parent === window) return;
+    event.preventDefault();
+    window.parent.postMessage(
+      { type: "home-assistant/navigate", path: manage.getAttribute("href") },
+      location.origin
+    );
+  });
+
+  render(DATA);
+  document.addEventListener("visibilitychange", refresh);
+  (async () => {
+    for (;;) {
+      await refresh();
+      await new Promise(resolve => setTimeout(resolve, 5000));
+    }
+  })();
+})();

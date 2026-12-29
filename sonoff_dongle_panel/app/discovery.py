@@ -140,7 +140,7 @@ class Registry:
     def listed(self) -> list[Dongle]:
         """Everything worth showing, reachable or not."""
         shown = [d for d in self._dongles.values() if not d.rejected]
-        return sorted(shown, key=lambda d: (d.brand.name, d.name.lower(), d.key))
+        return sorted(shown, key=lambda d: (BRANDS.index(d.brand), d.name.lower(), d.key))
 
     def usable(self) -> list[Dongle]:
         """Dongles whose console can be opened here."""

@@ -34,6 +34,7 @@ LOG = logging.getLogger("panel")
 
 OPTIONS_FILE = Path("/data/options.json")
 RUN_DIR = Path("/tmp/panel")
+IMAGES = Path(__file__).with_name("images")  # optional photos, e.g. dongle-m.webp
 HA_WS_URL = "ws://supervisor/core/websocket"
 PAGE_PORT = 8098
 WEB_PORT = 80
@@ -216,12 +217,15 @@ class Panel:
         self._new_pages: dict[str, None] = {}  # served, not connected yet
         self._left: dict[str, None] = {}  # closed with the button, must not return
         self._takeovers: dict[str, str] = {}  # dongle id -> page allowed to take over
+        self._photos = {p.stem.lower(): p for p in IMAGES.glob("*.webp")}
+        self._checks: set[asyncio.Task] = set()
         self._online: dict[tuple[str, str], tuple[float, bool]] = {}
 
     def application(self) -> web.Application:
         app = web.Application(middlewares=[guard])
         app.router.add_get("/", self.handle_home)
         app.router.add_get("/list", self.handle_list)
+        app.router.add_get("/images/{name}", self.handle_image)
         app.router.add_get("/open", self.handle_open)
         app.router.add_get("/d/{id:[0-9a-f]{12}}/", self.handle_frame)
         app.router.add_get("/d/{id:[0-9a-f]{12}}/console", self.handle_console)
@@ -332,21 +336,44 @@ class Panel:
         lang = pages.language(request.headers.get("Accept-Language", ""))
         return request.headers["X-Ingress-Path"], lang
 
+    async def _items(self, ingress_path: str, patience: float | None) -> list[dict]:
+        """Data for the list. Slow checks go on alone and are shown when ready."""
+        dongles = self.registry.listed()
+        checks = [asyncio.create_task(self._check(d)) for d in dongles]
+        self._checks.update(checks)
+        for check in checks:
+            check.add_done_callback(self._checks.discard)
+        if checks:
+            await asyncio.wait(checks, timeout=patience)
+        states = [c.result() if c.done() else None for c in checks]
+        photos = {
+            model: f"{path.name}?v={path.stat().st_mtime_ns:x}"
+            for model, path in self._photos.items()
+        }
+        return pages.list_items(ingress_path, list(zip(dongles, states)), photos)
+
     async def handle_home(self, request: web.Request) -> web.Response:
         """List of the dongles. It appears at once, then keeps itself updated."""
         ingress_path, lang = self._context(request)
-        known = [
-            (d, self._online.get((d.id, d.ip), (0, None))[1])
-            for d in self.registry.listed()
-        ]
-        return self._html(pages.list_page(lang, ingress_path, known))
+        items = await self._items(ingress_path, 0.7)
+        return self._html(pages.list_page(lang, ingress_path, items))
 
     async def handle_list(self, request: web.Request) -> web.Response:
-        ingress_path, lang = self._context(request)
-        dongles = self.registry.listed()
-        online = await asyncio.gather(*map(self._check, dongles))
-        cards = pages.cards(lang, ingress_path, list(zip(dongles, online)))
-        return self._html(cards)
+        ingress_path, _ = self._context(request)
+        items = await self._items(ingress_path, None)
+        return web.json_response(items, headers={"Cache-Control": "no-store"})
+
+    async def handle_image(self, request: web.Request) -> web.StreamResponse:
+        name = request.match_info["name"]
+        path = next((p for p in self._photos.values() if p.name == name), None)
+        if not path:
+            raise web.HTTPNotFound
+        headers = {
+            "Content-Type": "image/webp",
+            "Cache-Control": "private, max-age=86400",
+            "X-Content-Type-Options": "nosniff",
+        }
+        return web.FileResponse(path, headers=headers)
 
     async def handle_open(self, request: web.Request) -> web.Response:
         """The console's own selector: match its host name to a known dongle."""
