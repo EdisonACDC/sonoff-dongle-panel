@@ -145,6 +145,13 @@ def networks(measures: list[list[dict]]) -> list[dict]:
     return sorted(found, key=lambda n: (-n["signal"], n["channel"], n["name"]))
 
 
+def anonymous(found: list[dict]) -> list[dict]:
+    """Which networks come from the same router, without the address of the router."""
+    numbers: dict[str, int] = {}
+    return [{**n, "routers": {numbers.setdefault(r, len(numbers)) for r in sorted(n["routers"])}}
+            for n in found]
+
+
 def manual_networks(items: list[tuple[int, int]]) -> list[dict]:
     """Networks written by the user: their strength is not known."""
     return [

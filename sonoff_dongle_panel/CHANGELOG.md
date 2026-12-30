@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.4.1
+
+**Italiano**
+
+- **Primo avvio:** l'app legge il registro all'indietro, a blocchi, fino a 24 ore o alla prima riga disponibile. Se viene interrotta, riprende da dove era arrivata
+- **Ultima analisi:** data e risultato restano anche dopo un riavvio, compresi i canali scritti a mano. Delle reti Wi-Fi vicine salva nome, canale e segnale, mai l'indirizzo MAC. Questi dati sono anche nei backup di Home Assistant
+
+**English**
+
+- **First start:** the app reads the log backwards, a part at a time, up to 24 hours or to the first line available. If it is interrupted, it goes on from there
+- **Last analysis:** date and result are still there after a restart, with the channels entered by hand. Of the nearby Wi-Fi networks it saves name, channel and signal, never the MAC address. This data is also in Home Assistant's backups
+
+**Deutsch**
+
+- **Erster Start:** Die App liest das Protokoll abschnittsweise rückwärts, bis zu 24 Stunden oder bis zur ersten verfügbaren Zeile. Wird sie unterbrochen, macht sie dort weiter
+- **Letzte Analyse:** Datum und Ergebnis bleiben auch nach einem Neustart erhalten, auch die von Hand eingegebenen Kanäle. Von den WLAN-Netzen in der Nähe speichert sie Name, Kanal und Signal, nie die MAC-Adresse. Diese Daten sind auch in den Backups von Home Assistant
+
 ## 1.4.0
 
 **Italiano**

@@ -129,8 +129,8 @@ class Instance:
         """As the Supervisor: the last lines, or those from a cursor on. What is lost is lost."""
         lines = self.logs.split("\n") if self.logs else []
         if asked := request.headers.get("Range"):
-            cursor, skip, most = re.fullmatch(r"entries=s=x;i=(\d+):(\d+):(\d+)", asked).groups()
-            start = max(int(cursor) - self.lost, 0) + int(skip)
+            cursor, skip, most = re.fullmatch(r"entries=s=x;i=(\d+):(-?\d+):(\d+)", asked).groups()
+            start = max(max(int(cursor) - self.lost, 0) + int(skip), 0)
             assert int(most) == supervisor.LOG_LINES and not request.query
         else:
             assert request.query == {"lines": str(supervisor.LOG_LINES)}
@@ -1491,6 +1491,129 @@ def test_the_chip_is_asked_or_remembered(monkeypatch, tmp_path):
     answer["text"] = ""
     assert asyncio.run(chip(None, True)) == ("", False)  # asked, without an answer: not detected
     assert radio_page.TEXTS["it"]["chip_later"] == "avvia l'analisi per rilevarlo"
+
+
+def long_log(hours, start=False):
+    """One line a minute, with an error every hour and a half. NOW is the end."""
+    lines = [ok(ago(hours) + timedelta(minutes=n)) for n in range(int(hours * 60) + 1)]
+    for n in range(45, len(lines), 90):
+        lines[n] = ping(f"Luce {n // 90 % 7 + 1}", ago(hours) + timedelta(minutes=n))
+    return lines
+
+
+@pytest.mark.parametrize("hours, level, known", [
+    (40, "yellow", 24), (9.5, "yellow", 9)])  # longer than a day, or shorter: up to its first line
+def test_the_first_reading_goes_back(monkeypatch, tmp_path, hours, level, known):
+    monkeypatch.setattr(supervisor, "LOG_LINES", 200)
+    monkeypatch.setattr(analysis, "MAX_PARTS", 20)
+    house, lines = House(monkeypatch, tmp_path), long_log(hours)
+    one = house.at((NOW, lines))
+    real = [n for n in range(45, len(lines), 90) if hours * 60 - n <= 24 * 60]
+    assert one["errors"]["total"] == len(real) and one["status"]["level"] == level
+    assert not one["errors"]["holes"]
+    kept, = house.app._store.networks.values()
+    begin, end = kept.cover[0]
+    assert len(kept.cover) == 1 and end == radio.epoch(NOW)
+    assert known <= (end - begin) / 3600 < known + 4  # no further than the part with the 24 hours
+    moments = [e[0] for e in kept.events]
+    assert moments == sorted(set(moments))  # none twice, in order
+    assert all(h["missing"] is False for h in one["errors"]["hours"][-9:])
+    # Only once: the next readings, also after a restart, only read the new lines.
+    house.instance.sent.clear()
+    assert house.at((NOW, []))["errors"]["total"] == len(real)
+    assert house.instance.sent == [5]
+
+
+def test_going_back_is_resumed(monkeypatch, tmp_path):
+    monkeypatch.setattr(supervisor, "LOG_LINES", 200)
+    monkeypatch.setattr(analysis, "MAX_PARTS", 2)  # then the app is closed
+    house = House(monkeypatch, tmp_path)
+    assert house.at((NOW, long_log(40)))["status"]["say"][-1][0] == "w_collect"
+    kept, = json.loads((tmp_path / history.FILE_NAME).read_text("utf-8"))["networks"].values()
+    assert len(kept["cover"]) == 1 and 9 < (kept["cover"][0][1] - kept["cover"][0][0]) / 3600 < 11
+    for minutes in (10, 20, 30):
+        one = house.at((NOW + timedelta(minutes=minutes), [ok(NOW + timedelta(minutes=minutes))]))
+    assert one["errors"]["total"] == 16 and not one["errors"]["holes"] and one["errors"]["settled"]
+    # What was not yet read is already overwritten: it stops there, and never says 24 hours.
+    lost = House(monkeypatch, tmp_path / "x")
+    (tmp_path / "x").mkdir()
+    lost.at((NOW, long_log(40)))
+    lost.forget(2300)
+    one = lost.at((NOW + timedelta(minutes=10), [ok(NOW + timedelta(minutes=10))]))
+    assert not one["errors"]["settled"] and one["errors"]["total"] == 7
+    assert lost.app._store.logs[Z2M["slug"]]["back"] is None
+
+
+def test_going_back_keeps_firmware_and_holes(monkeypatch, tmp_path):
+    monkeypatch.setattr(supervisor, "LOG_LINES", 100)
+    monkeypatch.setattr(analysis, "MAX_PARTS", 20)
+    house = House(monkeypatch, tmp_path)
+    house.at((ago(20), [ok(ago(21)), ping("Luce 1", ago(20.5))]))
+    house.instance.cursors = True
+    house.app._store.logs.clear()  # the place reached is lost, the old lines are still there
+    house.app._store.save(radio.epoch(ago(20)))
+    one = house.at((NOW, [ok(ago(20) + timedelta(minutes=n)) for n in range(1, 1201)]))
+    assert one["errors"]["total"] == 1 and not one["errors"]["holes"]
+    kept, = house.app._store.networks.values()
+    assert len(kept.cover) == 1 and round((kept.cover[0][1] - kept.cover[0][0]) / 3600) == 21
+    # The start is in a part of the log, the new firmware in the next one.
+    now, one = radio.epoch(NOW), history.History()
+    one.add(read(ok(ago(1)), ok(NOW)), now, False)
+    one.firmware = "new"
+    back = {"from": radio.epoch(ago(1)), "fw": ["new", radio.epoch(ago(1)) + 5]}
+    start = f"[{ago(1.01):%Y-%m-%d %H:%M:%S}] info: \tz2m: Starting Zigbee2MQTT version 2.7.0 (commit #x)"
+    coordinator = (f"[{ago(3):%Y-%m-%d %H:%M:%S}] info: \tz2m: Coordinator firmware version: "
+                   '\'{"meta":{"revision":20230507},"type":"ZStack3x0"}\'')
+    assert one.add_before(read(ok(ago(4)), coordinator, start), now, back)
+    assert [e[1] for e in one.events] == ["firmware"] and one.cover == [[radio.epoch(ago(4)), now]]
+
+
+def test_the_last_analysis_after_a_restart(monkeypatch, tmp_path):
+    points = [ap("Casa", 6, 90), ap("Casa", 11, 40, "aa:bb:cc:00:00:02"), ap("", 1, 55, "12:34:56:78:9a:bc")]
+    instance = Instance(points=points, topics=bridge(channel=17, rates={1: 0.5, 2: 0.1}),
+                        logs="\n".join([ok(ago(30)), ping("Luce 1", ago(2)), ok(NOW)]))
+    monkeypatch.setattr(analysis, "clock", lambda: NOW)
+
+    async def scenario(start):
+        async with running(instance, tmp_path) as (app, session, url):
+            if start:
+                async with session.post(url + "/radio/start", headers=WRITE) as answer:
+                    assert answer.status == 200
+                await until(lambda: not app.analysis._step, 20)
+                # Saved as soon as it ends, before the user writes anything.
+                assert history.Store(tmp_path).last["finished"] == radio.epoch(NOW)
+                async with session.post(url + "/radio/manual", headers=WRITE, json={
+                        "channels": {"thread": 25}, "networks": [{"channel": 3, "width": None}]}) as answer:
+                    assert answer.status == 200
+            else:
+                await app.analysis._look()
+            async with session.get(url + "/radio/data", headers=ADMIN) as answer:
+                return await answer.json()
+
+    before = asyncio.run(scenario(True))
+    assert before["finished"] == radio.epoch(NOW) and before["wifi"]["measured"] == 5
+    monkeypatch.setattr(analysis, "clock", lambda: NOW + timedelta(seconds=1))
+    scans = instance.scans
+    after = asyncio.run(scenario(False))
+    assert instance.scans == scans  # remembered, not measured again
+    for part in ("finished", "wifi", "own", "thread_channel", "antennas"):
+        assert after[part] == before[part]
+    for part in ("diagnosis", "suspect", "talk"):
+        assert after["radios"][0][part] == before["radios"][0][part]
+    file = tmp_path / history.FILE_NAME
+    text = file.read_text("utf-8")
+    for address in ("aa:bb", "a:bb:cc:00:00", "12:34:56", "2:34:56"):
+        assert address not in text  # the names of the networks, never their addresses
+    # A broken analysis does not lose the errors; the file of 1.4.0 has none.
+    data = json.loads(text)
+    for last in ({**data["last"], "measured": 99}, {**data["last"], "networks": [1]}, [], None):
+        file.write_text(json.dumps({**data, "last": last}), "utf-8")
+        store = history.Store(tmp_path)
+        assert store.last == {} and len(store.networks) == 1
+    del data["last"], data["talk"]
+    file.write_text(json.dumps(data), "utf-8")
+    after = asyncio.run(scenario(False))
+    assert after["finished"] == 0 and after["radios"][0]["errors"]["total"] == 1
 
 
 def test_only_places_given_by_the_supervisor():

@@ -47,6 +47,7 @@ class Tail:
     def __init__(self, tips: list[str]) -> None:
         self._wanted = deque(tips)
         self._window: deque[str] = deque(maxlen=max(len(tips), 1))
+        self.heads: list[str] = []  # the first lines, to join what comes before them
         self.tips: deque[str] = deque(maxlen=TIPS)
         self.count = 0
         self.found = False
@@ -56,6 +57,8 @@ class Tail:
         new, mark = self.found, digest(line)
         self.count += 1
         self.tips.append(mark)
+        if len(self.heads) < TIPS:
+            self.heads.append(mark)
         if not new and self._wanted:
             self._window.append(mark)
             self.found = self._window == self._wanted
@@ -106,10 +109,7 @@ class History:
                 self._start(when)
             elif kind[:3] == "fw:":
                 if self.firmware and self.firmware != kind[3:]:
-                    for event in reversed(self.events):
-                        if event[1] in STARTS:
-                            event[1] = "firmware"
-                            break
+                    self._changed(when)
                 self.firmware = kind[3:]
             else:
                 self._put(when, kind, name)
@@ -125,6 +125,49 @@ class History:
         # The log and Zigbee2MQTT itself may both tell the same start.
         if not any(e[1] in STARTS and abs(e[0] - when) < 600 for e in self.events[-2000:]):
             self.events.append([when, "start", "", 1])
+
+    def add_before(self, reader: radio.LogReader, now: float, back: dict) -> bool:
+        """Add an older part of the log. back: where the period that it completes begins, and the
+        first firmware found in it. False if there is nothing more to look for."""
+        index = next((i for i, c in enumerate(self.cover) if abs(c[0] - back["from"]) < 2), None)
+        first, last, events = reader.moments(back["from"])
+        if index is None or first is None or reader.undated or first > back["from"]:
+            return False
+        known = self.cover[index - 1][1] if index else 0  # what is older was already counted
+        old = History()
+        for when, kind, name in events:
+            if when <= known:
+                continue
+            if kind == "start":
+                old._start(when)
+            elif kind[:3] == "fw:":
+                if old.firmware and old.firmware != kind[3:]:
+                    old._changed(when)
+                old.firmware = kind[3:]
+                back["old"] = back.get("old") or [old.firmware, when]
+            else:
+                old._put(when, kind, name)
+        starts = [e[0] for e in self.events if e[1] in STARTS]
+        self.events = sorted(
+            [e for e in old.events if e[1] not in STARTS or all(abs(e[0] - s) >= 600 for s in starts)]
+            + self.events, key=lambda e: e[0])
+        if old.firmware and back["fw"] and old.firmware != back["fw"][0]:
+            self._changed(back["fw"][1])
+        back["fw"] = back.pop("old", None) or back["fw"]
+        self.firmware = self.firmware or old.firmware
+        if first <= known:  # the hole is closed
+            self.cover[index - 1][1] = self.cover.pop(index)[1]
+        else:
+            self.cover[index][0] = back["from"] = first
+        self.trim(now)
+        return first > max(known, now - radio.YELLOW_WINDOW.total_seconds())
+
+    def _changed(self, when: float) -> None:
+        """The last start before this moment brought another firmware."""
+        for event in reversed(self.events):
+            if event[1] in STARTS and event[0] <= when:
+                event[1] = "firmware"
+                break
 
     def add_zha(self, entries: list[dict], devices: radio.Devices, now: float, joined: bool) -> None:
         """Home Assistant joins the repeated errors: only the new repetitions are added."""
@@ -274,6 +317,8 @@ class Store:
         self.networks: dict[str, History] = {}
         self.logs: dict[str, dict] = {}  # app -> cursor, count, tips, networks
         self.chips: dict[str, list[dict]] = {}  # dongle -> chip and firmware of its radios
+        self.last: dict = {}  # the last analysis: when, and the Wi-Fi networks without their address
+        self.talk: dict[str, list] = {}  # network -> messages of each device, in how many seconds
         if self._file:
             self._load()
 
@@ -294,6 +339,35 @@ class Store:
             LOG.warning("The collected errors cannot be read, starting again (%s)", type(err).__name__)
             return
         self.networks, self.logs, self.chips = networks, logs, chips
+        try:  # missing in the files of 1.4.0; if they are broken, the errors are still good
+            self.last = self._analysis(data["last"]) if data.get("last") else {}
+            self.talk = {str(k): [{str(n)[:100]: _time(c) for n, c in counts.items()}, _time(seconds)]
+                         for k, (counts, seconds) in data.get("talk", {}).items()}
+        except (ValueError, KeyError, TypeError, AttributeError) as err:
+            LOG.warning("The last analysis cannot be read (%s)", type(err).__name__)
+
+    @staticmethod
+    def _analysis(data: dict) -> dict:
+        def number(value, low: int, high: int) -> int:
+            if type(value) is not int or not low <= value <= high:
+                raise ValueError
+            return value
+
+        measured = number(data["measured"], 0, radio.MEASURES)
+        return {
+            "finished": _time(data["finished"]), "why": str(data["why"])[:20], "measured": measured,
+            "asked": [str(d) for d in data["asked"]],
+            "networks": [
+                {"name": str(n["name"])[:100], "channel": number(n["channel"], 1, 200), "width": None,
+                 "signal": number(n["signal"], 0, 100), "seen": number(n["seen"], 1, measured),
+                 "values": [number(v, 0, 100) for v in n["values"]],
+                 "routers": {number(r, 0, 10**6) for r in n["routers"]}}
+                for n in data["networks"]
+            ],
+            "channels": {str(k): number(c, 11, 26) for k, c in data["channels"].items()},
+            "manual": [(number(c, 1, 14), None if w is None else number(w, 20, 40))
+                       for c, w in data["manual"]],
+        }
 
     @staticmethod
     def _place(data: dict) -> dict:
@@ -301,15 +375,26 @@ class Store:
         if type(count) is not int or cursor and not supervisor.CURSOR_RE.fullmatch(cursor):
             raise ValueError
         return {"cursor": cursor, "count": count, "tips": [str(t)[:16] for t in data["tips"]][-TIPS:],
-                "networks": [str(n) for n in data["networks"]]}
+                "networks": [str(n) for n in data["networks"]], "back": Store._back(data.get("back"))}
+
+    @staticmethod
+    def _back(data: dict | None) -> dict | None:
+        if not data:
+            return None
+        if not supervisor.CURSOR_RE.fullmatch(data["cursor"]):
+            raise ValueError
+        return {"cursor": data["cursor"], "heads": [str(t)[:16] for t in data["heads"]][:TIPS],
+                "networks": {str(k): {"from": _time(n["from"]),
+                                      "fw": [str(n["fw"][0])[:32], _time(n["fw"][1])] if n["fw"] else None}
+                             for k, n in data["networks"].items()}}
 
     def network(self, name: str) -> History:
         return self.networks.setdefault(name, History())
 
     def _text(self) -> bytes:
         data = {"version": VERSION, "networks": {k: h.dump() for k, h in self.networks.items()},
-                "logs": self.logs, "chips": self.chips}
-        return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+                "logs": self.logs, "chips": self.chips, "last": self.last, "talk": self.talk}
+        return json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=sorted).encode()
 
     def save(self, now: float) -> None:
         """Written whole and then put in place: a power cut never leaves half a file."""

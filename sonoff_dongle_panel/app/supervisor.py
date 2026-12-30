@@ -40,6 +40,7 @@ ZHA_LOGGERS = ("homeassistant.components.zha", "zha", "zigpy", "zigpy_znp", "bel
 CHIP_RE = re.compile(r"\b(?:CC\d{4}[A-Z0-9]*|EFR32[A-Z0-9]+)\b")
 CURSOR_RE = re.compile(r"[A-Za-z0-9=;]{1,400}")
 LOG_LINES = 20_000
+OVERLAP = 10  # lines read twice, to join a part of the log with the one before it
 MAX_LINE = 4_000
 CALL_SECONDS = 40  # a Wi-Fi scan alone takes at least 5
 LOG_SECONDS = 60
@@ -115,7 +116,7 @@ class Reader:
         logs = call == "logs"
         extra = {}
         if logs and after:
-            # From a line already read, given by the Supervisor itself, a few thousand more.
+            # From a line already read, given by the Supervisor itself: what follows, or before it.
             if not CURSOR_RE.fullmatch(after[0]):
                 raise NotAllowed(call)
             extra["Range"] = f"entries={after[0]}:{int(after[1])}:{LOG_LINES}"
@@ -188,7 +189,8 @@ class Reader:
     async def log(self, slug: str, feed, after: tuple[str, int] | None = None) -> str:
         """Pass the latest lines of a Zigbee2MQTT app to feed(), one at a time.
 
-        after: (cursor, lines to skip), to read only what follows. Returns the cursor of
+        after: (cursor, lines to skip), to read only what follows; if negative, how many
+        lines before the cursor to start from. Returns the cursor of
         the first line passed, also if the reading stops halfway, or "". Nothing is kept: the lines may
         contain anything.
         """

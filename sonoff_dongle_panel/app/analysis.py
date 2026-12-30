@@ -2,8 +2,8 @@
 
 It never stops Zigbee and changes nothing. When the user starts it, it asks SMLIGHT dongles
 only for the name of their chip. By itself it reads again the errors now and then, to know
-the state of the network over a whole day. If a part is missing or refused, the others still work. Only the errors of the last days and
-the chips are saved, in the folder of the app. Nothing is sent.
+the state of the network over a whole day. If a part is missing or refused, the others still work. Only the errors of the last days,
+the chips and the last analysis are saved, in the folder of the app. Nothing is sent.
 """
 
 import asyncio
@@ -13,7 +13,7 @@ import logging
 import platform
 import re
 import time
-from collections import Counter
+from collections import Counter, deque
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -58,6 +58,7 @@ class Reading:
     problem: str = ""
     full: bool = False  # as many lines as one answer can have
     place: dict = field(default_factory=dict)  # where to start next time
+    heads: list = field(default_factory=list)  # its first lines, if older ones may exist
 
 
 class Analysis:
@@ -67,11 +68,12 @@ class Analysis:
         self._reader, self._registry, self._read_chips = reader, registry, read_chips
         self._store = history.Store(folder)
         self._chips = self._store.chips  # dongle id -> chip and firmware of its radios
-        self._asked: set[str] = set()  # dongles already asked for their chip
+        last = self._store.last  # what was found before the app restarted
+        self._asked: set[str] = set(last.get("asked", ()))  # dongles already asked for their chip
         self._task: asyncio.Task | None = None
         self._step, self._done = "", 0
         self._detected = float("-inf")
-        self._finished = 0.0  # when the last complete analysis ended
+        self._finished = last.get("finished", 0.0)  # when the last complete analysis ended
         self._home: dict | None = None
         self._home_why = "wait"
         self._cards: list[str] = []
@@ -79,14 +81,15 @@ class Analysis:
         self._apps: list[dict] = []
         self._apps_why = "wait"
         self._logs: dict[str, dict] = {}  # radio id -> errors, rates or why not
-        self._talk: dict[str, tuple[Counter, float]] = {}  # radio id -> messages and seconds
+        self._talk = self._store.talk  # radio id -> messages and seconds
         self._read = float("-inf")  # when the logs were last read
         self._quiet = False  # the work going on was not asked by the user
         self._watcher: asyncio.Task | None = None
-        self._measures: list[list[dict]] = []
-        self._scan_why = ""
-        self._channels: dict[str, int] = {}  # written by the user
-        self._networks: list[tuple[int, int | None]] = []  # written by the user
+        self._found: list[dict] = last.get("networks", [])  # the Wi-Fi networks measured
+        self._measured = last.get("measured", 0)  # how many times
+        self._scan_why = last.get("why", "")
+        self._channels: dict[str, int] = last.get("channels", {})  # written by the user
+        self._networks: list[tuple[int, int | None]] = last.get("manual", [])  # written by the user
 
     # ------------------------------------------------------------------- requests
 
@@ -154,6 +157,7 @@ class Analysis:
         except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
             raise web.HTTPBadRequest from None
         self._channels, self._networks = dict(channels), items
+        self._remember()
         return web.json_response(self.view(), headers={"Cache-Control": "no-store"})
 
     # ----------------------------------------------------------------------- work
@@ -229,7 +233,17 @@ class Analysis:
         self._step = "logs"
         await asyncio.gather(self._read_logs(), self._ask_chips())
         await self._scan()
-        self._finished = time.time()
+        self._finished = radio.epoch(clock())
+        self._remember()
+
+    def _remember(self) -> None:
+        """Save the last analysis: it is still there after a restart."""
+        self._store.last = {
+            "finished": self._finished, "why": self._scan_why, "measured": self._measured,
+            "networks": self._found, "asked": sorted(self._asked),
+            "channels": self._channels, "manual": self._networks,
+        }
+        self._store.save(radio.epoch(clock()))
 
     async def _ask_chips(self) -> None:
         dongles = [d for d in self._registry.usable() if d.brand is SMLIGHT and d.present]
@@ -287,6 +301,8 @@ class Analysis:
             new if tail.found or follow else whole, tail.found, problem,
             follow and tail.count >= supervisor.LOG_LINES,
             {"cursor": cursor, "count": tail.count, "tips": list(tail.tips)} if tail.count else {},
+            # Fewer lines than asked: the log has no older ones.
+            tail.heads if cursor and tail.count >= supervisor.LOG_LINES - supervisor.OVERLAP else [],
         )
 
     async def _follow(self, slug: str, make, place: dict) -> Reading:
@@ -304,11 +320,50 @@ class Analysis:
                 return found
         return await self._part(slug, make, place, False)
 
+    async def _read_back(self, slug: str, make) -> None:
+        """The first time, look further back: a part at a time, up to 24 hours or to the first line.
+
+        Each part is saved at once: if something stops the reading, it goes on from there.
+        """
+        for _ in range(MAX_PARTS):
+            place = self._store.logs.get(slug, {})
+            if not (back := place.get("back")):
+                return
+            tail, readers, older = history.Tail(back["heads"]), make(), 0
+            waiting: deque[str] = deque()  # the lines that may be the first ones already read
+
+            def feed(line: str) -> None:
+                nonlocal older
+                if tail.feed(line) or tail.found:
+                    return
+                waiting.append(line)
+                if len(waiting) >= len(back["heads"]):
+                    older += 1
+                    line = waiting.popleft()
+                    for name in back["networks"]:
+                        readers[name].feed(line)
+
+            try:
+                cursor = await self._reader.log(
+                    slug, feed, (back["cursor"], supervisor.OVERLAP - supervisor.LOG_LINES))
+            except (supervisor.Refused, supervisor.Unavailable):
+                return  # again at the next reading
+            now, more = radio.epoch(clock()), {}
+            if tail.found and older:
+                for name, one in back["networks"].items():
+                    if name in readers and self._store.network(name).add_before(readers[name], now, one):
+                        more[name] = one
+            full = older >= supervisor.LOG_LINES - 2 * supervisor.OVERLAP
+            place["back"] = ({"cursor": cursor, "heads": tail.heads, "networks": more}
+                             if more and full and cursor else None)
+            self._store.save(now)
+
     async def _read_logs(self) -> None:
         bridges, apps = self._bridges(), self._z2m_apps()
         results: dict[str, dict] = {}
         candidates: dict[str, list[tuple[radio.LogReader, Reading, str]]] = {}
         why = self._apps_why or ("" if apps else "no_app")
+        makers = {}
         places = self._store.logs
         known = {name for place in places.values() for name in place["networks"]}
         silent = set()  # apps whose log could not be read at all: the place stays good
@@ -319,6 +374,7 @@ class Analysis:
                 return {r["id"]: radio.LogReader(radio.Devices(r["devices"]), r["base"])
                         for r in targets}
 
+            makers[slug] = make
             # For a network never read before, the lines already passed are needed too.
             place = places.get(slug, {}) if all(r["id"] in known for r in targets) else {}
             reading = await self._follow(slug, make, place)
@@ -336,6 +392,7 @@ class Analysis:
                     candidates.setdefault(name, []).append((one, reading, slug))
         # From here on nothing waits: what was read and where it ended are saved together.
         now, read = radio.epoch(clock()), {}
+        back: dict[str, dict] = {}  # app -> networks whose older lines may still be in the log
         for target in bridges or [self._app_radio(a) for a in apps]:
             name, found = target["id"], candidates.get(target["id"], [])
             if len(found) != 1:
@@ -353,22 +410,32 @@ class Analysis:
             one.add(reader, now, reading.joined, complete, target["started"])
             if target["level"] == "error" or reader.undated:
                 one.restart(now)
+            elif not reading.joined and reading.heads:
+                begin, _, events = reader.moments(now)
+                if one.cover[-1][0] == begin > now - radio.YELLOW_WINDOW.total_seconds():
+                    firmware = next(([k[3:], t] for t, k, _ in events if k[:3] == "fw:"), None)
+                    back.setdefault(slug, {})[name] = {"from": begin, "fw": firmware}
             read.setdefault(slug, (reading, []))[1].append(name)
             results[name] = {"why": "", "cut": reading.problem, "undated": reader.undated,
                              "rates": self._rates(name, reader)}
         for app in apps:
             if app["slug"] in read:
                 reading, names = read[app["slug"]]
-                places[app["slug"]] = {**reading.place, "networks": names}
+                older = places.get(app["slug"], {}).get("back") if reading.joined else None
+                if found := back.get(app["slug"]):
+                    older = {"cursor": reading.place["cursor"], "heads": reading.heads, "networks": found}
+                places[app["slug"]] = {**reading.place, "networks": names, "back": older}
             elif app["slug"] not in silent:  # what was not understood is not covered: next time, from the beginning
                 places.pop(app["slug"], None)
         self._logs, self._read = results, time.monotonic()
         self._store.save(now)
+        for slug, make in makers.items():
+            await self._read_back(slug, make)
 
     def _rates(self, name: str, reader: radio.LogReader) -> dict[str, float]:
         """Messages per second, added up over the readings."""
-        counts, seconds = self._talk.get(name, (Counter(), 0.0))
-        counts, seconds = counts + reader.published, seconds + reader.seconds
+        counts, seconds = self._talk.get(name, ({}, 0.0))
+        counts, seconds = Counter(counts) + reader.published, seconds + reader.seconds
         if seconds > TALK_SECONDS:
             counts, seconds = Counter({k: n / 2 for k, n in counts.items()}), seconds / 2
         self._talk[name] = counts, seconds
@@ -393,7 +460,8 @@ class Analysis:
             self._done += 1
             if self._done < radio.MEASURES:
                 await asyncio.sleep(PAUSE_SECONDS)
-        self._measures, self._scan_why = measures, "" if measures else why
+        self._found = radio.anonymous(radio.networks(measures))
+        self._measured, self._scan_why = len(measures), "" if measures else why
 
     # --------------------------------------------------------------------- results
 
@@ -595,9 +663,8 @@ class Analysis:
     def view(self) -> dict:
         """Everything the page shows. No secret, no hardware address of the networks."""
         radios = self._radios()
-        scanned = radio.networks(self._measures)
-        if self._measures:
-            networks, source = scanned, "scan"
+        if self._measured:
+            networks, source = self._found, "scan"
         elif self._networks:
             networks, source = radio.manual_networks(self._networks), "manual"
         else:
@@ -633,7 +700,7 @@ class Analysis:
                     "errors": self._coloured(result["errors"], self._failures(item), now),
                     "status": self._status(item, len(radios) == 1, now),
                     "diagnosis": radio.diagnose(
-                        channel, networks, len(self._measures), result["errors"], result["talk"],
+                        channel, networks, self._measured, result["errors"], result["talk"],
                         taken, len(unreachable),
                     ),
                 }
@@ -657,7 +724,7 @@ class Analysis:
             "ask_thread": not (self._home or {}).get("thread"),
             "thread_channel": self._channels.get("thread"),
             "wifi": {
-                "source": source, "measured": len(self._measures), "why": self._scan_why,
+                "source": source, "measured": self._measured, "why": self._scan_why,
                 "networks": [
                     {k: n[k] for k in ("name", "channel", "width", "signal", "seen")}
                     for n in networks or []

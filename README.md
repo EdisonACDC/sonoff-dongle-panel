@@ -123,7 +123,8 @@ non cambia niente. Alle antenne SMLIGHT chiede solo il nome del chip. Funziona c
 
 - **Stato a colori**: in cima un riquadro per ogni rete, rosso, giallo, verde o grigio, con cosa succede e
   cosa fare. Lo stesso colore è su ogni antenna dell'elenco. Ogni 10 minuti l'app legge le righe nuove
-  del registro e conserva gli errori per 7 giorni. Se mancano dei dati lo dice, e non mostra mai il verde.
+  del registro e conserva gli errori per 7 giorni. La prima volta legge il registro all'indietro, fino a 24
+  ore o alla prima riga disponibile. Se mancano dei dati lo dice, e non mostra mai il verde.
 - **Cosa posso analizzare qui** dice cosa è disponibile nel tuo Home Assistant e perché manca il resto.
 - **Reti Wi-Fi a 2,4 GHz**: 5 misure con la scheda Wi-Fi di Home Assistant, anche se non è collegata.
   Senza scheda puoi scrivere canale e larghezza a mano.
@@ -163,8 +164,9 @@ con SLZB-06, SLZB-MR3 e SONOFF Dongle-M. Con gli altri tipi di chip la pagina se
   indirizzo è bloccato, e un test lo controlla. La pagina non può passare indirizzi. Senza il
   permesso il resto dell'app funziona lo stesso.
 - **Analisi radio:** solo per gli amministratori. In `/data` l'app salva per 7 giorni solo ora, rete,
-  dispositivo e tipo di ogni errore, più il punto raggiunto nel registro e il chip delle antenne. Questi
-  dati finiscono anche nei backup di Home Assistant. Il resto rimane in memoria. Password e chiave di rete Zigbee vengono scartate appena lette. Reti,
+  dispositivo e tipo di ogni errore. Salva anche il punto raggiunto nel registro, il chip delle antenne,
+  quanto trasmette ogni dispositivo e l'ultima analisi: data, nomi, canali e segnale delle reti Wi-Fi vicine
+  (senza MAC) e i canali scritti a mano. Questi dati finiscono anche nei backup di Home Assistant. Il resto rimane in memoria. Password e chiave di rete Zigbee vengono scartate appena lette. Reti,
   MAC e registri non escono da Home Assistant.
 - **`app_config`:** l'app può scrivere nella propria cartella di configurazione, solo per codice istanza,
   codice ricevuto e orari del messaggio. Non vede quelle delle altre app.
@@ -331,7 +333,8 @@ Zigbee or change anything. It asks SMLIGHT dongles only for the name of their ch
 
 - **State in colours**: at the top a box for each network, red, yellow, green or grey, with what happens
   and what to do. The same colour is on each dongle of the list. Every 10 minutes the app reads the new
-  lines of the log and keeps the errors for 7 days. If data is missing it says so, and never shows green.
+  lines of the log and keeps the errors for 7 days. The first time it reads the log backwards, up to 24
+  hours or to the first line available. If data is missing it says so, and never shows green.
 - **What I can analyse here** tells what is available in your Home Assistant and why the rest is missing.
 - **2.4 GHz Wi-Fi networks**: 5 measures with Home Assistant's Wi-Fi card, even if it is not connected.
   Without a card you can enter channel and width by hand.
@@ -372,8 +375,9 @@ untested.
   is blocked, and a test checks it. The page cannot pass addresses. Without the permission the
   rest of the app still works.
 - **Radio analysis:** administrators only. In `/data` the app saves for 7 days only the time, network, device
-  and kind of each error, plus the point reached in the log and the chip of the dongles. This data is also
-  in Home Assistant's backups. The rest stays in memory. Passwords and the Zigbee network key are dropped as soon as they are read. Networks, MAC
+  and kind of each error. It also saves the point reached in the log, the chip of the dongles, how much each
+  device transmits and the last analysis: date, names, channels and signal of the nearby Wi-Fi networks
+  (without MAC addresses) and the channels entered by hand. This data is also in Home Assistant's backups. The rest stays in memory. Passwords and the Zigbee network key are dropped as soon as they are read. Networks, MAC
   addresses and logs never leave Home Assistant.
 - **`app_config`:** the app can write to its own configuration folder, only for the instance code, the
   code you received and the times of the message. It cannot see those of other apps.
@@ -443,7 +447,10 @@ andere Apps zu verwalten, aber diese App **liest nur**, nach einer festen Liste:
 ZHA sowie Namen und Kanal der Thread-Netze (nicht die Schlüssel), den Zustand von ZHA und die nicht
 erreichbaren Geräte. Für den Zustand in Farben liest sie alle
 10 Minuten die neuen Zeilen des Protokolls. In `/data` speichert sie höchstens 7 Tage lang nur Zeit, Netz,
-Gerät und Art des Fehlers, dazu die Stelle im Protokoll und den Chip der Dongles. Diese Daten sind auch in
+Gerät und Art des Fehlers. Beim ersten Mal liest sie das Protokoll rückwärts, bis zu 24 Stunden oder bis zur
+ersten verfügbaren Zeile. Sie speichert auch die Stelle im Protokoll, den Chip der Dongles, wie viel jedes Gerät
+sendet und die letzte Analyse: Datum, Namen, Kanäle und Signal der WLAN-Netze in der Nähe (ohne MAC-Adressen)
+und die von Hand eingegebenen Kanäle. Diese Daten sind auch in
 den Backups von Home Assistant. Alle anderen Adressen sind gesperrt, und ein Test prüft das. Die Seite ist nur für Administratoren
 und kann keine Adressen übergeben. Passwörter und der Zigbee-Netzwerkschlüssel werden sofort nach dem
 Lesen verworfen. Netze, MAC-Adressen und Protokolle verlassen Home Assistant nicht. Ohne die
