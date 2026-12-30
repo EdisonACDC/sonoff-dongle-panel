@@ -10,6 +10,8 @@ from discovery import Dongle
 
 TEXTS = {
     "it": {
+        "radio": "Analisi radio",
+        "radio_text": "Cerca cosa disturba la rete Zigbee, senza fermarla.",
         "manage_note": "Riavvio e aggiornamenti si trovano anche in Home Assistant.",
         "unsupported_smlight": "Versione non supportata",
         "unsupported_smlight_text": "Questa console non è una versione 3.4 riconosciuta,"
@@ -122,6 +124,8 @@ TEXTS = {
         "retry": "Riprova",
     },
     "en": {
+        "radio": "Radio analysis",
+        "radio_text": "Finds what disturbs the Zigbee network, without stopping it.",
         "manage_note": "Restart and updates are also in Home Assistant.",
         "unsupported_smlight": "Version not supported",
         "unsupported_smlight_text": "This console is not a recognised 3.4 version, so it is"
@@ -231,6 +235,8 @@ TEXTS = {
         "retry": "Retry",
     },
     "de": {
+        "radio": "Funkanalyse",
+        "radio_text": "Findet, was das Zigbee-Netz stört, ohne es anzuhalten.",
         "manage_note": "Neustart und Updates findest du auch in Home Assistant.",
         "unsupported_smlight": "Version nicht unterstützt",
         "unsupported_smlight_text": "Diese Konsole ist keine erkannte Version 3.4 und wird"
@@ -629,7 +635,8 @@ def list_page(lang: str, ingress_path: str, items: list[dict], donated: bool = F
 <p>{text["donate_text"]}</p></div><div class="act"><a class="btn" href="{KOFI}" target="_blank"
  rel="noopener noreferrer">{text["donate_button"]}</a>
 <a class="btn alt" href="{ingress_path}/donation">{text["donated"]}</a></div></section>
-<div class="found"><h2>{text["list"]}</h2><p id="count" role="status"></p></div>
+<div class="found"><div><h2>{text["list"]}</h2><p id="count" role="status"></p></div>
+<a class="btn alt" href="{ingress_path}/radio" title="{text["radio_text"]}">{text["radio"]}</a></div>
 <ul class="list" id="list"></ul>
 <section class="card sonoff" id="searching" hidden>
 <div class="pic" aria-hidden="true">{PICTURES["sonoff"]}</div>

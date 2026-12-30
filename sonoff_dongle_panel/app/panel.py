@@ -1,6 +1,7 @@
 """Remote Dongle Mirror: lists network Zigbee dongles and mirrors their console.
 
-- Home Assistant is used for one thing only: `zeroconf/subscribe_discovery`.
+- Home Assistant finds the dongles, with `zeroconf/subscribe_discovery`. The radio analysis
+  reads from it and from the Supervisor, only through supervisor.py.
 - nginx is the only listener reachable from outside the container.
 - Only GET / and the console's own WebSocket ever reach a SONOFF dongle's web port.
 - SMLIGHT dongles only receive what their open console asks, see smlight.py.
@@ -24,12 +25,14 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 
+import analysis
 import discovery
 import donation
 import pages
 import relay
 import smlight
 import sonoff
+import supervisor
 from discovery import Dongle, Registry, follow_discovery
 
 LOG = logging.getLogger("panel")
@@ -154,7 +157,7 @@ http {{
       proxy_set_header X-Remote-User-Id $http_x_remote_user_id;
       proxy_read_timeout 40s;
     }}
-    # The donation page: the only one of the app that receives data.
+    # The donation page.
     location ~ "^/donation(/wait)?$" {{
       limit_except GET POST {{ deny all; }}
       client_max_body_size 8k;
@@ -166,6 +169,20 @@ http {{
       proxy_set_header Content-Type $http_content_type;
       proxy_set_header Sec-Fetch-Site $http_sec_fetch_site;
       proxy_set_header X-Panel-Donation $http_x_panel_donation;
+      proxy_set_header X-Ingress-Path $http_x_ingress_path;
+      proxy_set_header X-Remote-User-Groups $http_x_remote_user_groups;
+    }}
+    # The radio analysis: a start without parameters, and channel numbers.
+    location ~ "^/radio/(start|manual)$" {{
+      limit_except POST {{ deny all; }}
+      client_max_body_size 8k;
+      proxy_pass http://127.0.0.1:{page_port};
+      proxy_http_version 1.1;
+      proxy_pass_request_headers off;
+      proxy_set_header Connection "";
+      proxy_set_header Content-Type $http_content_type;
+      proxy_set_header Sec-Fetch-Site $http_sec_fetch_site;
+      proxy_set_header X-Panel-Radio $http_x_panel_radio;
       proxy_set_header X-Ingress-Path $http_x_ingress_path;
       proxy_set_header X-Remote-User-Groups $http_x_remote_user_groups;
     }}
@@ -257,11 +274,13 @@ class Panel:
         options: Options,
         session: aiohttp.ClientSession,
         keeper: donation.Keeper,
+        reader: supervisor.Reader | None = None,
     ) -> None:
         self.options = options
         self.session = session
         self.registry = Registry(MIRRORS)
         self.keeper = keeper
+        self.analysis = analysis.Analysis(reader, self.registry) if reader else None
         self.smlight = smlight.Mirror()
         self.smlight.on_end = self._note_end
         self._calm_at = 0.0  # as calm_at(), for the consoles already closed
@@ -295,6 +314,8 @@ class Panel:
         app.router.add_get("/d/{id:[0-9a-f]{12}}/api/ws", self.handle_websocket)
         console = "/d/{id:[0-9a-f]{12}}/c/{key:[0-9a-f]{32}}/{path:.*}"
         app.router.add_route("*", console, self.smlight.handle)
+        if self.analysis:
+            self.analysis.routes(app)
         app.on_shutdown.append(self._close_all)
         return app
 
@@ -627,6 +648,8 @@ class Panel:
 
     async def _close_all(self, _: web.Application) -> None:
         self.keeper.close()
+        if self.analysis:
+            await self.analysis.close()
         await self.smlight.close()
         await asyncio.gather(*(current.stop() for current in self._relays.values()))
 
@@ -706,7 +729,8 @@ async def run() -> int:
             headers={"User-Agent": "sonoff-dongle-panel"},
         ) as dongle_session,
     ):
-        panel = Panel(options, dongle_session, donation.Keeper())
+        reader = supervisor.Reader(ha_session, token)
+        panel = Panel(options, dongle_session, donation.Keeper(), reader)
         runner = web.AppRunner(panel.application(), access_log=None, shutdown_timeout=3)
         await runner.setup()
         await web.TCPSite(runner, "127.0.0.1", PAGE_PORT).start()
@@ -728,6 +752,7 @@ async def run() -> int:
                     name="discovery",
                 )
             )
+        panel.analysis.start()
         done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         failed = [t for t in done if t.get_name() != "stop"]
         for task in failed:

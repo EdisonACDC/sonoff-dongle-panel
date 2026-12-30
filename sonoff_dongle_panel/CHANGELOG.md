@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.2.0
+
+**Italiano**
+
+- **Analisi radio:** cerca cosa può disturbare la rete Zigbee, senza fermarla e senza contattare le antenne. Reti Wi-Fi a 2,4 GHz, canali sovrapposti, errori per ora e per dispositivo, chi trasmette troppo, diagnosi con prove e consigli
+- Funziona con Zigbee2MQTT e ZHA. "Cosa posso analizzare qui" spiega cosa manca. Se l'app non può leggere canale o reti, li scrivi tu
+- **Nuovo permesso, `hassio_role: manager`:** è il ruolo minimo per leggere le reti Wi-Fi vicine e il registro di Zigbee2MQTT. L'app legge soltanto: scheda Wi-Fi, reti, elenco delle app installate e registro di Zigbee2MQTT. Non ferma, riavvia o modifica niente. Senza il permesso il resto funziona lo stesso
+- L'analisi è solo per gli amministratori. Tutto resta in Home Assistant
+- L'analisi non è ancora stata provata dal vero con nessun chip: la pagina lo segnala
+
+**English**
+
+- **Radio analysis:** looks for what may disturb the Zigbee network, without stopping it or contacting the dongles. 2.4 GHz Wi-Fi networks, overlapping channels, errors per hour and per device, who transmits too much, a diagnosis with proof, and advice
+- It works with Zigbee2MQTT and ZHA. "What I can analyse here" explains what is missing. If the app cannot read channel or networks, you enter them
+- **New permission, `hassio_role: manager`:** it is the lowest role that can read the nearby Wi-Fi networks and the log of Zigbee2MQTT. The app only reads: Wi-Fi card, networks, list of the installed apps and log of Zigbee2MQTT. It does not stop, restart or change anything. Without the permission the rest still works
+- The analysis is for administrators only. Everything stays in Home Assistant
+- The analysis has not been tried on real hardware with any chip yet: the page says so
+
+**Deutsch**
+
+- **Funkanalyse:** sucht, was das Zigbee-Netz stören kann, ohne es anzuhalten und ohne die Dongles zu kontaktieren. WLAN-Netze mit 2,4 GHz, überlappende Kanäle, Fehler pro Stunde und Gerät, wer zu viel sendet, Diagnose mit Belegen und Empfehlungen
+- Funktioniert mit Zigbee2MQTT und ZHA. "Was ich hier analysieren kann" erklärt, was fehlt. Kann die App Kanal oder Netze nicht lesen, trägst du sie ein
+- **Neue Berechtigung, `hassio_role: manager`:** die niedrigste Rolle, die WLAN-Netze der Umgebung und das Protokoll von Zigbee2MQTT lesen darf. Die App liest nur: WLAN-Karte, Netze, Liste der installierten Apps und Protokoll von Zigbee2MQTT. Sie hält nichts an, startet nichts neu und ändert nichts. Ohne die Berechtigung funktioniert der Rest weiterhin
+- Die Analyse ist nur für Administratoren. Alles bleibt in Home Assistant
+- Die Analyse wurde noch mit keinem Chip auf echter Hardware erprobt: Die Seite weist darauf hin
+
 ## 1.1.0
 
 **Italiano**

@@ -120,7 +120,9 @@ def test_update_path_is_unchanged():
     # No new permissions without asking.
     allowed = {"name", "version", "slug", "description", "url", "stage", "arch", "init",
                "homeassistant", "startup", "boot", "ingress", "ingress_port", "panel_title",
-               "panel_icon", "panel_admin", "homeassistant_api", "options", "schema", "map", "image"}
+               "panel_icon", "panel_admin", "homeassistant_api", "options", "schema", "map", "image",
+               # Agreed for the radio analysis, read only: see test_analysis.py.
+               "hassio_api", "hassio_role"}
     assert set(config) == allowed
     # Only the app's own configuration folder.
     assert config["map"] == [{"type": "app_config", "read_only": False, "path": "/config"}]

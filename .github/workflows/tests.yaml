@@ -1,0 +1,27 @@
+# Runs the tests on both supported architectures, with a real nginx. It publishes nothing.
+name: Tests
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y nginx-light python3-venv
+      - run: python3 -m venv /tmp/venv && /tmp/venv/bin/pip install aiohttp cryptography pytest pyyaml
+      - run: uname -m && /tmp/venv/bin/pytest -q

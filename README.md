@@ -3,7 +3,7 @@
 **La console della tua antenna in Home Assistant, a casa e da remoto**<br>
 **Your dongle's console in Home Assistant, at home and remotely**
 
-[Italiano](#italiano) · [English](#english)
+[Italiano](#italiano) · [English](#english) · [Deutsch](#deutsch-funkanalyse-und-berechtigungen)
 
 [![Add this repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_store.svg)](https://my.home-assistant.io/redirect/supervisor_store/?repository_url=https%3A%2F%2Fgithub.com%2FEdisonACDC%2Fsonoff-dongle-panel)
 
@@ -116,14 +116,48 @@ scollega, rifà il login una volta; se succede di nuovo entro 10 minuti, mostra 
 pagina della password. Una password rifiutata non viene più provata fino al riavvio
 dell'app.
 
+### Analisi radio
+
+**Analisi radio**, sopra l'elenco, cerca cosa può disturbare la rete Zigbee. Non ferma Zigbee, non
+contatta le antenne e non cambia niente. Funziona con Zigbee2MQTT, con ZHA o con entrambi.
+
+- **Cosa posso analizzare qui** dice cosa è disponibile nel tuo Home Assistant e perché manca il resto.
+- **Reti Wi-Fi a 2,4 GHz**: 5 misure con la scheda Wi-Fi di Home Assistant, anche se non è collegata.
+  Senza scheda puoi scrivere canale e larghezza a mano.
+- **Canali**: quali reti coprono il tuo canale Zigbee, con Wi-Fi a 20 e a 40 MHz, perché la scansione
+  non dice la larghezza.
+- **Errori** per ora e per dispositivo, e chi trasmette molto più degli altri (non con ZHA).
+- **Diagnosi**: ogni causa ha le sue prove e un livello. Questa versione non dice mai "Confermata".
+
+La misura è fatta dove si trova Home Assistant, non dove si trova l'antenna. Nessun chip è ancora
+stato provato dal vero con l'analisi: la pagina lo segnala.
+
 ### Permessi e privacy
 
 - **Perché serve `homeassistant_api`:** Home Assistant conosce già i dispositivi
-  annunciati in rete. L'app gli chiede solo questo elenco, con il comando
+  annunciati in rete. L'app gli chiede questo elenco con il comando
   `zeroconf/subscribe_discovery`. Così non serve l'accesso diretto alla rete
-  (`host_network`). Il permesso tecnicamente consente molto di più, ma l'app non
-  fa altre richieste. Il token resta nell'app: non viene inviato al browser o
+  (`host_network`). Per l'analisi radio legge anche, da Zigbee2MQTT e ZHA, canale, chip,
+  firmware, dispositivi ed errori. Il permesso tecnicamente consente molto di più, ma l'app
+  non fa altre richieste. Il token resta nell'app: non viene inviato al browser o
   all'antenna, né scritto nei log.
+- **Perché serve `hassio_role: manager`:** è il ruolo più basso con cui il Supervisor lascia
+  leggere le reti Wi-Fi vicine e il registro di Zigbee2MQTT. Il ruolo permetterebbe anche di
+  gestire le altre app, ma questa **legge soltanto**, da una lista fissa:
+
+  | Lettura (sempre `GET`) | A cosa serve |
+  |---|---|
+  | `/network/info` | Trovare la scheda Wi-Fi |
+  | `/network/interface/<scheda>/accesspoints` | Reti Wi-Fi: nome, canale, segnale |
+  | `/addons` | Trovare Zigbee2MQTT tra le app installate |
+  | `/addons/<zigbee2mqtt>/logs` | Contare gli errori Zigbee |
+
+  Queste chiamate sono tutte in [supervisor.py](sonoff_dongle_panel/app/supervisor.py). Ogni altro
+  indirizzo è bloccato, e un test lo controlla. La pagina non può passare indirizzi. Senza il
+  permesso il resto dell'app funziona lo stesso.
+- **Analisi radio:** solo per gli amministratori. I risultati restano nella memoria dell'app e si
+  perdono quando la riavvii. Password e chiave di rete Zigbee vengono scartate appena lette. Reti,
+  MAC e registri non escono da Home Assistant.
 - **`app_config`:** l'app può scrivere nella propria cartella di configurazione, solo per codice istanza,
   codice ricevuto e orari del messaggio. Non vede quelle delle altre app.
 - **Nessuna telemetria:** l'app non invia dati a chi l'ha creata.
@@ -282,14 +316,48 @@ disconnects, it logs in again once; if that happens again within 10 minutes, it
 shows the password page. A refused password is not tried again until the app is
 restarted.
 
+### Radio analysis
+
+**Radio analysis**, above the list, looks for what may disturb the Zigbee network. It does not stop
+Zigbee, contact the dongles or change anything. It works with Zigbee2MQTT, with ZHA or with both.
+
+- **What I can analyse here** tells what is available in your Home Assistant and why the rest is missing.
+- **2.4 GHz Wi-Fi networks**: 5 measures with Home Assistant's Wi-Fi card, even if it is not connected.
+  Without a card you can enter channel and width by hand.
+- **Channels**: which networks cover your Zigbee channel, with 20 and with 40 MHz Wi-Fi, because the
+  scan does not tell the width.
+- **Errors** per hour and per device, and who transmits much more than the others (not with ZHA).
+- **Diagnosis**: every cause has its proof and a level. This version never says "Confirmed".
+
+The measure is made where Home Assistant is, not where the dongle is. The analysis has not been tried
+on real hardware with any chip yet: the page says so.
+
 ### Permissions and privacy
 
 - **Why `homeassistant_api` is needed:** Home Assistant already knows the devices
-  announced on the network. The app only asks for that list, using the
+  announced on the network. The app asks for that list using the
   `zeroconf/subscribe_discovery` command, which avoids direct network access
-  (`host_network`). The permission technically allows much more, but the app makes
+  (`host_network`). For the radio analysis it also reads channel, chip, firmware, devices and
+  errors from Zigbee2MQTT and ZHA. The permission technically allows much more, but the app makes
   no other request. The token stays in the app: it is never sent to the browser or
   the dongle, nor written to the logs.
+- **Why `hassio_role: manager` is needed:** it is the lowest role with which the Supervisor lets an
+  app read the nearby Wi-Fi networks and the log of Zigbee2MQTT. The role would also allow managing
+  the other apps, but this one **only reads**, from a fixed list:
+
+  | Read (always `GET`) | What it is for |
+  |---|---|
+  | `/network/info` | Finding the Wi-Fi card |
+  | `/network/interface/<card>/accesspoints` | Wi-Fi networks: name, channel, signal |
+  | `/addons` | Finding Zigbee2MQTT among the installed apps |
+  | `/addons/<zigbee2mqtt>/logs` | Counting the Zigbee errors |
+
+  These calls are all in [supervisor.py](sonoff_dongle_panel/app/supervisor.py). Every other address
+  is blocked, and a test checks it. The page cannot pass addresses. Without the permission the
+  rest of the app still works.
+- **Radio analysis:** administrators only. The results stay in the app's memory and are lost when you
+  restart it. Passwords and the Zigbee network key are dropped as soon as they are read. Networks, MAC
+  addresses and logs never leave Home Assistant.
 - **`app_config`:** the app can write to its own configuration folder, only for the instance code, the
   code you received and the times of the message. It cannot see those of other apps.
 - **No telemetry:** the app sends no data to its author.
@@ -337,6 +405,28 @@ You cannot donate? Write to me anyway: I will send you the code.
   folder, and are included in Home Assistant backups. They also stay if you reinstall the app, unless
   you delete that folder.
 - If you press **Gmail**, address, subject and text are passed to Google as soon as it opens.
+
+## Deutsch: Funkanalyse und Berechtigungen
+
+Die **Funkanalyse** sucht, was das Zigbee-Netz stören kann. Sie hält Zigbee nicht an, kontaktiert die
+Dongles nicht und ändert nichts.
+
+**Warum `hassio_role: manager` nötig ist:** Es ist die niedrigste Rolle, mit der der Supervisor die
+WLAN-Netze der Umgebung und das Protokoll von Zigbee2MQTT lesen lässt. Die Rolle würde auch erlauben,
+andere Apps zu verwalten, aber diese App **liest nur**, nach einer festen Liste:
+
+| Lesezugriff (immer `GET`) | Wofür |
+|---|---|
+| `/network/info` | Die WLAN-Karte finden |
+| `/network/interface/<Karte>/accesspoints` | WLAN-Netze: Name, Kanal, Signal |
+| `/addons` | Zigbee2MQTT unter den installierten Apps finden |
+| `/addons/<zigbee2mqtt>/logs` | Die Zigbee-Fehler zählen |
+
+Über `homeassistant_api` liest sie außerdem Kanal, Chip, Firmware, Geräte und Fehler von Zigbee2MQTT und
+ZHA. Alle anderen Adressen sind gesperrt, und ein Test prüft das. Die Seite ist nur für Administratoren
+und kann keine Adressen übergeben. Passwörter und der Zigbee-Netzwerkschlüssel werden sofort nach dem
+Lesen verworfen. Netze, MAC-Adressen und Protokolle verlassen Home Assistant nicht. Ohne die
+Berechtigung funktioniert der Rest der App weiterhin.
 
 ## Licenza del codice / Code license
 

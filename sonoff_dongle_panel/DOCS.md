@@ -19,6 +19,8 @@
 - Avvia l'app e apri **Remote Dongle Mirror** dalla barra laterale: vedi l'elenco
   delle antenne trovate.
 - **← Antenne**, sopra la console, chiude il collegamento e torna all'elenco.
+- **Analisi radio**, sopra l'elenco: cerca cosa disturba la rete Zigbee, senza fermarla. Solo per gli
+  amministratori. Usa il permesso `manager` solo per leggere reti Wi-Fi e registro di Zigbee2MQTT.
 - `host`: facoltativo. Compilalo solo se l'antenna non viene trovata da sola.
 - `port`: porta web delle SONOFF, normalmente 80.
 - `auto_login`: facoltativo, accesso automatico alle SONOFF. **Ogni amministratore di Home
@@ -48,6 +50,9 @@
 - Start the app and open **Remote Dongle Mirror** from the sidebar to see the dongles
   found.
 - **← Dongles**, above the console, closes the connection and returns to the list.
+- **Radio analysis**, above the list: looks for what disturbs the Zigbee network, without stopping it.
+  Administrators only. It uses the `manager` permission only to read Wi-Fi networks and the log of
+  Zigbee2MQTT.
 - `host`: optional. Fill it in only if the dongle is not found automatically.
 - `port`: web port of SONOFF dongles, normally 80.
 - `auto_login`: optional, automatic login to SONOFF dongles. **Every Home Assistant administrator will
@@ -61,5 +66,11 @@
   never from a phone.
 - It is not verified yet whether SONOFF dongles remember logins by IP address:
   another administrator could find the console already open.
+
+**Deutsch**
+
+- **Funkanalyse**, über der Liste: sucht, was das Zigbee-Netz stört, ohne es anzuhalten. Nur für
+  Administratoren. Sie nutzt die Berechtigung `manager` nur, um WLAN-Netze und das Protokoll von
+  Zigbee2MQTT zu lesen.
 
 [Documentazione completa / Full documentation](https://github.com/EdisonACDC/sonoff-dongle-panel)
