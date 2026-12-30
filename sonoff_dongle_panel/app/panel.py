@@ -316,7 +316,7 @@ class Panel:
         self.analysis = (
             analysis.Analysis(reader, self.registry, self.smlight.chips, folder) if reader else None
         )
-        self.router = router.Router(keeper, reader, folder)
+        self.router = router.Router(keeper, reader, folder, session)
         self.smlight.on_end = self._note_end
         self._calm_at = 0.0  # as calm_at(), for the consoles already closed
         self._relays: dict[str, relay.Relay] = {}

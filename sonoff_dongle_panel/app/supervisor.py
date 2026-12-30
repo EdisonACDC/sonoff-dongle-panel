@@ -39,6 +39,7 @@ ACT_SECONDS = {"repository": 300, "install": 3600, "start": 180}  # a slow devic
 REASONS = (("already", "already in the store|already installed"), ("space", "free space|no space left"),
            ("network", "internet connection|network|resolve|timed? ?out|retrieve data|clone"),
            ("updating", "needs to be updated|update is in progress|not up to date|up to date first"),
+           ("image", "denied|unauthorized|forbidden|authentication|manifest"),
            ("store", "does not exist|not found"), ("unsupported", "not supported|unsupported|not available"))
 # Read-only commands for Home Assistant. For MQTT, only these topics.
 COMMANDS = frozenset({"mqtt/subscribe", "zha/network/settings", "zha/devices", "system_log/list",

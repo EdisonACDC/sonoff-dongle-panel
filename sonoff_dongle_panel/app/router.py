@@ -11,6 +11,7 @@ import socket
 import time
 from pathlib import Path
 
+import aiohttp
 from aiohttp import web
 
 import pages
@@ -21,15 +22,19 @@ LOG = logging.getLogger("panel")
 
 HOST = supervisor.ROUTER.replace("_", "-")  # its name on the network of the apps
 NEEDED_GB = 2.5  # while it is being prepared; afterwards it takes about 0.73
+LEFT_GB = 1  # with less than this after a failure, the space is the reason
 START_SECONDS = 60
 POLL_SECONDS = 2
 AFTER = ("start", "failed", "no_answer", "refused")  # errors that may come once it is installed
+REGISTRY = "https://ghcr.io"  # where the ready image is, for everybody
+IMAGE = "edisonacdc/remote-router-mirror"
 OK = {"Cache-Control": "no-store"}
 
 
 class Router:
-    def __init__(self, keeper, reader: supervisor.Reader | None, folder: Path | None) -> None:
-        self._keeper, self._reader, self._folder = keeper, reader, folder
+    def __init__(self, keeper, reader: supervisor.Reader | None, folder: Path | None,
+                 session: aiohttp.ClientSession) -> None:
+        self._keeper, self._reader, self._folder, self._session = keeper, reader, folder, session
         self._task: asyncio.Task | None = None
         self._phase = self._error = ""  # installing or starting; why the last time failed
         self._began = 0.0
@@ -118,7 +123,7 @@ class Router:
                 why = "no_answer"
             # Somebody else may have installed it meanwhile, or only the answer was lost.
             if why and await self._look() == "missing":
-                return why
+                return await self._reason() if why == "failed" else why
         self._phase = "starting"
         if await self._look() != "ready" and (why := await self._reader.act("start")):
             return why if why != "failed" else "start"
@@ -128,6 +133,26 @@ class Router:
                 return "start"
             await asyncio.sleep(POLL_SECONDS)
         return ""
+
+    async def _reason(self) -> str:
+        """The Supervisor only says "unknown error" if it cannot download the image. Without sending
+        anything, ask as it does: is there space, does the registry answer, does it give the image?"""
+        if self._free() < LEFT_GB:
+            return "space"
+        limit = aiohttp.ClientTimeout(total=15)
+        try:
+            async with self._session.get(f"{REGISTRY}/token?scope=repository:{IMAGE}:pull", timeout=limit) as answer:
+                token = (await answer.json(content_type=None)).get("token") if answer.status == 200 else None
+            if token:
+                async with self._session.get(f"{REGISTRY}/v2/{IMAGE}/tags/list", timeout=limit,
+                                             headers={"Authorization": f"Bearer {token}"}) as answer:
+                    if answer.status == 200:
+                        return "failed"
+        except (aiohttp.ClientError, OSError, TimeoutError):
+            return "network"
+        except (ValueError, AttributeError):
+            pass
+        return "image"
 
     def _free(self) -> float:
         """GB available where Home Assistant keeps the apps: our own folder is on the same disk."""

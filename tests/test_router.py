@@ -305,7 +305,8 @@ def test_installed_by_hand_or_repository_already_there(tmp_path):
     (INSTALL, f"App {SLUG} does not exist in the store", "store"),
     (INSTALL, "App not supported on this platform, supported architectures: amd64", "unsupported"),
     (INSTALL, "'AppManager.install' blocked from execution, supervisor needs to be updated first", "updating"),
-    (INSTALL, "An unknown error occurred <script>", "failed"),
+    (INSTALL, "Can't install ghcr.io/x:1: DockerError(500, 'denied')", "image"),
+    (INSTALL, "Can't install ghcr.io/x:1: manifest unknown", "image"),
 ])
 def test_errors_are_explained_and_can_be_tried_again(tmp_path, call, message, error):
     store = Store(says={call: message})
@@ -336,6 +337,46 @@ def test_installed_even_if_the_answer_is_lost(tmp_path):
     store = Store()
     store.lost = (INSTALL,)
     assert scenario(store, tmp_path, lambda ask: ask.go()) == ("ready", "")
+
+
+UNKNOWN = "An unknown error occurred with app faa5c6cb_remote_router_mirror. Check Supervisor logs for details"
+
+
+@pytest.mark.parametrize("token, tags, left, error", [
+    (200, 200, 0, "failed"), (200, 403, 0, "image"), (200, 401, 0, "image"), (200, 404, 0, "image"), (403, 200, 0, "image"),
+    (None, None, 0, "network"), (200, 403, 1e9, "space")])
+def test_image_internet_and_space_are_not_the_same(tmp_path, monkeypatch, token, tags, left, error):
+    """The Supervisor says the same words for all of them: these are the real ones."""
+    monkeypatch.setattr(router, "LEFT_GB", left)
+    asked = []
+
+    async def job(ask):
+        async def registry(request):
+            asked.append((request.path, request.headers.get("Authorization")))
+            assert "Cookie" not in request.headers and not await request.read()
+            if request.path == "/token":
+                return web.json_response({"token": "t"}, status=token)
+            return web.json_response({}, status=tags)
+
+        server = web.Application()
+        server.router.add_get("/{path:.*}", registry)
+        port = free_port()
+        runner = await serve(server, "127.0.0.1", port) if token else None
+        monkeypatch.setattr(router, "REGISTRY", f"http://127.0.0.1:{port}")
+        assert await ask.go() == ("missing", error)
+        if runner:
+            await runner.cleanup()
+
+    scenario(Store(says={INSTALL: UNKNOWN}), tmp_path, job)
+    assert {p for p, _ in asked} <= {"/token", "/v2/edisonacdc/remote-router-mirror/tags/list"}
+    texts = [router_page.TEXTS["it"]["e_" + e] for e in ("image", "network", "space", "failed")]
+    assert "immagine dell'app non è accessibile" in texts[0] and len(set(texts)) == 4
+
+
+def test_the_registry_is_asked_only_after_a_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr(router.Router, "_reason", None)
+    assert router.REGISTRY == "https://ghcr.io"
+    assert scenario(Store(), tmp_path, lambda ask: ask.go()) == ("ready", "")
 
 
 # ------------------------------------------------------------- the code for the other app

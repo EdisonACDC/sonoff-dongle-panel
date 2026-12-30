@@ -209,6 +209,8 @@ internet in casa, dopo riavvii e aggiornamenti e se togli Remote Dongle Mirror.
 - **`app_config`:** l'app può scrivere nella propria cartella di configurazione, solo per codice istanza,
   codice ricevuto e orari del messaggio. Non vede quelle delle altre app.
 - **Codice della donazione:** l'app lo dà solo a Remote Router Mirror, nella rete interna di Home Assistant, per sbloccarla.
+- **Se l'installazione di Remote Router Mirror non riesce,** l'app chiede a `ghcr.io` se la sua immagine si può scaricare,
+  per dirti il motivo. Non invia dati tuoi.
 - **Nessuna telemetria:** l'app non invia dati a chi l'ha creata.
 - L'immagine dell'app si scarica da GitHub, che conta i download in modo anonimo.
 - L'app contatta solo le antenne trovate, o quella scritta in `host`, sulla porta
@@ -460,6 +462,8 @@ internet at home, after restarts and updates, and if you remove Remote Dongle Mi
 - **`app_config`:** the app can write to its own configuration folder, only for the instance code, the
   code you received and the times of the message. It cannot see those of other apps.
 - **Donation code:** the app gives it only to Remote Router Mirror, on Home Assistant's internal network, to unlock it.
+- **If installing Remote Router Mirror does not work,** the app asks `ghcr.io` whether its image can be downloaded, to tell
+  you why. It sends none of your data.
 - **No telemetry:** the app sends no data to its author.
 - The app's image is downloaded from GitHub, which counts downloads anonymously.
 - The app only contacts the dongles it found, or the one set in `host`, on their web
@@ -531,6 +535,8 @@ andere Apps zu verwalten, aber diese App **liest nur**, nach einer festen Liste,
 
 Diese drei gelten nur für Remote Router Mirror: Name und Adresse stehen im Code und keine Seite kann sie ändern. Der
 Spendencode wird im internen Netz von Home Assistant nur dieser App gegeben.
+Klappt die Installation nicht, fragt die App bei `ghcr.io` nach, ob sich das Image laden lässt, um dir den Grund zu nennen.
+Deine Daten sendet sie nicht.
 
 Über `homeassistant_api` liest sie außerdem Kanal, Chip, Firmware, Geräte und Fehler von Zigbee2MQTT und
 ZHA sowie Namen und Kanal der Thread-Netze (nicht die Schlüssel), den Zustand von ZHA und die nicht
