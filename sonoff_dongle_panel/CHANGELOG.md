@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.4.0
+
+**Italiano**
+
+- **Memoria degli errori:** ogni 10 minuti l'app legge solo le righe nuove del registro, anche a pagina chiusa. Conserva gli errori per 7 giorni, anche se la riavvii, senza contarli due volte
+- Salva solo ora, rete, dispositivo e tipo di errore, al massimo 3 MB nei dati dell'app. Questi dati sono anche nei backup di Home Assistant
+- Colori, grafico e tabelle usano questa memoria. Le tabelle mostrano le ultime 24 ore, gli errori più vecchi stanno a parte
+- **Dati mancanti:** se l'app era spenta o il registro era già sovrascritto lo dice, e segna quelle ore nel grafico. Mai verde con dati mancanti
+- Finché non ci sono 24 ore scrive "Raccolgo dati da X ore"
+- **Chip:** prima dell'analisi scrive "avvia l'analisi per rilevarlo", poi ricorda il valore trovato
+- Dispositivi senza nome: accanto all'indirizzo c'è il modello. Tolti gli spazi prima delle virgole nei nomi
+
+**English**
+
+- **Memory of the errors:** every 10 minutes the app reads only the new lines of the log, also with the page closed. It keeps the errors for 7 days, also if you restart it, without counting them twice
+- It saves only time, network, device and kind of error, at most 3 MB in the data of the app. This data is also in Home Assistant's backups
+- Colours, chart and tables use this memory. The tables show the last 24 hours, the older errors are apart
+- **Missing data:** if the app was off or the log had already been overwritten it says so, and marks those hours in the chart. Never green with missing data
+- Until there are 24 hours it says "I have been collecting data for X hours"
+- **Chip:** before the analysis it says "start the analysis to detect it", then it remembers the value found
+- Devices without a name: the model is next to the address. No more spaces before the commas in names
+
+**Deutsch**
+
+- **Fehlerspeicher:** Alle 10 Minuten liest die App nur die neuen Zeilen des Protokolls, auch bei geschlossener Seite. Sie behält die Fehler 7 Tage lang, auch nach einem Neustart, ohne sie doppelt zu zählen
+- Sie speichert nur Zeit, Netz, Gerät und Art des Fehlers, höchstens 3 MB in den Daten der App. Diese Daten sind auch in den Backups von Home Assistant
+- Farben, Diagramm und Tabellen nutzen diesen Speicher. Die Tabellen zeigen die letzten 24 Stunden, ältere Fehler stehen getrennt
+- **Fehlende Daten:** War die App aus oder das Protokoll schon überschrieben, sagt sie es und markiert diese Stunden im Diagramm. Nie grün bei fehlenden Daten
+- Solange keine 24 Stunden vorliegen, steht dort "Ich sammle Daten seit: X Stunden"
+- **Chip:** Vor der Analyse steht dort "starte die Analyse, um ihn zu erkennen", danach merkt sich die App den Wert
+- Geräte ohne Namen: Neben der Adresse steht das Modell. Keine Leerzeichen mehr vor Kommas in Namen
+
 ## 1.3.0
 
 **Italiano**

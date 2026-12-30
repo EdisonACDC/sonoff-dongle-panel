@@ -275,6 +275,7 @@ class Panel:
         session: aiohttp.ClientSession,
         keeper: donation.Keeper,
         reader: supervisor.Reader | None = None,
+        folder: Path | None = None,
     ) -> None:
         self.options = options
         self.session = session
@@ -282,7 +283,7 @@ class Panel:
         self.keeper = keeper
         self.smlight = smlight.Mirror()
         self.analysis = (
-            analysis.Analysis(reader, self.registry, self.smlight.chips) if reader else None
+            analysis.Analysis(reader, self.registry, self.smlight.chips, folder) if reader else None
         )
         self.smlight.on_end = self._note_end
         self._calm_at = 0.0  # as calm_at(), for the consoles already closed
@@ -735,7 +736,7 @@ async def run() -> int:
         ) as dongle_session,
     ):
         reader = supervisor.Reader(ha_session, token)
-        panel = Panel(options, dongle_session, donation.Keeper(), reader)
+        panel = Panel(options, dongle_session, donation.Keeper(), reader, OPTIONS_FILE.parent)
         runner = web.AppRunner(panel.application(), access_log=None, shutdown_timeout=3)
         await runner.setup()
         await web.TCPSite(runner, "127.0.0.1", PAGE_PORT).start()

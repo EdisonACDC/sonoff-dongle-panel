@@ -19,10 +19,10 @@
   }
   // "Errors since the restart of ... (3 hours)", or the same without errors.
   function since(e) {
-    const from = t("since_" + (e.since || e.why === "home" ? e.why : "undated"), e.since && date(e.since));
+    const from = t("since_" + e.why, e.since && date(e.since));
     return t(e.total ? "counted" : "quiet", from) + (e.since ? ` (${duration(e.seconds)})` : "") + (e.total ? "" : ".");
   }
-  const early = e => e.total ? "" : e.why === "home" ? t("early_home") : e.early ? t("early") : "";
+  const early = e => e.total ? "" : e.partial ? t("early_zha") : e.early ? t("early") : "";
 
   function el(tag, text, cls, ...children) {
     const node = document.createElement(tag);
@@ -90,7 +90,7 @@
   }
   function hatch() {
     const defs = draw("defs", {});
-    for (const [id, fill] of [["hatch", "--brand"], ["hatch-red", "--red-bar"], ["hatch-yellow", "--yellow-bar"]]) {
+    for (const [id, fill] of [["hatch", "--brand"], ["hatch-missing", "--soft"], ["hatch-red", "--red-bar"], ["hatch-yellow", "--yellow-bar"]]) {
       const pattern = draw("pattern", { id, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
       pattern.append(draw("rect", { width: 2, height: 6, fill: `var(${fill})` }));
       defs.append(pattern);
@@ -116,6 +116,7 @@
     items.forEach((item, i) => {
       const x = left + slot * i, at = x + (slot - width) / 2;
       const mine = item.key === mark;
+      if (item.missing) svg.append(draw("rect", { class: "missing", x, y: base - high, width: slot, height: high }));
       if (mine) svg.append(draw("rect", { class: "mine", x, y: base - high - 18, width: slot, height: high + 18, rx: 4 }));
       const solid = high * Math.min(1, item.value / top), all = high * Math.min(1, item.more / top);
       if (all > solid) svg.append(bar(at, base - all, width, all - (solid ? solid + 2 : 0), `maybe ${item.level || ""}`));
@@ -195,7 +196,7 @@
       if (id === "antennas") {
         for (const a of data.antennas) {
           const parts = [a.system ? t("used_by", a.system) : t("unused")];
-          parts.push(`${t("chip")}: ${a.chip || t("unknown_value")}`);
+          parts.push(`${t("chip")}: ${a.chip || t(a.chip_later ? "chip_later" : "unknown_value")}`);
           if (a.firmware_type) parts.push(`${t("firmware_type")}: ${a.firmware_type}`);
           parts.push(`${t("firmware")}: ${a.firmware || t("unknown_value")}`);
           row.append(el("span", `${a.brand} ${a.model || a.name}. ${parts.join(". ")}.`, "note"));
@@ -216,7 +217,7 @@
       fact("system", [r.system, r.version].filter(Boolean).join(" "));
       fact("zigbee_channel", r.channel && String(r.channel));
       fact("connection", antenna ? `${antenna.brand} ${antenna.model || antenna.name}` : r.connection && t(r.connection));
-      fact("chip", r.chip);
+      fact("chip", r.chip || r.chip_later && t("chip_later"));
       fact("firmware_type", r.firmware_type);
       fact("firmware", r.firmware);
       box.append(facts);
@@ -330,22 +331,23 @@
     drawUnreachable(box, r);
     if (!e) return box.append(el("p", t("why_" + r.why)));
     if (e.first) box.append(el("p", t("period", date(e.first), date(e.last)), "note"));
+    for (const [from, to] of e.holes) box.append(el("p", t("hole", date(from), date(to)), "note"));
     if (["error", "warning"].includes(r.level)) box.append(el("p", t("low_level"), "note"));
     box.append(el("h3", since(e)));
     if (early(e)) box.append(el("p", early(e)));
     if (e.total) {
-      if (e.hours.length && e.seconds < 3600) box.append(el("p", t("short")));
+      if (e.seconds < 3600) box.append(el("p", t("short")));
       box.append(...counts(e));
     }
     const old = e.before.total, told = e.notices.total, oldTold = e.before.notices.total;
     if (told) box.append(details("notices", t("notices", told), el("p", t("notices_text"), "note"), ...noticeTables(e.notices)));
-    if (e.hours.length && (e.total || old)) {
+    if (e.hours.some(h => Object.keys(h.kinds).length)) {
       const kinds = KINDS.filter(k => e.kinds[k] || e.before.kinds[k]);
       const items = e.hours.map(h => {
         const total = Object.values(h.kinds).reduce((a, b) => a + b, 0);
         return {
-          key: h.hour, level: h.level, label: h.hour.slice(11, 13), value: total - h.before, more: total,
-          tip: [`${date(h.hour)}: ${total}`, ...(h.before ? [`${t("before")}: ${h.before}`] : []),
+          key: h.hour, level: h.level, missing: h.missing, label: h.hour.slice(11, 13), value: total - h.before, more: total,
+          tip: [`${date(h.hour)}: ${total}`, ...(h.missing ? [t("missing")] : []), ...(h.before ? [`${t("before")}: ${h.before}`] : []),
             ...kinds.filter(k => h.kinds[k]).map(k => `${t("k_" + k)}: ${h.kinds[k]}`)].join("\n"),
         };
       });
@@ -356,10 +358,12 @@
       box.append(el("div", "", "legend",
         ...(levels.has("red") ? [swatch("bar red", `! ${t("hour_red", data.red)}`)] : []),
         ...(levels.has("yellow") ? [swatch("bar yellow", t("hour_yellow"))] : []),
-        ...(old ? [swatch("maybe grey", t("before"))] : [])));
+        ...(e.hours.some(h => h.before) ? [swatch("maybe grey", t("before"))] : []),
+        ...(e.hours.some(h => h.missing) ? [swatch("missing", t("missing"))] : [])));
       box.append(details("hours", t("table"), table([[t("hour")], ...kinds.map(k => [t("k_" + k), 1])],
-        e.hours.map(h => [date(h.hour), ...kinds.map(k => h.kinds[k] || 0)]))));
-    } else if (r.system === "ZHA" && e.total) box.append(el("p", t("zha_hours"), "note"));
+        e.hours.map(h => [date(h.hour) + (h.missing ? ` (${t("missing").toLowerCase()})` : ""), ...kinds.map(k => h.kinds[k] || 0)]))));
+      if (e.partial) box.append(el("p", t("zha_hours"), "note"));
+    }
     if (e.undated) box.append(el("p", t("undated", e.undated), "note"));
     if (old || oldTold) {
       box.append(details("before", t("history", old), el("p", t("history_text"), "note"), ...(old ? counts(e.before) : []),

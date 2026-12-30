@@ -2,7 +2,8 @@
 
 It never stops Zigbee and changes nothing. When the user starts it, it asks SMLIGHT dongles
 only for the name of their chip. By itself it reads again the errors now and then, to know
-the state of the network over a whole day. If a part is missing or refused, the others still work. Everything stays in memory: nothing is saved or sent.
+the state of the network over a whole day. If a part is missing or refused, the others still work. Only the errors of the last days and
+the chips are saved, in the folder of the app. Nothing is sent.
 """
 
 import asyncio
@@ -12,10 +13,14 @@ import logging
 import platform
 import re
 import time
-from datetime import datetime
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
 
 from aiohttp import web
 
+import history
 import pages
 import radio
 import radio_page
@@ -26,8 +31,10 @@ LOG = logging.getLogger("panel")
 
 PAUSE_SECONDS = 2  # between two Wi-Fi measures
 FRESH_SECONDS = 300  # opening the page looks again at what is there after this time
-WATCH_SECONDS = 900  # how often the errors are read again when no page is open
-STALE_SECONDS = 2 * WATCH_SECONDS + 300  # older than this, the state is not known
+WATCH_SECONDS = 600  # how often the new errors are read when no page is open
+STALE_SECONDS = history.LATE  # older than this, the state is not known
+MAX_PARTS = 10  # of a log, in one reading: the rest at the next one
+TALK_SECONDS = 6 * 3600  # who transmits too much: the older messages weigh less and less
 FAILURES = 2  # in a row, then the measure stops
 MAX_NETWORKS = 30
 HOST_RE = re.compile(r"^(?:tcp|socket)://\[?([^/:\]]+)", re.I)
@@ -35,18 +42,32 @@ ARCHITECTURES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "aarch64", "arm
 
 
 def clock() -> datetime:
-    return datetime.now()
+    return datetime.now(UTC)
 
 
 def short_id(kind: str, name: str) -> str:
     return hashlib.sha256(f"{kind}:{name}".encode()).hexdigest()[:8]
 
 
+@dataclass
+class Reading:
+    """What one reading of a log found."""
+
+    readers: dict[str, radio.LogReader]
+    joined: bool = False  # it starts exactly where the last one ended
+    problem: str = ""
+    full: bool = False  # as many lines as one answer can have
+    place: dict = field(default_factory=dict)  # where to start next time
+
+
 class Analysis:
-    def __init__(self, reader: supervisor.Reader, registry: Registry, read_chips) -> None:
+    def __init__(self, reader: supervisor.Reader, registry: Registry, read_chips,
+                 folder: Path | None = None) -> None:
         """read_chips(dongle) returns the radios of an SMLIGHT dongle: smlight.Mirror.chips."""
         self._reader, self._registry, self._read_chips = reader, registry, read_chips
-        self._chips: dict[str, list[dict]] = {}  # dongle id -> chip and firmware of its radios
+        self._store = history.Store(folder)
+        self._chips = self._store.chips  # dongle id -> chip and firmware of its radios
+        self._asked: set[str] = set()  # dongles already asked for their chip
         self._task: asyncio.Task | None = None
         self._step, self._done = "", 0
         self._detected = float("-inf")
@@ -58,7 +79,7 @@ class Analysis:
         self._apps: list[dict] = []
         self._apps_why = "wait"
         self._logs: dict[str, dict] = {}  # radio id -> errors, rates or why not
-        self._history: dict[str, radio.History] = {}  # radio id -> failed commands of a day
+        self._talk: dict[str, tuple[Counter, float]] = {}  # radio id -> messages and seconds
         self._read = float("-inf")  # when the logs were last read
         self._quiet = False  # the work going on was not asked by the user
         self._watcher: asyncio.Task | None = None
@@ -179,6 +200,7 @@ class Analysis:
 
     async def _look(self) -> None:
         await self._detect()
+        self._note_zha()
         await self._read_logs()
 
     async def _ask(self, call) -> tuple[object, str]:
@@ -203,6 +225,7 @@ class Analysis:
 
     async def _everything(self) -> None:
         await self._detect()
+        self._note_zha()
         self._step = "logs"
         await asyncio.gather(self._read_logs(), self._ask_chips())
         await self._scan()
@@ -211,7 +234,9 @@ class Analysis:
     async def _ask_chips(self) -> None:
         dongles = [d for d in self._registry.usable() if d.brand is SMLIGHT and d.present]
         found = await asyncio.gather(*(self._read_chips(d) for d in dongles))
+        self._asked |= {d.id for d in dongles}
         self._chips.update({d.id: radios for d, radios in zip(dongles, found) if radios})
+        self._store.save(radio.epoch(clock()))
 
     def _chip(self, dongle: str, item: dict) -> str:
         """The chip told by the dongle. With several radios, the one of this family or firmware."""
@@ -222,57 +247,132 @@ class Analysis:
             radios = [r for r in radios if r["firmware"] and r["firmware"] == item["firmware"]]
         return radios[0]["chip"] if len(radios) == 1 else item["chip"]
 
+    def _chip_later(self, dongle: str) -> bool:
+        """Not known yet, but the analysis can ask the dongle."""
+        return any(d.id == dongle and d.brand is SMLIGHT and d.id not in self._asked
+                   for d in self._registry.usable())
+
     def _z2m_apps(self) -> list[dict]:
         found = [a for a in self._apps if supervisor.Z2M_RE.search(a["slug"])]
         return [a for a in found if a["state"] == "started"] or found
 
-    async def _read_logs(self) -> None:
-        bridges = self._bridges()
-        apps = self._z2m_apps()
-        results: dict[str, dict] = {}
-        now = clock()
-        candidates: dict[str, list[tuple[radio.LogReader, str]]] = {}
-        why = self._apps_why or ("" if apps else "no_app")
-        for app in apps:
-            targets = bridges or [self._app_radio(app)]
-            readers = {
-                r["id"]: radio.LogReader(radio.Devices(r["devices"]), r["base"]) for r in targets
-            }
+    def _note_zha(self) -> None:
+        zha = (self._home or {}).get("zha")
+        if not zha or zha["log"] is None:
+            return
+        now, one = radio.epoch(clock()), self._store.network(short_id("zha", ""))
+        joined = bool(one.cover) and now - one.cover[-1][1] <= history.LATE
+        one.add_zha(zha["log"], radio.Devices(zha["devices"]), now, joined)
+        self._store.save(now)
 
-            def feed(line: str, readers=tuple(readers.values())) -> None:
-                for one in readers:
-                    one.feed(line)
+    async def _part(self, slug: str, make, place: dict, follow: bool, readers=None) -> Reading:
+        """Read a log: follow=True only what comes after the place, otherwise its last lines."""
+        tips = place.get("tips", [])
+        tail, new = history.Tail(tips), readers or make()
+        whole = {} if follow else make()
 
-            _, problem = await self._ask(self._reader.log(app["slug"], feed))
-            for name, one in readers.items():
-                # A log cut short by a slow connection is still worth reading.
-                if problem and not one.understood:
-                    why = problem
-                elif len(apps) == 1 and len(targets) == 1 or not bridges or one.ours:
-                    candidates.setdefault(name, []).append((one, problem))
-        for target in bridges or [self._app_radio(a) for a in apps]:
-            readers = candidates.get(target["id"], [])
-            if len(readers) != 1:
-                results[target["id"]] = {"why": why or "which_log"}
-            elif not readers[0][0].understood:
-                results[target["id"]] = {"why": "format" if readers[0][0].lines else "empty"}
-            else:
-                reader, cut = readers[0]
-                history = self._history.setdefault(target["id"], radio.History())
-                history.add(reader.first, reader.last, reader.errors, now)
-                results[target["id"]] = {
-                    "why": "", "cut": cut, "rates": reader.rates(),
-                    "errors": reader.result(
-                        self._local(target["started"]), now if target["online"] else None),
-                }
-        self._logs, self._read = results, time.monotonic()
+        def feed(line: str) -> None:
+            for one in (new if tail.feed(line) else whole).values():
+                one.feed(line)
 
-    @staticmethod
-    def _local(moment: float | None) -> datetime | None:
+        after = (place["cursor"], max(place["count"] - len(tips), 0)) if follow else None
+        problem = cursor = ""
         try:
-            return datetime.fromtimestamp(moment) if moment else None
-        except (ValueError, OverflowError, OSError):
-            return None
+            cursor = await self._reader.log(slug, feed, after)
+        except supervisor.Refused:
+            problem = "denied"
+        except supervisor.Unavailable as err:
+            problem, cursor = "no_answer", err.cursor
+        return Reading(
+            new if tail.found or follow else whole, tail.found, problem,
+            follow and tail.count >= supervisor.LOG_LINES,
+            {"cursor": cursor, "count": tail.count, "tips": list(tail.tips)} if tail.count else {},
+        )
+
+    async def _follow(self, slug: str, make, place: dict) -> Reading:
+        """Only the new lines, if the point reached is still in the log. Otherwise what is left."""
+        if place.get("cursor") and place["tips"]:
+            found = await self._part(slug, make, place, True)
+            for _ in range(MAX_PARTS - 1):
+                if not found.joined or not found.full or found.problem:
+                    break
+                more = await self._part(slug, make, found.place, True, found.readers)
+                if not more.joined:
+                    break
+                found = more
+            if found.joined:
+                return found
+        return await self._part(slug, make, place, False)
+
+    async def _read_logs(self) -> None:
+        bridges, apps = self._bridges(), self._z2m_apps()
+        results: dict[str, dict] = {}
+        candidates: dict[str, list[tuple[radio.LogReader, Reading, str]]] = {}
+        why = self._apps_why or ("" if apps else "no_app")
+        places = self._store.logs
+        known = {name for place in places.values() for name in place["networks"]}
+        silent = set()  # apps whose log could not be read at all: the place stays good
+        for app in apps:
+            targets, slug = bridges or [self._app_radio(app)], app["slug"]
+
+            def make(targets=tuple(targets)) -> dict[str, radio.LogReader]:
+                return {r["id"]: radio.LogReader(radio.Devices(r["devices"]), r["base"])
+                        for r in targets}
+
+            # For a network never read before, the lines already passed are needed too.
+            place = places.get(slug, {}) if all(r["id"] in known for r in targets) else {}
+            reading = await self._follow(slug, make, place)
+            readers = reading.readers
+            if reading.problem and not reading.place:
+                silent.add(slug)
+            for name, one in readers.items():
+                sure = len(apps) == 1 and len(targets) == 1 or not bridges or one.ours
+                told = reading.joined and name in place.get("networks", ()) and not any(
+                    r.ours for r in readers.values())
+                # A log cut short by a slow connection is still worth reading.
+                if reading.problem and not one.understood:
+                    why = reading.problem
+                elif sure or told:
+                    candidates.setdefault(name, []).append((one, reading, slug))
+        # From here on nothing waits: what was read and where it ended are saved together.
+        now, read = radio.epoch(clock()), {}
+        for target in bridges or [self._app_radio(a) for a in apps]:
+            name, found = target["id"], candidates.get(target["id"], [])
+            if len(found) != 1:
+                results[name] = {"why": why or "which_log"}
+                continue
+            reader, reading, slug = found[0]
+            if not reader.understood and (reader.lines or not reading.joined):
+                results[name] = {"why": "format" if reader.lines else "empty"}
+                continue
+            one = self._store.network(name)
+            if not reader.first and not (reading.joined and one.cover):
+                results[name] = {"why": "undated"}
+                continue
+            complete = not reading.problem and not reading.full
+            one.add(reader, now, reading.joined, complete, target["started"])
+            if target["level"] == "error" or reader.undated:
+                one.restart(now)
+            read.setdefault(slug, (reading, []))[1].append(name)
+            results[name] = {"why": "", "cut": reading.problem, "undated": reader.undated,
+                             "rates": self._rates(name, reader)}
+        for app in apps:
+            if app["slug"] in read:
+                reading, names = read[app["slug"]]
+                places[app["slug"]] = {**reading.place, "networks": names}
+            elif app["slug"] not in silent:  # what was not understood is not covered: next time, from the beginning
+                places.pop(app["slug"], None)
+        self._logs, self._read = results, time.monotonic()
+        self._store.save(now)
+
+    def _rates(self, name: str, reader: radio.LogReader) -> dict[str, float]:
+        """Messages per second, added up over the readings."""
+        counts, seconds = self._talk.get(name, (Counter(), 0.0))
+        counts, seconds = counts + reader.published, seconds + reader.seconds
+        if seconds > TALK_SECONDS:
+            counts, seconds = Counter({k: n / 2 for k, n in counts.items()}), seconds / 2
+        self._talk[name] = counts, seconds
+        return radio.rates(counts, seconds)
 
     async def _scan(self) -> None:
         self._step, self._done = "wifi", 0
@@ -357,9 +457,11 @@ class Analysis:
     def _errors_of(self, item: dict) -> dict:
         """Errors and messages of a radio, each with the reason if it is missing."""
         devices = radio.Devices(item["devices"])
+        kept = self._store.networks.get(item["id"])
+        errors = (kept.result(radio.epoch(clock()), devices.show) if kept and kept.cover else None)
         if item["system"] == "ZHA":
-            entries = self._home["zha"]["log"]
-            errors = radio.zha_errors(entries, devices) if entries is not None else None
+            if errors:  # what it does not tell cannot be excluded
+                errors |= {"settled": False, "partial": True}
             return {"errors": errors, "why": "" if errors else "no_answer",
                     "talk": None, "talk_why": "zha", "talk_from": ""}
         if not item["system"]:
@@ -367,12 +469,15 @@ class Analysis:
                     "talk_why": "no_network", "talk_from": ""}
         log = self._logs.get(item["id"], {"why": "not_yet"})
         coordinators = {d["ieee"] for d in item["devices"] if d["coordinator"]}
-        rates = {devices.by_ieee(i): r for i, r in (item["rates"] or {}).items()
+        rates = {devices.show(i): r for i, r in (item["rates"] or {}).items()
                  if i not in coordinators}
         source = "health" if rates else "log"
-        talk = radio.talkers(rates or log.get("rates") or {})
+        talk = radio.talkers(
+            rates or {devices.show(n): r for n, r in (log.get("rates") or {}).items()})
+        if errors:
+            errors["undated"] = log.get("undated", 0)
         return {
-            "errors": log.get("errors"), "why": log["why"], "talk": talk,
+            "errors": errors, "why": "" if errors else log["why"], "talk": talk,
             "talk_why": "" if talk else "not_yet" if log["why"] == "not_yet" else "few",
             "talk_from": source if talk else "",
         }
@@ -427,14 +532,14 @@ class Analysis:
         return found + [{"id": "", "kind": "thread", **t} for t in thread]
 
     def _failures(self, item: dict) -> list[tuple]:
-        if item["system"] == "ZHA":
-            return radio.zha_failures(self._home["zha"]["log"] or [], radio.Devices(item["devices"]))
-        history = self._history.get(item["id"])
-        return history.failures if history else []
+        kept, show = self._store.networks.get(item["id"]), radio.Devices(item["devices"]).show
+        return [(when, kind, show(name) if name else "", times)
+                for when, kind, name, times in (kept.failures if kept else [])]
 
     def _status(self, item: dict, alone: bool, now: datetime) -> dict:
         """The colour of a network. alone: no other network is known here."""
-        online, problem, partial, since = item["online"], "", "", None
+        online, problem, partial = item["online"], "", ""
+        kept, seconds = self._store.networks.get(item["id"]), radio.epoch(now)
         if time.monotonic() - self._read > STALE_SECONDS:
             return {"level": "grey", "say": [["why_wait"]], "do": [], "to": "can"}
         if not item["system"]:
@@ -445,15 +550,17 @@ class Analysis:
         else:
             log = self._logs.get(item["id"], {"why": "no_answer"})
             problem = log["why"] or log["cut"]
-            if not problem and log["errors"]["undated"]:
+            if not problem and log["undated"]:
                 problem = "undated"
             partial = "low_level" if item["level"] == "error" else ""
-            if history := self._history.get(item["id"]):
-                since = history.since
             if online is False and not alone and not self._bridges():
                 online = None  # an app installed but not used: another network works here
-        gone = tuple(d["name"] or d["ieee"] for d in item["devices"] if not d["reachable"])
-        found = radio.status(now, online, self._failures(item), since, problem, partial, gone)
+        show = radio.Devices(item["devices"]).show
+        gone = tuple(show(d["name"] or d["ieee"]) for d in item["devices"] if not d["reachable"])
+        holes = kept.holes(seconds) if kept else []
+        found = radio.status(
+            radio.utc(seconds), online, self._failures(item), kept.since(seconds) if kept else None,
+            problem, partial, gone, tuple((radio.utc(a), radio.utc(b)) for a, b in holes))
         if found["level"] == "green" and not item["watched"]:
             found["say"].append(["w_unwatched"])
         return found
@@ -462,7 +569,7 @@ class Analysis:
         """The errors, with the colour of each hour and which devices failed just now."""
         if not errors:
             return errors
-        recent = {f[2] for f in radio.within(failures, radio.RED_WINDOW, now)}
+        recent = {f[2] for f in radio.within(failures, radio.RED_WINDOW, radio.utc(radio.epoch(now)))}
 
         def devices(part: dict) -> dict:
             return {**part, "devices": [{**d, "level": "red" if d["name"] in recent else "yellow"}
@@ -470,7 +577,7 @@ class Analysis:
 
         return {
             **devices(errors), "before": devices(errors["before"]),
-            "early": not radio.settled(errors),
+            "early": not errors["settled"],
             "hours": [{**h, "level": radio.hour_level(sum(h["kinds"].values()))}
                       for h in errors["hours"]],
         }
@@ -507,14 +614,16 @@ class Analysis:
                 users[dongle] = {"system": item["system"], "firmware": item["firmware"],
                                  "firmware_type": item["firmware_type"]}
             taken = tuple(n["channel"] for n in own if n["id"] != item["id"])
-            unreachable = [{"name": d["name"] or d["ieee"], "seen": d.get("seen", "")}
+            show = radio.Devices(item["devices"]).show
+            unreachable = [{"name": show(d["name"] or d["ieee"]), "seen": d.get("seen", "")}
                            for d in item["devices"] if not d.get("reachable", True)]
             result = self._errors_of(item)
             shown.append(
                 {
                     **{k: item[k] for k in ("id", "system", "name", "version", "online",
                                             "firmware_type", "firmware", "level")},
-                    "chip": chip, "family": family,
+                    "chip": chip, "chip_later": not chip and self._chip_later(dongle),
+                    "family": family,
                     "experimental": family not in radio.TESTED,
                     "antenna": dongle, "connection": connection,
                     "channel": channel, "ask_channel": manual,
@@ -539,6 +648,7 @@ class Analysis:
             "antennas": [
                 {"id": d.id, "brand": d.brand.name, "model": d.model, "name": d.name,
                  "chip": " + ".join(r["chip"] for r in self._chips.get(d.id, [])),
+                 "chip_later": not self._chips.get(d.id) and self._chip_later(d.id),
                  **users.get(d.id, nobody)}
                 for d in self._registry.listed()
             ],

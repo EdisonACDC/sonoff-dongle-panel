@@ -8,6 +8,7 @@ import logging
 import re
 import shutil
 import subprocess
+import zoneinfo
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from test_panel import (  # noqa: F401
 )
 
 import analysis
+import history
 import pages
 import panel
 import radio
@@ -97,6 +99,8 @@ class Instance:
         self.topics, self.zha, self.mqtt = topics or {}, zha or {}, mqtt
         self.deny, self.broken, self.dongles = deny, broken, dongles
         self.calls, self.commands, self.scans = [], [], 0
+        # Lines sent in each answer, how many the log has already forgotten, are there cursors?
+        self.sent, self.lost, self.cursors = [], 0, True
 
     async def http(self, request):
         assert request.headers["Authorization"] == f"Bearer {TOKEN}"
@@ -116,11 +120,25 @@ class Instance:
         elif path == "/addons":
             data = {"addons": [{**a, "options": {"password": SECRETS[1]}} for a in self.apps]}
         elif path.endswith("/logs"):
-            assert request.query == {"lines": str(supervisor.LOG_LINES)}
-            return web.Response(text=self.logs, content_type="text/plain")
+            return self.journal(request)
         else:
             return web.Response(status=404)
         return web.json_response({"result": "ok", "data": data})
+
+    def journal(self, request):
+        """As the Supervisor: the last lines, or those from a cursor on. What is lost is lost."""
+        lines = self.logs.split("\n") if self.logs else []
+        if asked := request.headers.get("Range"):
+            cursor, skip, most = re.fullmatch(r"entries=s=x;i=(\d+):(\d+):(\d+)", asked).groups()
+            start = max(int(cursor) - self.lost, 0) + int(skip)
+            assert int(most) == supervisor.LOG_LINES and not request.query
+        else:
+            assert request.query == {"lines": str(supervisor.LOG_LINES)}
+            start = max(len(lines) - supervisor.LOG_LINES, 0)
+        part = lines[start:start + supervisor.LOG_LINES]
+        self.sent.append(len(part))
+        headers = {"X-First-Cursor": f"s=x;i={self.lost + start}"} if part and self.cursors else {}
+        return web.Response(text="".join(p + "\n" for p in part), content_type="text/plain", headers=headers)
 
     async def home(self, request):
         ws = web.WebSocketResponse()
@@ -156,13 +174,14 @@ async def unreachable(*_):
 @pytest.fixture(autouse=True)
 def quick(monkeypatch):
     monkeypatch.setattr(analysis, "PAUSE_SECONDS", 0)
+    monkeypatch.setattr(analysis, "clock", lambda: DAY + timedelta(hours=5))
     monkeypatch.setattr(supervisor, "QUIET_SECONDS", 0.1)
     # The simulated dongles have addresses of a home network: never really contact them.
     monkeypatch.setattr(smlight, "fetch", unreachable)
 
 
 @contextlib.asynccontextmanager
-async def running(instance):
+async def running(instance, folder=None):
     """The real app (without nginx) on a simulated instance."""
     fake = web.Application()
     fake.router.add_get("/core/websocket", instance.home)
@@ -179,7 +198,7 @@ async def running(instance):
             def close(self):
                 pass
 
-        app = panel.Panel(panel.Options(), session, Keeper(), reader)
+        app = panel.Panel(panel.Options(), session, Keeper(), reader, folder)
         app.registry.handle_event({"add": list(instance.dongles)})
         runner = await serve(app.application(), "127.0.0.1", front)
         try:
@@ -415,7 +434,7 @@ def test_zigbee2mqtt_with_wifi():
     assert view["antennas"][0]["system"] == "Zigbee2MQTT"
     assert [n["name"] for n in view["wifi"]["networks"]] == ["Casa", "Ospiti"]
     assert one["suspect"] == {"index": 0, "signal": 80, "sure": True}
-    assert one["errors"]["kinds"] == {"channel": 40} and len(one["errors"]["hours"]) == 3
+    assert one["errors"]["kinds"] == {"channel": 40} and len(one["errors"]["hours"]) == 24
     assert [d["name"] for d in one["talk"]["devices"] if d["much"]] == ["Luce 7"]
     assert one["talk_from"] == "health"
     causes = {c["cause"]: c["level"] for c in one["diagnosis"]["causes"]}
@@ -446,7 +465,7 @@ def test_zha():
     view = analyse(Instance(points=[ap(channel=11, signal=20)], apps=(), mqtt=False, zha=zha(log=log)))
     one, = view["radios"]
     assert (one["system"], one["channel"], one["family"], one["connection"]) == ("ZHA", 15, "silabs", "usb")
-    assert one["errors"]["kinds"] == {"no_route": 12} and not one["errors"]["hours"]
+    assert one["errors"]["kinds"] == {"no_route": 12} and one["errors"]["partial"]
     assert one["errors"]["devices"][0]["name"] == "Presa cucina"
     assert one["talk_why"] == "zha" and can(view)["errors"] == "zha_errors"
     assert ["n_clean_errors"] in one["diagnosis"]["notes"]
@@ -536,28 +555,28 @@ def restarted(before=8, after=0, firmware=("20240710", "20240710"), hours=3.0):
 
 
 def test_1_errors_are_split_at_the_last_restart():
-    split = read(*restarted(8, 3).splitlines()).result()
+    split = result(read(*restarted(8, 3).splitlines()))
     assert split["kinds"] == {"buffer": 3} and split["before"]["kinds"] == {"no_route": 8}
     assert [d["name"] for d in split["devices"]] == ["Luce 2"]
     assert (split["since"], split["why"], split["seconds"]) == ("2026-12-30T11:00:00", "restart", 10800)
-    assert [(h["before"], sum(h["kinds"].values())) for h in split["hours"]][:2] == [(8, 8), (0, 3)]
-    changed = read(*restarted(firmware=("20230507", "20240710")).splitlines()).result()
+    assert [(h["before"], sum(h["kinds"].values())) for h in split["hours"]][-5:-3] == [(8, 8), (0, 3)]
+    changed = result(read(*restarted(firmware=("20230507", "20240710")).splitlines()))
     assert changed["why"] == "firmware" and changed["total"] == 0
     # The log without the start: Zigbee2MQTT itself tells since when it runs, also if it is quiet.
     lines = [failed("Luce 1", minutes=n) for n in (0, 5, 90)]
-    started = read(*lines).result(DAY + timedelta(minutes=60), DAY + timedelta(hours=30))
-    assert (started["total"], started["before"]["total"], started["seconds"]) == (1, 2, 29 * 3600)
-    quiet = read(*lines).result(DAY + timedelta(hours=2), DAY + timedelta(hours=4))
+    started = result(read(*lines), DAY + timedelta(minutes=60), DAY + timedelta(hours=20))
+    assert (started["total"], started["before"]["total"], started["seconds"]) == (1, 2, 19 * 3600)
+    quiet = result(read(*lines), DAY + timedelta(hours=2), DAY + timedelta(hours=4))
     assert (quiet["total"], quiet["before"]["total"], quiet["seconds"]) == (0, 3, 7200)
     # Without a known start, everything counts.
-    assert read(*lines).result()["total"] == 3 and read(*lines).result()["why"] == "log"
+    assert result(read(*lines))["total"] == 3 and result(read(*lines))["why"] == "log"
 
     # The diagnosis only looks at the recent ones.
     clean = radio.networks([[ap(channel=11, signal=10)]] * 5)
-    old = read(*restarted(40, 0).splitlines()).result()
+    old = result(read(*restarted(40, 0).splitlines()))
     diagnosis = radio.diagnose(11, clean, 5, old, None)
     assert diagnosis["causes"] == [] and diagnosis["summary"] == "s_early"
-    old = read(*restarted(40, 0, hours=25).splitlines()).result()
+    old = result(read(*restarted(40, 0, hours=25).splitlines()))
     assert radio.diagnose(11, clean, 5, old, None)["summary"] == "s_fine"
     view = analyse(Instance(points=[ap(channel=11, signal=10)], topics=bridge(), logs=restarted(40)))
     assert view["radios"][0]["errors"]["before"]["total"] == 40
@@ -569,20 +588,20 @@ def test_2_probable_causes_come_first():
     strong = radio.networks([[ap()]] * 5)
     talk = {"devices": [{"name": "Luce 7", "much": True}]}
     # Wi-Fi without proof: its advice is only for later, and never repeats the other.
-    lonely = read(*(failed("Luce 1", "BUFFER_FULL", n) for n in range(20)),
-                  *(failed("Luce 1", minutes=n) for n in range(6))).result()
+    lonely = result(read(*(failed("Luce 1", "BUFFER_FULL", n) for n in range(20)),
+                         *(failed("Luce 1", minutes=n) for n in range(6))))
     one = radio.diagnose(11, strong, 5, lonely, talk)
     assert [(c["cause"], c["level"]) for c in one["causes"]] == [
         ("traffic", "probable"), ("antenna", "unknown"), ("wifi", "unknown")]
     assert [a[0] for a in one["advice"]] == ["a_traffic", "a_position"]
     assert [a[0] for a in one["later"]] == ["a_width", "a_wifi", "a_zigbee"]
     # Wi-Fi with proof: first.
-    busy = read(*(failed(f"Luce {1 + n % 6}", "MAC_CHANNEL_ACCESS_FAILURE", n) for n in range(40))).result()
+    busy = result(read(*(failed(f"Luce {1 + n % 6}", "MAC_CHANNEL_ACCESS_FAILURE", n) for n in range(40))))
     two = radio.diagnose(11, strong, 5, busy, talk)
     assert two["causes"][0]["cause"] == "wifi" and two["causes"][0]["level"] == "probable"
     assert two["advice"][0] == ["a_width"] and two["later"] == []
     # No recent errors: nothing to do now about Wi-Fi.
-    three = radio.diagnose(11, strong, 5, read(*restarted().splitlines()).result(), None)
+    three = radio.diagnose(11, strong, 5, result(read(*restarted().splitlines())), None)
     assert three["advice"] == [] and three["later"][0] == ["a_width"]
 
 
@@ -756,6 +775,13 @@ def read(*lines, devices=DEVICES):
     return reader
 
 
+def result(reader, started=None, now=None):
+    """What the page shows of a log, kept in the history of the app."""
+    end, one = radio.epoch(now or reader.last or DAY), history.History()
+    one.add(reader, end, False, started=started and radio.epoch(started))
+    return one.result(end)
+
+
 @pytest.mark.parametrize("text, kind, name", [
     (failed("Luce 1"), "no_route", "Luce 1"),
     (failed("Luce 1/left", "BUFFER_FULL"), "buffer", "Luce 1"),
@@ -768,9 +794,9 @@ def read(*lines, devices=DEVICES):
                  "message": "z2m: Publish 'set' 'x' to 'Luce 1' failed: 'BUFFER_FULL'"}), "buffer", "Luce 1"),
 ])
 def test_log_formats(text, kind, name):
-    result = read(text).result()
-    assert result["kinds"] == {kind: 1} and result["devices"][0]["name"] == name
-    assert result["first"] == "2026-12-30T10:00:00"
+    found = result(read(text))
+    assert found["kinds"] == {kind: 1} and found["devices"][0]["name"] == name
+    assert found["first"] == "2026-12-30T10:00:00"
 
 
 def test_what_is_not_an_error():
@@ -780,13 +806,13 @@ def test_what_is_not_an_error():
         line("z2m: Received MQTT message on 'x' with data 'NO_ROUTE timeout'", "warning"),
         line("zh: retry after BUFFER_FULL", "debug"), "a stack trace with timeout", "{broken", "",
     )
-    assert reader.result()["total"] == 0 and reader.understood == 4
+    assert not reader.errors and reader.understood == 4
 
 
 def test_short_missing_and_unknown_logs():
-    undated = read("[10:00] error: Publish 'x' 'y' to 'Luce 1' failed: 'timeout'").result()
-    assert undated["total"] == undated["undated"] == 1 and not undated["hours"]
-    for logs, why in (("", "empty"), ("boh\nboh", "format"), (line("z2m: ok", "info"), "")):
+    undated = read("[10:00] error: Publish 'x' 'y' to 'Luce 1' failed: 'timeout'")
+    assert undated.undated == 1 and not undated.errors
+    for logs, why in (("", "empty"), ("boh\nboh", "format"), ("[10:00] info: ok", "undated"), (line("z2m: ok", "info"), "")):
         one = analyse(Instance(topics=bridge(), logs=logs))["radios"][0]
         assert one["why"] == why and (one["errors"] is None) == bool(why)
     one = analyse(Instance(topics=bridge(), apps=()))["radios"][0]
@@ -794,20 +820,24 @@ def test_short_missing_and_unknown_logs():
 
 
 def test_talkers_from_the_log():
+    def rates_of(*lines):
+        reader = read(*lines)
+        return radio.rates(reader.published, reader.seconds)
+
     lines = [line(f"z2m:mqtt: MQTT publish: topic 'zigbee2mqtt/Luce {1 + n % 6}', payload ''", "info", n / 60)
              for n in range(60)]
     lines += [line("z2m:mqtt: MQTT publish: topic 'zigbee2mqtt/Luce 7', payload ''", "info", n / 60)
               for n in range(1200)]
-    rates = read(*lines).rates()
+    rates = rates_of(*lines)
     assert [d["name"] for d in radio.talkers(rates)["devices"] if d["much"]] == ["Luce 7"]
     assert radio.talkers({"a": 5.0, "b": 0.1}) is None
-    assert read(*lines[:30]).rates() == {}
+    assert rates_of(*lines[:30]) == {}
 
 
 def test_diagnosis_levels():
     def errors(**kinds):
         lines = [failed(f"Luce {1 + n % 6}", s, n) for s, count in kinds.items() for n in range(count)]
-        return read(*lines).result()
+        return result(read(*lines))
 
     strong = radio.networks([[ap()]] * 5)
     clean = radio.networks([[ap(channel=11, signal=10)]] * 5)
@@ -819,7 +849,7 @@ def test_diagnosis_levels():
     busy = radio.diagnose(11, clean, 5, errors(NWK_NO_ROUTE=40), None)
     assert [(c["cause"], c["level"]) for c in busy["causes"]] == [("antenna", "probable")]
     assert ["n_clean_errors"] in busy["notes"] and [a[0] for a in busy["advice"]] == ["a_position"]
-    lonely = read(*(failed("Luce 1", minutes=n) for n in range(20)), failed("Luce 2")).result()
+    lonely = result(read(*(failed("Luce 1", minutes=n) for n in range(20)), failed("Luce 2")))
     assert radio.diagnose(11, clean, 5, lonely, None)["causes"][0]["cause"] == "distance"
     results = [radio.diagnose(c, f, 5, e, None) for c in (11, 26) for f in (strong, clean)
                for e in (none, errors(MAC_CHANNEL_ACCESS_FAILURE=99, BUFFER_FULL=99), lonely)]
@@ -840,13 +870,13 @@ EMBER = """\
 
 
 def test_6_ember_notices_are_not_failed_commands():
-    result = read(*EMBER.splitlines()).result()
-    assert result["kinds"] == {"timeout": 1} and result["devices"][0]["name"] == "Luce 3"
-    assert result["notices"]["kinds"] == {
+    found = result(read(*EMBER.splitlines()))
+    assert found["kinds"] == {"timeout": 1} and found["devices"][0]["name"] == "Luce 3"
+    assert found["notices"]["kinds"] == {
         "r_source": 1, "r_none": 1, "r_direct": 1, "r_return": 1, "r_expired": 1}
-    assert result["notices"]["devices"][0] == {
+    assert found["notices"]["devices"][0] == {
         "name": "Luce 1", "total": 3, "kinds": {"r_source": 1, "r_direct": 1, "r_return": 1}}
-    assert sum(sum(h["kinds"].values()) for h in result["hours"]) == 1
+    assert sum(sum(h["kinds"].values()) for h in found["hours"]) == 1
     italian = radio_page.TEXTS["it"]
     assert italian["r_expired"].lower() == "messaggio scaduto, dispositivo addormentato o assente"
     assert italian["r_return"].lower() == "percorso di ritorno perso"
@@ -856,15 +886,15 @@ def test_6_ember_notices_are_not_failed_commands():
     clean = radio.networks([[ap(channel=11, signal=10)]] * 5)
     notice = 'zh:ember:ezsp: Received network/route error ROUTE_ERROR_{} for "{}".'
     many = [line(notice.format("MANY_TO_ONE_ROUTE_FAILURE", 4097 + n % 6), "info", n / 60) for n in range(500)]
-    one = radio.diagnose(11, clean, 5, read(*many).result(), None)
+    one = radio.diagnose(11, clean, 5, result(read(*many)), None)
     assert [(c["cause"], c["level"], c["proof"]) for c in one["causes"]] == [
         ("antenna", "unknown", [["p_notices", 500]])]
-    few = radio.diagnose(11, clean, 5, read(*many[:9]).result(), None)
+    few = radio.diagnose(11, clean, 5, result(read(*many[:9])), None)
     assert few["causes"] == []
-    broken = read(*(failed(f"Luce {1 + n % 6}", minutes=n / 60) for n in range(500))).result()
+    broken = result(read(*(failed(f"Luce {1 + n % 6}", minutes=n / 60) for n in range(500))))
     assert radio.diagnose(11, clean, 5, broken, None)["causes"][0]["level"] == "probable"
     # Those before a restart go to the history too.
-    split = read(*many[:3], line("z2m: Starting Zigbee2MQTT version 2.7.0 (commit #x)", "info", 5)).result()
+    split = result(read(*many[:3], line("z2m: Starting Zigbee2MQTT version 2.7.0 (commit #x)", "info", 5)))
     assert split["notices"]["total"] == 0 and split["before"]["notices"]["total"] == 3
 
 
@@ -989,9 +1019,11 @@ def test_colour_green():
 
 def test_colour_grey_and_never_green_with_partial_data():
     for more in ({"since": None}, {"problem": "denied"}, {"problem": "which_log"}, {"partial": "w_zha"},
+                 {"holes": ((NOW - timedelta(hours=3), NOW - timedelta(hours=2)),)},
                  {"partial": "low_level"}, {"online": None}, {"since": NOW - timedelta(hours=2)}):
         assert colour(**more)["level"] == "grey", more
-    assert colour(since=NOW - timedelta(minutes=130))["say"] == [["w_short", {"for": 7200}]]
+    assert colour(since=NOW - timedelta(minutes=130))["say"] == [
+        ["w_collect", {"for": 7200}], ["w_none_yet"]]
 
 
 @pytest.mark.parametrize("count, level", [(0, "green"), (1, "yellow"), (2, "yellow"), (3, "red"), (4, "red")])
@@ -1034,28 +1066,9 @@ def test_words_of_the_state():
     assert colour(failures(5, kind="buffer"))["say"][0][0] == "w_full"
     assert colour(unreachable=tuple("ABCDE"))["say"] == [["w_unreachable", "A, B, C (+2)"]]
     # Network notices never colour anything.
-    history = radio.History()
-    history.add(LONG, NOW, [(NOW, "r_source", "A")] * 50, NOW)
-    assert colour(history.failures, history.since)["level"] == "green"
-
-
-def test_history_joins_the_readings():
-    at = lambda hours: NOW - timedelta(hours=hours)
-    history = radio.History()
-    history.add(at(26), at(24.5), [(at(25.5), "timeout", "Vecchio")], at(24.5))
-    for hour in range(25, 0, -1):  # a busy log: each reading only covers an hour and a half
-        errors = [(at(5), "timeout", "Luce")] if hour - 1 <= 5 <= hour + 0.5 else []
-        history.add(at(hour + 0.5), at(hour - 1), errors, at(hour - 1))
-    assert history.since == at(26) and [f[2] for f in history.failures] == ["Luce"]  # counted once
-    assert colour(history.failures, history.since)["level"] == "yellow"
-    # A hole: what happened in it is not known, what was seen before stays true.
-    history.add(at(-3), at(-4), [], at(-4))
-    assert history.since == at(-3) and len(history.failures) == 1
-    # The same reading twice changes nothing.
-    twice = radio.History()
-    for _ in range(2):
-        twice.add(at(3), at(0), [(at(3), "timeout", "A"), (at(1), "timeout", "A")], NOW)
-    assert len(twice.failures) == 2
+    kept, end = history.History(), radio.epoch(NOW)
+    kept.cover, kept.events = [[radio.epoch(LONG), end]], [[end, "r_source", "A", 50]]
+    assert colour(kept.failures)["level"] == "green"
 
 
 def real_log(*minutes, hours=30.0):
@@ -1194,6 +1207,304 @@ def test_dots_in_the_list(monkeypatch):
     assert max("green", "grey", "red", "yellow", key=radio.LEVELS.index) == "red"
 
 
+# ------------------------------------------------------------------------ history (1.4.0)
+
+
+def ping(name, when):
+    return (f"[{when:%Y-%m-%d %H:%M:%S}] warning: \tz2m: Failed to ping '{name}' (attempt 1/1, x failed "
+            "(Timeout - 1 - 2))")
+
+
+def ok(when):
+    return f"[{when:%Y-%m-%d %H:%M:%S}] info: \tz2m: x {when:%H:%M}"
+
+
+def ago(hours):
+    return NOW - timedelta(hours=hours)
+
+
+class House:
+    '''An instance and its app over time: at() moves the clock and reads what is new.'''
+
+    def __init__(self, monkeypatch, folder, **more):
+        self.lines, self.folder, self.patch = [], folder, monkeypatch
+        self.instance = Instance(**{"topics": bridge(), **more})
+
+    def at(self, *moments, view=True):
+        '''Each moment: (time, new lines). The app is switched on, reads them all and stops.'''
+        async def scenario():
+            async with running(self.instance, self.folder) as (app, _, __):
+                for now, lines in moments:
+                    self.lines += lines
+                    self.instance.logs = "\n".join(self.lines)
+                    self.patch.setattr(analysis, "clock", lambda now=now: now)
+                    await app.analysis._look()
+                self.app = app.analysis
+                return app.analysis.view()["radios"][0]
+
+        return asyncio.run(scenario())
+
+    def forget(self, count):
+        '''The log rotates: its first lines are gone.'''
+        del self.lines[:count]
+        self.instance.lost += count
+
+    def steady(self, start, end, minutes=10):
+        found = []
+        while start <= end:
+            found.append((start, [ok(start)]))
+            start += timedelta(minutes=minutes)
+        return found
+
+
+def test_only_new_lines_are_read(monkeypatch, tmp_path):
+    house = House(monkeypatch, tmp_path)
+    one = house.at((ago(2), [ok(ago(30)), *(ok(ago(2.5)) + str(n) for n in range(500)), ping("Luce 1", ago(2))]),
+                   (ago(1), [ok(ago(1))]), (ago(0.8), []), (NOW, [ping("Luce 2", ago(0.5)), ok(NOW)]))
+    assert house.instance.sent == [502, 6, 5, 7]  # the five known lines and the new ones
+    assert one["errors"]["total"] == 2 and one["status"]["level"] == "yellow"
+
+
+def test_the_log_rotates(monkeypatch, tmp_path):
+    monkeypatch.setattr(supervisor, "LOG_LINES", 40)
+    house = House(monkeypatch, tmp_path)
+    lines = [ok(ago(30) + timedelta(seconds=n)) for n in range(39)]
+    house.at((ago(1), [*lines, ping("Luce 1", ago(1.2))]))
+    # The place of the first line is gone, the last lines read are still there: no hole.
+    house.forget(30)
+    one = house.at((ago(0.8), [ping("Luce 1", ago(0.9))]))
+    assert one["errors"]["total"] == 2 and not one["errors"]["holes"]
+    # Everything read is gone: a hole. What was seen stays, and it is said.
+    house.forget(len(house.lines))
+    one = house.at((NOW, [ok(ago(0.1)), ping("Luce 2", ago(0.05))]))
+    assert one["errors"]["total"] == 3 and len(one["errors"]["holes"]) == 1
+    assert [s[0] for s in one["status"]["say"]][-2:] == ["w_hole", "w_collect"]
+
+
+def test_a_hole_is_never_green(monkeypatch, tmp_path):
+    house = House(monkeypatch, tmp_path)
+    assert house.at((ago(3), [ok(ago(40)), ok(ago(3))]))["status"]["level"] == "green"
+    house.forget(2)
+    one = house.at((NOW, [ok(ago(1)), ok(NOW)]))
+    assert one["status"]["level"] == "grey" and not one["errors"]["settled"]
+    assert one["status"]["say"] == [["w_collect", {"for": 3600}], ["w_none_yet"],
+                                    ["w_hole", {"at": "2026-12-30T09:00:00"}, {"at": "2026-12-30T11:00:00"}]]
+    assert [h["hour"][11:13] for h in one["errors"]["hours"] if h["missing"]] == ["09", "10"]
+    # A day later, without other holes, it is green again.
+    later = NOW + timedelta(hours=23, minutes=30)
+    assert house.at(*house.steady(NOW, later))["status"]["level"] == "green"
+    # The reading stopped working: the last known state does not stay green.
+    house.instance.broken = (r"/logs",)
+    one = house.at((later + timedelta(hours=1), []))
+    assert one["status"]["level"] == "grey" and len(one["errors"]["holes"]) == 1
+
+
+def test_the_app_restarts(monkeypatch, tmp_path):
+    house = House(monkeypatch, tmp_path)
+    before = house.at((ago(5), [ok(ago(30)), ping("Luce 1", ago(6)), ok(ago(5))]))
+    assert before["errors"]["total"] == 1
+    # Off for five hours: what was written meanwhile is still in the log.
+    after = house.at((NOW, [ping("Luce 2", ago(2)), ok(NOW)]))
+    assert after["errors"]["total"] == 2 and not after["errors"]["holes"]
+    assert house.instance.sent == [3, 5]
+    # Before the first reading, what was saved is already there, but the colour waits.
+    async def scenario():
+        async with running(house.instance, tmp_path) as (app, _, __):
+            await app.analysis._detect()
+            one, = app.analysis.view()["radios"]
+            assert one["errors"]["total"] == 2 and one["status"]["say"] == [["why_wait"]]
+    asyncio.run(scenario())
+    # Without the saved file it would only know the log that is left.
+    house.forget(3)
+    assert House.at(house, (NOW, []))["errors"]["total"] == 2
+    (tmp_path / history.FILE_NAME).unlink()
+    assert house.at((NOW, []))["errors"]["total"] == 1
+
+
+def test_a_long_absence_is_read_in_parts(monkeypatch, tmp_path):
+    monkeypatch.setattr(supervisor, "LOG_LINES", 50)
+    house = House(monkeypatch, tmp_path)
+    house.at((ago(5), [ok(ago(30)), *(ok(ago(5)) + str(n) for n in range(9))]))
+    many = [ok(ago(4) + timedelta(minutes=n)) for n in range(230)]
+    many[30], many[120] = ping("Luce 1", ago(3.5)), ping("Luce 2", ago(2))
+    one = house.at((NOW, many))
+    assert one["errors"]["total"] == 2 and not one["errors"]["holes"] and len(house.instance.sent) >= 5
+    # Too much for one reading: the rest at the next one, never green in the meantime.
+    monkeypatch.setattr(analysis, "MAX_PARTS", 2)
+    house = House(monkeypatch, tmp_path / "x")
+    (tmp_path / "x").mkdir()
+    house.at((ago(5), [ok(ago(30)), *(ok(ago(5)) + str(n) for n in range(9))]))
+    one = house.at((NOW, many))
+    assert one["status"]["level"] != "green" and one["errors"]["holes"]
+    one = house.at((NOW, []), (NOW, []))
+    assert one["errors"]["total"] == 2 and not one["errors"]["holes"]
+
+
+@pytest.mark.parametrize("cursors", [True, False])
+def test_the_same_error_is_counted_once(monkeypatch, tmp_path, cursors):
+    house = House(monkeypatch, tmp_path)
+    house.instance.cursors = cursors  # an older Supervisor does not tell the place
+    lines = [ok(ago(30)), ping("Luce 1", ago(2)), ping("Luce 1", ago(2)), ping("Luce 1", ago(1.5))]
+    for moment in (ago(1), ago(0.9), NOW):
+        one = house.at((moment, lines), (moment, []))
+        lines = []
+        assert one["errors"]["total"] == 3
+    # Also if the place is lost: the same lines are read again, not counted again.
+    house.app._store.logs.clear()
+    house.app._store.save(radio.epoch(NOW))
+    assert house.at((NOW, []))["errors"]["total"] == 3
+
+
+@pytest.mark.parametrize("hours, level, recent, older", [
+    (23, "yellow", 1, 0), (25, "green", 0, 1), (24 * 7 - 1, "green", 0, 1), (24 * 7 + 1, "green", 0, 0)])
+def test_errors_of_23_and_25_hours_ago(monkeypatch, tmp_path, hours, level, recent, older):
+    house = House(monkeypatch, tmp_path)
+    house.at((ago(hours - 0.2), [ok(ago(200)), ping("Luce 1", ago(hours)), ok(ago(hours - 0.1))]))
+    one = house.at((NOW, [ok(ago(1))]))
+    assert one["status"]["level"] == level
+    assert (one["errors"]["total"], one["errors"]["before"]["total"]) == (recent, older)
+    assert sum(sum(h["kinds"].values()) for h in one["errors"]["hours"]) == recent
+
+
+@pytest.mark.parametrize("day, offsets", [("2026-10-25", (120, 60)), ("2026-03-29", (60, 120))])
+def test_the_clock_changes(monkeypatch, day, offsets):
+    rome = zoneinfo.ZoneInfo("Europe/Rome")
+    monkeypatch.setattr(radio, "ZONE", rome)
+    midnight = datetime.fromisoformat(day + "T00:00").replace(tzinfo=rome).timestamp()
+    wall = lambda minutes: radio.local(midnight + minutes * 60)
+    one, last = history.History(), None
+    # One error every 20 minutes for 8 real hours, read every 40 minutes.
+    for start in range(0, 480, 40):
+        reader = read(*(ping("Luce 1", wall(m)) for m in (start, start + 20)))
+        one.add(reader, midnight + (start + 30) * 60, bool(start))
+    end = midnight + 470 * 60
+    assert [round((e[0] - midnight) / 60) for e in one.events] == list(range(0, 480, 20))
+    assert not one.holes(end)
+    shown = one.result(end)
+    assert shown["total"] == 24 and len(shown["hours"]) == 24
+    assert [sum(h["kinds"].values()) for h in shown["hours"]][-8:] == [3] * 8
+    names = [h["hour"][11:13] for h in shown["hours"]][-8:]
+    assert names.count("02") == (2 if offsets[0] > offsets[1] else 0)
+    # The whole log read again after the change, in one go: the same moments.
+    again = history.History()
+    again.add(read(*(ping("Luce 1", wall(m)) for m in range(0, 480, 20))), end, False)
+    assert [e[0] for e in again.events] == [e[0] for e in one.events]
+
+
+def test_what_is_saved(monkeypatch, tmp_path, caplog):
+    house = House(monkeypatch, tmp_path)
+    house.at((NOW, [ok(ago(30)), ping("Luce 1", ago(2)), ping("Luce 1", ago(1))]))
+    text = (tmp_path / history.FILE_NAME).read_text("utf-8")
+    data = json.loads(text)
+    kept, = data["networks"].values()
+    assert [e[1:] for e in kept["events"]] == [["timeout", "Luce 1", 1]] * 2
+    assert "Failed to ping" not in text and "192.168" not in text
+    assert not any(secret in text for secret in SECRETS)
+    assert [p.name for p in tmp_path.iterdir()] == [history.FILE_NAME]  # no half files left
+    # A broken file: it starts again, the app still works.
+    for broken in ("{", "[]", '{"version":9}', text.replace('"timeout"', "7"),
+                   text.replace(str(kept["cover"][0][0]), "1e400"), text.replace('"cover"', '"x"')):
+        (tmp_path / history.FILE_NAME).write_text(broken, "utf-8")
+        assert history.Store(tmp_path).networks == {}
+    assert "cannot be read" in caplog.text
+    assert history.Store(tmp_path / "missing").networks == {}
+    history.Store(tmp_path / "missing").save(0)
+    assert "cannot be saved" in caplog.text
+
+
+def test_the_size_has_a_limit(tmp_path, monkeypatch):
+    now, store = radio.epoch(NOW), history.Store(tmp_path)
+    for name in range(history.MAX_NETWORKS + 3):
+        one = store.network(str(name))
+        one.cover, one.line = [[now - 6 * 86400, now]], now - name
+    first = store.networks["0"]
+    first.events = [[now - 500_000 + n * 10, "timeout", f"Luce {n}", 1] for n in range(50_000)]
+    first.events += [[now, "r_none", "x", 1]] * 10
+    store.save(now)
+    assert len(store.networks) == history.MAX_NETWORKS and "14" not in store.networks
+    assert len(first.events) == history.MAX_EVENTS and not any(e[1] == "r_none" for e in first.events)
+    # What was thrown away is not covered any more.
+    assert first.cover[0][0] == first.events[0][0]
+    monkeypatch.setattr(history, "MAX_BYTES", 100_000)
+    store.save(now)
+    assert (tmp_path / history.FILE_NAME).stat().st_size <= 100_000
+    assert history.Store(tmp_path).networks["0"].events[-1][2] == "Luce 49999"
+    # Many notices weigh as one an hour.
+    one = history.History()
+    for n in range(300):
+        one._put(now + n, "r_none", "x")
+    assert one.events == [[now, "r_none", "x", 300]]
+
+
+def test_zha_repetitions_are_added(monkeypatch):
+    def entry(count, last):
+        return [{"level": "warning", "messages": ["[0x1A2B:1:0x0006]: TXStatus.NWK_NO_ROUTE"], "count": count,
+                 "first": radio.epoch(ago(5)), "last": radio.epoch(ago(last))}]
+
+    one, devices = history.History(), radio.Devices([])
+    for count, last, total in ((3, 4, 3), (3, 4, 3), (5, 1, 5), (1, 0.5, 6)):
+        one.add_zha(entry(count, last), devices, radio.epoch(ago(last)), True)
+        assert sum(e[3] for e in one.events) == total
+    assert max(e[0] for e in one.events) == radio.epoch(ago(0.5))
+
+
+def test_names_and_models(monkeypatch):
+    unnamed = {**device(9, "0xa4c1380000000009"), "ieee_address": "0xa4c1380000000009",
+               "definition": {"model": "TRVZB"}}
+    comma = {**device(10, " Bagno , luce "), "model_id": "X"}
+    topics = {**bridge(), "zigbee2mqtt/bridge/devices": json.dumps([*DEVICES, unnamed, comma])}
+    logs = "\n".join([ok(ago(30)), ping("0xa4c1380000000009", ago(0.1)), ping(" Bagno , luce ", ago(0.2)), ok(NOW)])
+    one, = seen(monkeypatch, topics=topics, logs=logs)["radios"]
+    assert [d["name"] for d in one["errors"]["devices"]] == ["0xa4c1380000000009 (TRVZB)", "Bagno, luce"]
+    assert one["status"]["say"][0][1] == "0xa4c1380000000009 (TRVZB)"
+    assert {d["level"] for d in one["errors"]["devices"]} == {"red"}
+    devices = radio.Devices([{"ieee": "00:11:22:33:44:55:66:77", "name": "", "address": 6699,
+                              "coordinator": False, "model": "TRVZB"}])
+    assert devices.show("0x1a2b") == "0x1a2b (TRVZB)" and devices.show("0x9999") == "0x9999"
+    assert devices.show("00:11:22:33:44:55:66:77") == "00:11:22:33:44:55:66:77 (TRVZB)"
+
+
+def test_the_chip_is_asked_or_remembered(monkeypatch, tmp_path):
+    answer = {"text": json.dumps({"Info": {"model": "SLZB-06", "zb_hw": "CC2652P", "zb_version": 20240710}})}
+
+    async def fetch(*_):
+        if not answer["text"]:
+            raise smlight.ConsoleError("simulated")
+        return answer["text"]
+
+    monkeypatch.setattr(smlight, "fetch", fetch)
+    instance = Instance(topics=bridge(), dongles=[service("SLZB-06", ("192.168.1.12",), "S1")])
+
+    async def chip(folder, ask):
+        async with running(instance, folder) as (app, _, __):
+            await app.analysis._look()
+            if ask:
+                await app.analysis._ask_chips()
+            view = app.analysis.view()
+            one, = view["radios"]
+            assert (view["antennas"][0]["chip"], view["antennas"][0]["chip_later"]) == (one["chip"], one["chip_later"])
+            return one["chip"], one["chip_later"]
+
+    assert asyncio.run(chip(tmp_path, False)) == ("", True)
+    assert asyncio.run(chip(tmp_path, True)) == ("CC2652P", False)
+    assert asyncio.run(chip(tmp_path, False)) == ("CC2652P", False)  # after a restart
+    answer["text"] = ""
+    assert asyncio.run(chip(None, True)) == ("", False)  # asked, without an answer: not detected
+    assert radio_page.TEXTS["it"]["chip_later"] == "avvia l'analisi per rilevarlo"
+
+
+def test_only_places_given_by_the_supervisor():
+    class Session:
+        def request(self, *_, **__):
+            raise AssertionError("a request left")
+
+    reader = supervisor.Reader(Session(), TOKEN)
+    reader._names = {"logs": {"a_zigbee2mqtt"}}
+    for cursor in ("", "x:0:1", "a\r\nX: y", "s=1 "):
+        with pytest.raises(supervisor.NotAllowed):
+            asyncio.run(reader.log("a_zigbee2mqtt", print, (cursor, 0)))
+
+
 def test_never_only_the_colour():
     css, script = ((APP / "ui" / n).read_text("utf-8") for n in ("extra.css", "radio.js"))
     marks = re.findall(r'\.light\.(\w+)::before\{content:"(.)"', css)
@@ -1254,7 +1565,7 @@ def test_texts():
     needed |= set(re.findall(r'"([pasnrwd]_\w+)"', python))
     needed |= {f"l_{x}" for x in radio.LEVELS} | {"in_hour", "older"}
     needed |= {f"c_{c}" for c in re.findall(r'cause\("(\w+)"', python)}
-    needed |= {f"since_{w}" for w in ("restart", "firmware", "log", "home", "undated")} | {"advice", "later"}
+    needed |= {f"since_{w}" for w in ("restart", "firmware", "log", "day")} | {"advice", "later"}
     needed |= {f"k_{k}{e}" for k, _ in radio.KINDS for e in ("", "_code")}
     needed |= {f"level_{x}" for x in ("confirmed", "probable", "unknown")}
     assert needed - set(english) == set()

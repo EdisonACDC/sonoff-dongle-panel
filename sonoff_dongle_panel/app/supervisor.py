@@ -38,6 +38,7 @@ Z2M_RE = re.compile(r"(?:^|_)zigbee2mqtt(?:_(?!proxy)|$)")
 ZHA_LOGGERS = ("homeassistant.components.zha", "zha", "zigpy", "zigpy_znp", "bellows",
                "zigpy_deconz", "zigpy_zigate", "zigpy_xbee")
 CHIP_RE = re.compile(r"\b(?:CC\d{4}[A-Z0-9]*|EFR32[A-Z0-9]+)\b")
+CURSOR_RE = re.compile(r"[A-Za-z0-9=;]{1,400}")
 LOG_LINES = 20_000
 MAX_LINE = 4_000
 CALL_SECONDS = 40  # a Wi-Fi scan alone takes at least 5
@@ -52,6 +53,8 @@ class Refused(Exception):
 
 class Unavailable(Exception):
     """No useful answer."""
+
+    cursor = ""  # of a log read only in part
 
 
 class NotAllowed(Exception):
@@ -106,16 +109,24 @@ class Reader:
             raise NotAllowed(call)
         return path
 
-    def _request(self, call: str, name: str = "", seconds: float = CALL_SECONDS):
+    def _request(self, call: str, name: str = "", seconds: float = CALL_SECONDS, *,
+                 after: tuple[str, int] | None = None):
         path = self._address(call, name)
         logs = call == "logs"
+        extra = {}
+        if logs and after:
+            # From a line already read, given by the Supervisor itself, a few thousand more.
+            if not CURSOR_RE.fullmatch(after[0]):
+                raise NotAllowed(call)
+            extra["Range"] = f"entries={after[0]}:{int(after[1])}:{LOG_LINES}"
         return self._session.request(
             METHOD,
             self._url + path,
-            params={"lines": str(LOG_LINES)} if logs else None,
+            params={"lines": str(LOG_LINES)} if logs and not after else None,
             headers={
                 "Authorization": f"Bearer {self._token}",
                 "Accept": "text/plain" if logs else "application/json",
+                **extra,
             },
             allow_redirects=False,
             timeout=aiohttp.ClientTimeout(total=seconds),
@@ -174,15 +185,19 @@ class Reader:
         }
         return apps
 
-    async def log(self, slug: str, feed) -> None:
+    async def log(self, slug: str, feed, after: tuple[str, int] | None = None) -> str:
         """Pass the latest lines of a Zigbee2MQTT app to feed(), one at a time.
 
-        Nothing is kept: the lines may contain anything.
+        after: (cursor, lines to skip), to read only what follows. Returns the cursor of
+        the first line passed, also if the reading stops halfway, or "". Nothing is kept: the lines may
+        contain anything.
         """
-        rest = b""
+        rest, cursor = b"", ""
         try:
-            async with self._request("logs", slug, LOG_SECONDS) as response:
+            async with self._request("logs", slug, LOG_SECONDS, after=after) as response:
                 self._check("logs", response.status)
+                cursor = response.headers.get("X-First-Cursor", "")
+                cursor = cursor if CURSOR_RE.fullmatch(cursor) else ""
                 async for chunk in response.content.iter_chunked(65536):
                     *lines, rest = (rest + chunk).split(b"\n")
                     for line in lines:
@@ -191,9 +206,12 @@ class Reader:
                     await asyncio.sleep(0)  # a long log must not stop the consoles
         except (aiohttp.ClientError, OSError, TimeoutError) as err:
             LOG.info("Log not read completely (%s)", type(err).__name__)
-            raise Unavailable("logs") from None
+            stopped = Unavailable("logs")
+            stopped.cursor = cursor
+            raise stopped from None
         if rest:
             feed(rest.decode("utf-8", "replace"))
+        return cursor
 
     # ------------------------------------------------------------ Home Assistant
 
@@ -316,6 +334,7 @@ class Reader:
                     "address": _number(d.get("network_address")),
                     "coordinator": d.get("type") == "Coordinator",
                     "enabled": d.get("disabled") is not True,
+                    "model": _text(_dict(d.get("definition")).get("model")) or _text(d.get("model_id")),
                 }
                 for d in map(_dict, _list(data))
             ]
@@ -385,6 +404,7 @@ class Reader:
                     "ieee": _text(d.get("ieee")),
                     "name": _text(d.get("user_given_name")) or _text(d.get("name")),
                     "address": _number(d.get("nwk")),
+                    "model": _text(d.get("model")),
                     "coordinator": d.get("device_type") == "Coordinator",
                     "reachable": d.get("available") is not False,
                     "seen": _text(d.get("last_seen"), 19),

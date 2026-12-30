@@ -6,7 +6,8 @@ Every value comes from a measure, a log or the user. What is not known stays Non
 import json
 import re
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
+from hashlib import blake2b
 from statistics import median
 
 ZIGBEE = range(11, 27)
@@ -26,7 +27,6 @@ REPEATED = 4  # ...in at least this many measures
 FARTHER = 5  # MHz: a Wi-Fi channel must be at least this much farther from Zigbee
 MANY = 5  # errors per hour
 MIN_ERRORS = 10
-HOURS = 24
 TALK_TIMES = 5  # talks this many times more than the typical device...
 TALK_RATE = 0.1  # ...and at least this many messages per second
 MIN_DEVICES = 5
@@ -41,6 +41,28 @@ FAMILIES = (
     ("zigate", re.compile(r"zigate", re.I)),
     ("nordic", re.compile(r"zboss|nrf", re.I)),
 )
+
+
+# -------------------------------------------------------------------------- times
+
+ZONE: tzinfo | None = None  # the one of the computer; the tests use another
+
+
+def epoch(when: datetime, fold: int = 0) -> float:
+    """Seconds since 1970. A time without a zone is a local one, as in the logs.
+
+    fold=1: the second time that hour comes, when the clock goes back.
+    """
+    return (when if when.tzinfo else when.replace(tzinfo=ZONE, fold=fold)).timestamp()
+
+
+def utc(seconds: float) -> datetime:
+    return datetime.fromtimestamp(seconds, UTC)
+
+
+def local(seconds: float) -> datetime:
+    """As the clock of the house shows it, without zone: pages never convert it again."""
+    return datetime.fromtimestamp(seconds, ZONE).replace(tzinfo=None)
 
 
 def family(text: str) -> str:
@@ -304,6 +326,9 @@ def kind_of(level: str, text: str) -> str:
     return next((kind for kind, pattern in KINDS if pattern.search(text)), "")
 
 
+ADDRESS = re.compile(r"0x[0-9a-f]{4,16}|(?:[0-9a-f]{2}:){7}[0-9a-f]{2}", re.I)
+
+
 class Devices:
     """Finds the name of the device a line talks about."""
 
@@ -311,7 +336,20 @@ class Devices:
         self.coordinators = {d["name"] for d in items if d["coordinator"]}
         self.names = {d["name"] for d in items if d["name"]}
         self._ieee = {d["ieee"].lower(): d["name"] or d["ieee"] for d in items if d["ieee"]}
+        self._models = {}
+        for item in items:
+            if model := " ".join(item.get("model", "").split()):
+                self._models[item["ieee"].lower()] = model
+                if item["address"]:
+                    self._models[f"0x{item['address']:04x}"] = model
         self._address = {d["address"]: d["name"] or d["ieee"] for d in items if d["address"]}
+
+    def show(self, name: str) -> str:
+        """The name for the pages: tidy, and with the model if the device has no real name."""
+        name = self.by_ieee(name)
+        shown = re.sub(r"\s+(?=,)", "", " ".join(name.split()))
+        model = self._models.get(name.lower(), "") if ADDRESS.fullmatch(name) else ""
+        return f"{shown} ({model})" if model else shown
 
     def by_ieee(self, ieee: str) -> str:
         return self._ieee.get(ieee.lower(), ieee)
@@ -342,11 +380,11 @@ class LogReader:
         self.lines = self.understood = self.ours = 0
         self.first: datetime | None = None
         self.last: datetime | None = None
-        self.errors: list[tuple[datetime | None, str, str]] = []  # when, kind, device
+        # Errors, notices and starts: when, kind, device, and how many times the clock went back.
+        self.errors: list[tuple[datetime, str, str, int]] = []
+        self.undated = 0
+        self._turns = 0
         self.published: Counter[str] = Counter()
-        # The last start of Zigbee2MQTT: how many errors came before, and when it was.
-        self._start: tuple[int, datetime | None] | None = None
-        self._firmware = self._firmware_before = ""
 
     @staticmethod
     def _split(line: str) -> tuple[datetime | None, str, str] | None:
@@ -386,8 +424,9 @@ class LogReader:
         when, level, text = parts
         self.understood += 1
         if when:
-            self.first = min(self.first or when, when)
-            self.last = max(self.last or when, when)
+            if self.last and self.last - when > timedelta(minutes=30):
+                self._turns += 1
+            self.first, self.last = self.first or when, when
         if match := PUBLISH.search(text):
             topic = match[1]
             if topic.startswith(self._base):
@@ -396,71 +435,45 @@ class LogReader:
                 if name in self._devices.names and name not in self._devices.coordinators:
                     self.published[name] += 1
             return
+        name = ""
         if START.search(text):
-            self._start = len(self.errors), when
-            self._firmware_before = self._firmware
+            kind = "start"
         elif match := FIRMWARE.search(text):
-            self._firmware = match[1]
+            kind = "fw:" + blake2b(match[1].encode(), digest_size=8).hexdigest()
         elif kind := kind_of(level, text):
-            self.errors.append((when, kind, self._devices.find(text)))
+            name = self._devices.find(text)
+        if kind and when:
+            self.errors.append((when, kind, name, self._turns))
+        elif kind and kind[:2] not in ("st", "fw", "r_"):
+            self.undated += 1
 
     @property
     def seconds(self) -> float:
         return (self.last - self.first).total_seconds() if self.first and self.last else 0
 
-    def rates(self) -> dict[str, float]:
-        """Messages per second from the log, if it covers at least ten minutes."""
-        if self.seconds < 600:
-            return {}
-        return {name: count / self.seconds for name, count in self.published.items()}
+    def moments(self, now: float) -> tuple[float | None, float | None, list[tuple]]:
+        """(first line, last line, errors) in seconds since 1970.
 
-    def _cut(self, started: datetime | None) -> tuple[int, datetime | None, str]:
-        """(errors before it, when, why): the last start, or the beginning of the log."""
-        if self._start:
-            before = self._firmware_before
-            changed = before and self._firmware and before != self._firmware
-            return *self._start, "firmware" if changed else "restart"
-        if started and self.first and started >= self.first:
-            index = next((i for i, (when, _, __) in enumerate(self.errors)
-                          if when and when >= started), len(self.errors))
-            return index, started, "restart"
-        return 0, self.first, "log"
-
-    def result(self, started: datetime | None = None, now: datetime | None = None) -> dict:
-        """The errors since the last start, and apart the older ones.
-
-        started, from Zigbee2MQTT itself, helps if the log does not contain the start.
+        The hour that comes twice when the clock goes back: before the jump it is the first
+        one. After the last jump it is the second one, unless that is still in the future.
         """
-        index, since, why = self._cut(started)
-        seconds = (self.last - since).total_seconds() if since and self.last else 0
-        # A quiet log ends early: the running time is right, if both speak of the same start.
-        if started and now and since and abs((started - since).total_seconds()) < 600:
-            seconds = max(seconds, (now - since).total_seconds())
-        hours = []
-        if self.last and self.first:
-            hour = self.last.replace(minute=0, second=0)
-            start = max(self.first.replace(minute=0, second=0), hour - timedelta(hours=HOURS - 1))
-            while start <= hour:
-                end = start + timedelta(hours=1)
-                here = [i for i, (when, _, __) in enumerate(self.errors)
-                        if when and start <= when < end and self.errors[i][1][:2] != "r_"]
-                kinds = Counter(self.errors[i][1] for i in here)
-                hours.append({"hour": start.isoformat(), "kinds": dict(kinds),
-                              "before": sum(i < index for i in here)})
-                start = end
-        return {
-            **_count(self.errors[index:]),
-            "before": _count(self.errors[:index]),
-            "since": since.isoformat() if since else "", "why": why,
-            "seconds": round(max(seconds, 0)), "hours": hours,
-            "first": self.first.isoformat() if self.first else "",
-            "last": self.last.isoformat() if self.last else "",
-            "undated": sum(when is None and kind[:2] != "r_"
-                           for when, kind, _ in self.errors),
-        }
+        if not self.first or not self.last:
+            return None, None, []
+        second = epoch(self.last, 1) <= now + 120
+
+        def exact(when: datetime, turns: int) -> float:
+            return epoch(when, int(second and turns == self._turns))
+
+        return (exact(self.first, 0), exact(self.last, self._turns),
+                [(exact(when, turns), kind, name) for when, kind, name, turns in self.errors])
 
 
-def _count(errors: list[tuple]) -> dict:
+def rates(counts: dict[str, float], seconds: float) -> dict[str, float]:
+    """Messages per second from the log, if it covers at least ten minutes."""
+    return {name: n / seconds for name, n in counts.items()} if seconds >= 600 else {}
+
+
+def count(errors: list[tuple]) -> dict:
     """The errors, and apart the notices."""
     return {
         **_totals([e for e in errors if e[1][:2] != "r_"]),
@@ -483,72 +496,7 @@ def _totals(errors: list[tuple]) -> dict:
     return {"total": sum(kinds.values()), "kinds": dict(kinds), "devices": ranked[:20]}
 
 
-def zha_errors(entries: list[dict], devices: Devices) -> dict:
-    """Errors from Home Assistant's list: it starts again with it and joins the repeated ones."""
-    errors, times = [], []
-    for entry in entries:
-        text = next((m for m in entry["messages"] if kind_of(entry["level"], m)), "")
-        if not text:
-            continue
-        times += [t for t in (entry["first"], entry["last"]) if t]
-        # The messages of one entry may be about different devices: only the sure ones.
-        names = {devices.find(m) for m in entry["messages"]}
-        name = names.pop() if len(names) == 1 else ""
-        errors.append((None, kind_of(entry["level"], text), name, entry["count"]))
-    first, last = (datetime.fromtimestamp(f(times)) if times else None for f in (min, max))
-    return {
-        **_count(errors), "before": _count([]), "since": "", "why": "home", "hours": [],
-        "seconds": round((last - first).total_seconds()) if times else 0,
-        "first": first.isoformat() if first else "", "last": last.isoformat() if last else "",
-        "undated": 0,
-    }
-
-
-def zha_failures(entries: list[dict], devices: Devices) -> list[tuple]:
-    """(when, kind, device, times). Home Assistant only keeps the first and the last time."""
-    found = []
-    for entry in entries:
-        kind = next(filter(None, (kind_of(entry["level"], m) for m in entry["messages"])), "")
-        if not kind or kind[:2] == "r_" or not entry["last"]:
-            continue
-        names = {devices.find(m) for m in entry["messages"]}
-        name = names.pop() if len(names) == 1 else ""
-        found.append((datetime.fromtimestamp(entry["last"]), kind, name, 1))
-        if entry["count"] > 1:  # the others happened after the first: never say they are newer
-            first = datetime.fromtimestamp(entry["first"] or entry["last"])
-            found.append((first, kind, name, entry["count"] - 1))
-    return found
-
-
 # --------------------------------------------------------------------------- status
-
-
-class History:
-    """The failed commands of a network, joined from many readings of its log.
-
-    A busy log only covers an hour or two: read again and again, it covers a day.
-    """
-
-    def __init__(self) -> None:
-        self.since: datetime | None = None  # from here on, without holes
-        self.last: datetime | None = None
-        self.failures: list[tuple] = []  # when, kind, device, times
-
-    def add(self, first: datetime | None, last: datetime | None, errors: list[tuple],
-            now: datetime) -> None:
-        if not first or not last:
-            return
-        new = [(*e[:3], 1) for e in errors if e[0] and e[1][:2] != "r_"]
-        if self.last and first <= self.last:
-            # The first second of a log may be incomplete: trust what was already there.
-            old = [f for f in self.failures if f[0] <= first]
-            new = [f for f in new if f[0] > first or first < self.since]
-            self.since = min(self.since, first)
-        else:
-            old, self.since = self.failures, first  # there is a hole: what was seen stays true
-        keep = now - YELLOW_WINDOW - RED_WINDOW
-        self.failures = [f for f in (*old, *new) if f[0] >= keep]
-        self.last = max(self.last or last, last)
 
 
 def within(failures: list[tuple], window: timedelta, now: datetime) -> list[tuple]:
@@ -560,12 +508,12 @@ def hour_level(count: int) -> str:
     return "red" if count >= RED_FAILURES else "yellow" if count else ""
 
 
-def settled(errors: dict) -> bool:
-    return errors["seconds"] >= YELLOW_WINDOW.total_seconds()
-
-
 def _names(names: list[str]) -> str:
     return ", ".join(names[:3]) + (f" (+{len(names) - 3})" if len(names) > 3 else "")
+
+
+def _clock(when: datetime) -> str:
+    return (local(when.timestamp()) if when.tzinfo else when).isoformat(timespec="seconds")
 
 
 def _told(failures: list[tuple], urgent: bool) -> tuple[list, list]:
@@ -577,7 +525,7 @@ def _told(failures: list[tuple], urgent: bool) -> tuple[list, list]:
     names = sorted(total, key=lambda n: (-total[n], -latest[n].timestamp(), n))
     main = max((f for f in failures if f[2] == names[0]), key=lambda f: f[0])
     what = {"channel": "w_busy", "buffer": "w_full"}.get(main[1], "w_answer")
-    say = [[what, main[2], {"at": main[0].isoformat()}]]
+    say = [[what, main[2], {"at": _clock(main[0])}]]
     if (count := sum(total.values())) > 1:
         say.append(["w_hour" if urgent else "w_day", count])
     if others := [n for n in names[1:] if n]:
@@ -594,14 +542,24 @@ def _told(failures: list[tuple], urgent: bool) -> tuple[list, list]:
 def status(
     now: datetime, online: bool | None, failures: list[tuple], since: datetime | None,
     problem: str = "", partial: str = "", unreachable: tuple[str, ...] = (),
+    holes: tuple[tuple[datetime, datetime], ...] = (),
 ) -> dict:
     """The colour of a network, in plain words.
 
     since: from when the failures are known, without holes. problem: why they cannot be
-    read now. partial: what makes the data incomplete. With either, it is never green.
+    read now. partial: what makes the data incomplete. holes: periods of the last
+    day without data. With any of them it is never green.
     """
     recent, day = (within(failures, w, now) for w in (RED_WINDOW, YELLOW_WINDOW))
     gone = [["w_unreachable", _names(list(unreachable))]] if unreachable else []
+
+    known = now - since if since else timedelta(0)
+    missing = [["w_hole", {"at": _clock(a)}, {"at": _clock(b)}] for a, b in holes[-1:]]
+    collecting = []
+    if known < YELLOW_WINDOW and since:
+        seconds = max(int(known.total_seconds()), 0)
+        size = 3600 if seconds >= 3600 else 60  # rounded: the page must not change every moment
+        collecting = [["w_collect", {"for": seconds // size * size}]]
 
     def answer(level: str, say: list, do: list, to: str) -> dict:
         return {"level": level, "say": say, "do": [[d] for d in do], "to": to}
@@ -610,19 +568,17 @@ def status(
         return answer("red", [["w_off"]], ["d_off"], "diagnosis")
     if sum(f[3] for f in recent) >= RED_FAILURES:
         say, do = _told(recent, True)
-        return answer("red", say + gone, do, "errors")
+        return answer("red", say + gone + missing + collecting, do, "errors")
     if day or gone:
         say, do = _told(day, False) if day else ([], [])
-        return answer("yellow", say + gone, do + ["d_unreachable"] * bool(gone), "errors")
+        do += ["d_unreachable"] * bool(gone)
+        return answer("yellow", say + gone + missing + collecting, do, "errors")
     if problem or online is None:
         return answer("grey", [["w_unreadable"], ["why_" + (problem or "no_state")]], ["d_look"], "can")
     if partial:
         return answer("grey", [[partial]], ["d_partial"], "can")
-    known = now - since if since else timedelta(0)
-    if known < YELLOW_WINDOW:
-        seconds = max(int(known.total_seconds()), 0)
-        size = 3600 if seconds >= 3600 else 60  # rounded: the page must not change every moment
-        return answer("grey", [["w_short", {"for": seconds // size * size}]], ["d_short"], "errors")
+    if known < YELLOW_WINDOW or holes:
+        return answer("grey", [*collecting, ["w_none_yet"], *missing], ["d_short"], "errors")
     return answer("green", [["w_green"]], ["d_nothing"], "diagnosis")
 
 
@@ -757,7 +713,7 @@ def diagnose(
     elif not known and errors is None:
         summary = "s_missing"
     elif known and errors is not None and measured:
-        early = not total and not settled(errors)
+        early = not total and not errors["settled"]
         summary = "s_early" if early else "s_few" if total else "s_fine"
     else:
         summary = "s_partial"
