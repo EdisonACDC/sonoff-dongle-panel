@@ -70,7 +70,10 @@
     if (item.manage) link(part("manage"), item.manage);
   }
 
-  function render({ items, donated }) {
+  let working = false; // Remote Router Mirror is being installed or started
+
+  function render({ items, donated, router }) {
+    if (router) working = Boolean(window.panelRouter?.(router));
     document.getElementById("donate").hidden = donated;
     document.getElementById("donated").hidden = !donated;
     const cards = new Map([...list.children].map(card => [card.dataset.id, card]));
@@ -117,11 +120,18 @@
   });
 
   render(DATA);
-  document.addEventListener("visibilitychange", refresh);
+  let next = () => {};
+  // Now, without waiting: the message about donations calls it as soon as the code is good.
+  window.panelRefresh = () => next();
+  document.addEventListener("visibilitychange", () => next());
+  addEventListener("pageshow", event => { if (event.persisted) next(); });
   (async () => {
     for (;;) {
       await refresh();
-      await new Promise(resolve => setTimeout(resolve, 5000));
+      await new Promise(resolve => {
+        next = resolve;
+        setTimeout(resolve, working ? 1500 : 5000);
+      });
     }
   })();
 })();

@@ -139,6 +139,36 @@ non cambia niente. Alle antenne SMLIGHT chiede solo il nome del chip. Funziona c
 La misura è fatta dove si trova Home Assistant, non dove si trova l'antenna. Provata dal vero
 con SLZB-06, SLZB-MR3 e SONOFF Dongle-M. Con gli altri tipi di chip la pagina segnala che manca la prova.
 
+### Remote Router Mirror (facoltativa)
+
+**La pagina del tuo modem o router dentro Home Assistant, anche da remoto.**
+
+> **Serve una donazione, prima di installarla.** L'app scarica circa 200 MB e ne occupa circa 730, ma senza codice
+> si apre bloccata. Dona su <https://ko-fi.com/edisonacdc>, chiedi il codice con **Ho già donato** e poi installala.
+
+<img src="sonoff_dongle_panel/app/images/router-it-pc.webp" width="560" alt="Esempio su computer, con un modem inventato"> <img src="sonoff_dongle_panel/app/images/router-it-phone.webp" width="208" alt="Esempio su telefono, con un modem inventato">
+
+**Sperimentale. Il modem è provato dal vero solo su FRITZ!Box 7590 AX.**
+
+- **Una modifica sbagliata nel modem può togliere internet e l'accesso da remoto.**
+- **Senza internet non funziona da remoto:** se la linea di casa è caduta, da fuori non puoi usarla per ripararla.
+- **È un'app separata**, [Remote Router Mirror](https://github.com/EdisonACDC/remote-router-mirror), in un repository suo che viene aggiunto da qui. Chi non la
+  vuole non scarica niente in più.
+- **Isolata:** un piccolo browser che raggiunge solo il modem, non internet, altri dispositivi o Home Assistant. Non
+  chiede permessi e non parte mai da sola.
+- **Password, cookie e cronologia** vengono cancellati a ogni chiusura.
+
+**Come si installa.** Il riquadro è sotto le antenne, solo per gli amministratori:
+
+1. Senza codice mostra un lucchetto e **Sblocca con una donazione**. Lì trovi **Ho già donato**, con due passi. Lo
+   stesso codice spegne anche il messaggio delle donazioni. Chi ne ha già uno la trova subito sbloccata.
+2. Con il codice diventa **Installa Remote Router Mirror**: leggi l'avviso e conferma. L'app viene installata, avviata
+   e aperta, e vedi l'avanzamento.
+3. Poi è **Apri il modem**. Dopo un riavvio di Home Assistant l'app è spenta: **Avvia e apri** la accende e la apre.
+
+Si installa e si sblocca **solo da qui**: installata a mano resta bloccata. Una volta sbloccata funziona anche senza
+internet in casa, dopo riavvii e aggiornamenti e se togli Remote Dongle Mirror.
+
 ### Permessi e privacy
 
 - **Perché serve `homeassistant_api`:** Home Assistant conosce già i dispositivi
@@ -151,14 +181,22 @@ con SLZB-06, SLZB-MR3 e SONOFF Dongle-M. Con gli altri tipi di chip la pagina se
   all'antenna, né scritto nei log.
 - **Perché serve `hassio_role: manager`:** è il ruolo più basso con cui il Supervisor lascia
   leggere le reti Wi-Fi vicine e il registro di Zigbee2MQTT. Il ruolo permetterebbe anche di
-  gestire le altre app, ma questa **legge soltanto**, da una lista fissa:
+  gestire le altre app, ma questa **legge soltanto**, da una lista fissa, con una sola eccezione:
 
   | Lettura (sempre `GET`) | A cosa serve |
   |---|---|
   | `/network/info` | Trovare la scheda Wi-Fi |
   | `/network/interface/<scheda>/accesspoints` | Reti Wi-Fi: nome, canale, segnale |
-  | `/addons` | Trovare Zigbee2MQTT tra le app installate |
+  | `/addons` | Trovare Zigbee2MQTT e Remote Router Mirror tra le app installate |
   | `/addons/<zigbee2mqtt>/logs` | Contare gli errori Zigbee |
+
+  | Azione (`POST`), solo se un amministratore conferma | A cosa serve |
+  |---|---|
+  | `/store/repositories` | Aggiungere il suo repository, e nessun altro |
+  | `/store/addons/faa5c6cb_remote_router_mirror/install` | Installare Remote Router Mirror |
+  | `/addons/faa5c6cb_remote_router_mirror/start` | Avviarla |
+
+  Queste tre valgono solo per Remote Router Mirror: nome e indirizzo sono scritti nel codice e nessuna pagina può cambiarli.
 
   Queste chiamate sono tutte in [supervisor.py](sonoff_dongle_panel/app/supervisor.py). Ogni altro
   indirizzo è bloccato, e un test lo controlla. La pagina non può passare indirizzi. Senza il
@@ -170,6 +208,7 @@ con SLZB-06, SLZB-MR3 e SONOFF Dongle-M. Con gli altri tipi di chip la pagina se
   MAC e registri non escono da Home Assistant.
 - **`app_config`:** l'app può scrivere nella propria cartella di configurazione, solo per codice istanza,
   codice ricevuto e orari del messaggio. Non vede quelle delle altre app.
+- **Codice della donazione:** l'app lo dà solo a Remote Router Mirror, nella rete interna di Home Assistant, per sbloccarla.
 - **Nessuna telemetria:** l'app non invia dati a chi l'ha creata.
 - L'immagine dell'app si scarica da GitHub, che conta i download in modo anonimo.
 - L'app contatta solo le antenne trovate, o quella scritta in `host`, sulla porta
@@ -191,7 +230,8 @@ con SLZB-06, SLZB-MR3 e SONOFF Dongle-M. Con gli altri tipi di chip la pagina se
 Se Remote Dongle Mirror ti è utile, ti consiglio di sostenere il
 progetto con una donazione. L'importo lo scegli tu: <https://ko-fi.com/edisonacdc>
 
-Tutte le funzioni sono disponibili con o senza donazione.
+Tutte le funzioni di Remote Dongle Mirror sono disponibili con o senza donazione. La donazione sblocca in più l'app
+separata [Remote Router Mirror](#remote-router-mirror-facoltativa).
 
 **Il messaggio.** Un'ora dopo il primo avvio compare un messaggio con questo invito, nell'elenco e
 sopra la console. Finché una pagina dell'app è aperta, torna ogni 2 minuti. **Più tardi** o il tasto
@@ -350,6 +390,36 @@ The measure is made where Home Assistant is, not where the dongle is. Tried on r
 hardware with SLZB-06, SLZB-MR3 and SONOFF Dongle-M. With other kinds of chip the page says that it is
 untested.
 
+### Remote Router Mirror (optional)
+
+**Your modem or router's page inside Home Assistant, also remotely.**
+
+> **A donation is required, before installing it.** The app downloads about 200 MB and takes about 730, but without the
+> code it opens locked. Donate at <https://ko-fi.com/edisonacdc>, ask for the code with **I already donated**, then install it.
+
+<img src="sonoff_dongle_panel/app/images/router-en-pc.webp" width="560" alt="Example on a computer, with an invented modem"> <img src="sonoff_dongle_panel/app/images/router-en-phone.webp" width="208" alt="Example on a phone, with an invented modem">
+
+**Experimental. The modem was tried on real hardware only with FRITZ!Box 7590 AX.**
+
+- **A wrong change in the modem can take away your internet and your remote access.**
+- **Without internet it does not work remotely:** if your home line is down, you cannot use it from outside to repair it.
+- **It is a separate app**, [Remote Router Mirror](https://github.com/EdisonACDC/remote-router-mirror), in its own repository, added from here. Who does not
+  want it downloads nothing more.
+- **Isolated:** a small browser that only reaches the modem, not the internet, other devices or Home Assistant. It asks
+  for no permission and never starts by itself.
+- **Passwords, cookies and history** are deleted every time it closes.
+
+**How to install it.** The box is under the dongles, only for administrators:
+
+1. Without the code it shows a lock and **Unlock with a donation**. There you find **I already donated**, with two steps.
+   The same code also turns off the message about donations. Who already has one finds it unlocked.
+2. With the code it becomes **Install Remote Router Mirror**: read the warning and confirm. The app is installed, started
+   and opened, and you see the progress.
+3. Then it is **Open the modem**. After a restart of Home Assistant the app is off: **Start and open** does both.
+
+You install it and unlock it **only from here**: installed by hand it stays locked. Once unlocked it also works without
+internet at home, after restarts and updates, and if you remove Remote Dongle Mirror.
+
 ### Permissions and privacy
 
 - **Why `homeassistant_api` is needed:** Home Assistant already knows the devices
@@ -362,14 +432,22 @@ untested.
   the dongle, nor written to the logs.
 - **Why `hassio_role: manager` is needed:** it is the lowest role with which the Supervisor lets an
   app read the nearby Wi-Fi networks and the log of Zigbee2MQTT. The role would also allow managing
-  the other apps, but this one **only reads**, from a fixed list:
+  the other apps, but this one **only reads**, from a fixed list, with one exception:
 
   | Read (always `GET`) | What it is for |
   |---|---|
   | `/network/info` | Finding the Wi-Fi card |
   | `/network/interface/<card>/accesspoints` | Wi-Fi networks: name, channel, signal |
-  | `/addons` | Finding Zigbee2MQTT among the installed apps |
+  | `/addons` | Finding Zigbee2MQTT and Remote Router Mirror among the installed apps |
   | `/addons/<zigbee2mqtt>/logs` | Counting the Zigbee errors |
+
+  | Action (`POST`), only if an administrator confirms | What it is for |
+  |---|---|
+  | `/store/repositories` | Adding its repository, and no other |
+  | `/store/addons/faa5c6cb_remote_router_mirror/install` | Installing Remote Router Mirror |
+  | `/addons/faa5c6cb_remote_router_mirror/start` | Starting it |
+
+  These three are only for Remote Router Mirror: name and address are written in the code and no page can change them.
 
   These calls are all in [supervisor.py](sonoff_dongle_panel/app/supervisor.py). Every other address
   is blocked, and a test checks it. The page cannot pass addresses. Without the permission the
@@ -381,6 +459,7 @@ untested.
   addresses and logs never leave Home Assistant.
 - **`app_config`:** the app can write to its own configuration folder, only for the instance code, the
   code you received and the times of the message. It cannot see those of other apps.
+- **Donation code:** the app gives it only to Remote Router Mirror, on Home Assistant's internal network, to unlock it.
 - **No telemetry:** the app sends no data to its author.
 - The app's image is downloaded from GitHub, which counts downloads anonymously.
 - The app only contacts the dongles it found, or the one set in `host`, on their web
@@ -402,7 +481,8 @@ untested.
 If Remote Dongle Mirror is useful to you, I recommend supporting
 the project with a donation. You choose the amount: <https://ko-fi.com/edisonacdc>
 
-All features are available with or without a donation.
+All the features of Remote Dongle Mirror are available with or without a donation. The donation also unlocks the
+separate app [Remote Router Mirror](#remote-router-mirror-optional).
 
 **The message.** One hour after the first start a message with this invitation appears, in the list
 and above the console. While a page of the app is open, it comes back every 2 minutes. **Later** or
@@ -434,14 +514,23 @@ Die **Funkanalyse** sucht, was das Zigbee-Netz stören kann. Sie hält Zigbee ni
 
 **Warum `hassio_role: manager` nötig ist:** Es ist die niedrigste Rolle, mit der der Supervisor die
 WLAN-Netze der Umgebung und das Protokoll von Zigbee2MQTT lesen lässt. Die Rolle würde auch erlauben,
-andere Apps zu verwalten, aber diese App **liest nur**, nach einer festen Liste:
+andere Apps zu verwalten, aber diese App **liest nur**, nach einer festen Liste, mit einer Ausnahme:
 
 | Lesezugriff (immer `GET`) | Wofür |
 |---|---|
 | `/network/info` | Die WLAN-Karte finden |
 | `/network/interface/<Karte>/accesspoints` | WLAN-Netze: Name, Kanal, Signal |
-| `/addons` | Zigbee2MQTT unter den installierten Apps finden |
+| `/addons` | Zigbee2MQTT und Remote Router Mirror unter den installierten Apps finden |
 | `/addons/<zigbee2mqtt>/logs` | Die Zigbee-Fehler zählen |
+
+| Aktion (`POST`), nur wenn ein Administrator bestätigt | Wofür |
+|---|---|
+| `/store/repositories` | Ihr Repository hinzufügen, und kein anderes |
+| `/store/addons/faa5c6cb_remote_router_mirror/install` | Remote Router Mirror installieren |
+| `/addons/faa5c6cb_remote_router_mirror/start` | Sie starten |
+
+Diese drei gelten nur für Remote Router Mirror: Name und Adresse stehen im Code und keine Seite kann sie ändern. Der
+Spendencode wird im internen Netz von Home Assistant nur dieser App gegeben.
 
 Über `homeassistant_api` liest sie außerdem Kanal, Chip, Firmware, Geräte und Fehler von Zigbee2MQTT und
 ZHA sowie Namen und Kanal der Thread-Netze (nicht die Schlüssel), den Zustand von ZHA und die nicht
@@ -455,6 +544,38 @@ den Backups von Home Assistant. Alle anderen Adressen sind gesperrt, und ein Tes
 und kann keine Adressen übergeben. Passwörter und der Zigbee-Netzwerkschlüssel werden sofort nach dem
 Lesen verworfen. Netze, MAC-Adressen und Protokolle verlassen Home Assistant nicht. Ohne die
 Berechtigung funktioniert der Rest der App weiterhin.
+
+## Deutsch: Remote Router Mirror (freiwillig)
+
+**Die Seite deines Modems oder Routers in Home Assistant, auch aus der Ferne.**
+
+> **Eine Spende ist nötig, vor der Installation.** Die App lädt etwa 200 MB und belegt etwa 730, öffnet sich ohne Code
+> aber gesperrt. Spende auf <https://ko-fi.com/edisonacdc>, fordere den Code mit **Ich habe schon gespendet** an und
+> installiere sie dann.
+
+<img src="sonoff_dongle_panel/app/images/router-de-pc.webp" width="560" alt="Beispiel am Computer, mit einem erfundenen Modem"> <img src="sonoff_dongle_panel/app/images/router-de-phone.webp" width="208" alt="Beispiel auf dem Handy, mit einem erfundenen Modem">
+
+**Experimentell. Nur mit der FRITZ!Box 7590 AX wirklich getestet.**
+
+- **Eine falsche Änderung im Modem kann das Internet und den Fernzugriff trennen.**
+- **Ohne Internet funktioniert es nicht aus der Ferne:** Ist der Anschluss zu Hause ausgefallen, kannst du ihn damit
+  nicht von außen reparieren.
+- **Es ist eine eigene App**, [Remote Router Mirror](https://github.com/EdisonACDC/remote-router-mirror), in einem eigenen Repository, das von hier hinzugefügt wird. Wer sie nicht
+  will, lädt nichts zusätzlich.
+- **Isoliert:** ein kleiner Browser, der nur das Modem erreicht, nicht das Internet, andere Geräte oder Home Assistant.
+  Sie braucht keine Berechtigung und startet nie von selbst.
+- **Passwörter, Cookies und Verlauf** werden bei jedem Schließen gelöscht.
+
+**So wird sie installiert.** Das Feld ist unter den Dongles, nur für Administratoren:
+
+1. Ohne Code zeigt sie ein Schloss und **Mit einer Spende freischalten**. Dort findest du **Ich habe schon gespendet**,
+   mit zwei Schritten. Derselbe Code schaltet auch die Spendennachricht ab. Wer schon einen hat, findet sie freigeschaltet.
+2. Mit dem Code heißt sie **Remote Router Mirror installieren**: Lies die Warnung und bestätige. Die App wird installiert,
+   gestartet und geöffnet, und du siehst den Fortschritt.
+3. Danach heißt sie **Modem öffnen**. Nach einem Neustart von Home Assistant ist die App aus: **Starten und öffnen** macht beides.
+
+Sie wird **nur von hier** installiert und freigeschaltet: Von Hand installiert bleibt sie gesperrt. Einmal freigeschaltet
+funktioniert sie auch ohne Internet zu Hause, nach Neustarts und Updates und wenn du Remote Dongle Mirror entfernst.
 
 ## Licenza del codice / Code license
 

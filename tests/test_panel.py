@@ -149,7 +149,10 @@ def test_name_and_donation():
         assert "Antenne Zigbee" not in text
         # No price, no trial, and no word that says it costs nothing.
         gone = r"euro|gratis|gratuit|kostenlos|\bfree\b|ko-fi\.com/s/|\btrial|10 giorni|Testphase|speriment"
-        assert not re.search(gone, text, re.I), path
+        # Only Remote Router Mirror is experimental, and it is said.
+        rest = "\n".join(r for r in text.splitlines() if "modem" not in r.lower())
+        assert not re.search(gone, rest, re.I), path
+        assert not re.search(gone.replace("|speriment", ""), text, re.I), path
         if path.name in ("config.yaml", "DOCS.md", "README.md"):
             assert "https://ko-fi.com/edisonacdc" in text and "donation" in text, path
     for lang, text in pages.TEXTS.items():

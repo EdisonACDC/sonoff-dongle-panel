@@ -1,7 +1,8 @@
-"""Everything the radio analysis asks to the Supervisor and to Home Assistant. Read only.
+"""Everything this app asks to the Supervisor and to Home Assistant. It reads, with one exception:
+it can add, install and start Remote Router Mirror, and no other app.
 
 The `manager` role would allow much more: this is the only module that uses it, and it can
-only make the calls in CALLS and COMMANDS. There is no way to pass an address: callers
+only make the calls in CALLS, ACTIONS and COMMANDS. There is no way to pass an address: callers
 name a call, and the names of cards and apps must come from a previous answer of the
 Supervisor. Secrets that may be in the answers (network key, passwords) are dropped here.
 """
@@ -17,13 +18,28 @@ LOG = logging.getLogger("panel")
 
 SUPERVISOR_URL = "http://supervisor"
 HOME_URL = "ws://supervisor/core/websocket"
-METHOD = "GET"  # the only one, for every call
+METHOD = "GET"  # for every call in CALLS
 CALLS = {
     "network": "/network/info",
     "accesspoints": "/network/interface/{name}/accesspoints",
     "addons": "/addons",
     "logs": "/addons/{name}/logs",
 }
+# The only app that can be installed and started, only when an administrator asks: always this one,
+# from its own repository. The number is how the Supervisor calls that address.
+ROUTER_REPOSITORY = "https://github.com/EdisonACDC/remote-router-mirror"
+ROUTER = "faa5c6cb_remote_router_mirror"
+ACTIONS = {
+    "repository": ("/store/repositories", {"repository": ROUTER_REPOSITORY}),
+    "install": (f"/store/addons/{ROUTER}/install", {}),
+    "start": (f"/addons/{ROUTER}/start", {}),
+}
+ACT_SECONDS = {"repository": 300, "install": 3600, "start": 180}  # a slow device or connection
+# What the Supervisor says when it refuses, in its own words, and what it means.
+REASONS = (("already", "already in the store|already installed"), ("space", "free space|no space left"),
+           ("network", "internet connection|network|resolve|timed? ?out|retrieve data|clone"),
+           ("updating", "needs to be updated|update is in progress|not up to date|up to date first"),
+           ("store", "does not exist|not found"), ("unsupported", "not supported|unsupported|not available"))
 # Read-only commands for Home Assistant. For MQTT, only these topics.
 COMMANDS = frozenset({"mqtt/subscribe", "zha/network/settings", "zha/devices", "system_log/list",
                       "thread/list_datasets", "config_entries/get"})
@@ -153,6 +169,28 @@ class Reader:
         if answer.get("result") != "ok":
             raise Unavailable(call)
         return _dict(answer.get("data"))
+
+    async def act(self, action: str) -> str:
+        """Add, install or start Remote Router Mirror. Returns why it did not work, or ""."""
+        if action not in ACTIONS:
+            raise NotAllowed(action)
+        path, body = ACTIONS[action]
+        try:
+            async with self._session.request(
+                "POST", self._url + path, json=body, headers={"Authorization": f"Bearer {self._token}"},
+                allow_redirects=False, timeout=aiohttp.ClientTimeout(total=ACT_SECONDS[action]),
+            ) as response:
+                if response.status in (401, 403):
+                    raise Refused(action)
+                answer = _dict(await response.json(content_type=None))
+        except (aiohttp.ClientError, OSError, TimeoutError, ValueError) as err:
+            LOG.info("No answer from the Supervisor for %s (%s)", action, type(err).__name__)
+            raise Unavailable(action) from None
+        if answer.get("result") == "ok":
+            return ""
+        said = _text(answer.get("message"), 2000)
+        why = next((why for why, words in REASONS if re.search(words, said, re.I)), "failed")
+        return "" if why == "already" else why
 
     async def wifi_cards(self) -> list[str]:
         """Names of the Wi-Fi cards, found and never guessed."""

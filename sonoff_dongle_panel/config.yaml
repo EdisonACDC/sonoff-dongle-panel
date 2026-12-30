@@ -1,5 +1,5 @@
 name: Remote Dongle Mirror
-version: "1.4.1"
+version: "1.5.1"
 slug: sonoff_dongle_panel
 description: >-
   Your dongle's console in Home Assistant, at home and remotely. Compatible with SONOFF Dongle-M
@@ -28,7 +28,8 @@ panel_admin: true
 # Finds the dongles and reads channel and errors from Zigbee2MQTT and ZHA, see README.
 homeassistant_api: true
 # Radio analysis: list of the Wi-Fi networks and log of Zigbee2MQTT. Lower roles cannot read
-# them. The app only reads, from a fixed list of addresses: see app/supervisor.py and README.
+# them. The app reads from a fixed list of addresses, and can only install and start Remote Router
+# Mirror: see app/supervisor.py and README.
 hassio_api: true
 hassio_role: manager
 options:

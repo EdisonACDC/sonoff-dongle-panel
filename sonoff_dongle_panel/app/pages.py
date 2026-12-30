@@ -546,7 +546,7 @@ function say(error){note.textContent=errors[error]||errors.no_answer;note.hidden
 document.getElementById("form")?.addEventListener("submit",async event=>{event.preventDefault();
 if(busy)return;busy=true;note.hidden=true;try{const r=await send("",document.getElementById("key").value);
 const error=r.status===413?"invalid":r.ok?(await r.json()).error:"no_answer";
-if(!error)return location.reload();say(error)}catch{say("no_answer")}finally{busy=false}});
+if(!error){parent.panelRefresh?.();return location.reload()}say(error)}catch{say("no_answer")}finally{busy=false}});
 // Asking for the key gives some days of silence, once.
 async function wait(){try{const r=await send("/wait","");if(!r.ok||!(await r.json()).waiting)return;
 document.getElementById("offer").hidden=true;document.getElementById("waiting").hidden=false}catch{}}
@@ -573,6 +573,9 @@ def donation_page(
             f'<p class="card thanks">{text["thanks"]}</p>'
             f'<p class="note">{text["instance"].replace("{code}", html.escape(keeper.code))}</p>'
         )
+        if not inside:
+            body += (f'<div class="act"><a class="btn" href="{html.escape(ingress_path)}/">'
+                     "Remote Router Mirror</a></div>")
     elif not keeper.reliable:
         # The code could change: a key asked for now could stop working.
         body = f'<p class="warn">{text["unsaved"]}</p>'
@@ -622,8 +625,10 @@ def donation_page(
     )
 
 
-def list_page(lang: str, ingress_path: str, items: list[dict], donated: bool = False) -> str:
-    """Home page, always shown first. list.js fills and updates it."""
+def list_page(
+    lang: str, ingress_path: str, items: list[dict], donated: bool = False, router: str = ""
+) -> str:
+    """Home page, always shown first. list.js fills and updates it. router: see router_page.box."""
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
     pictures = "".join(
         f'<template id="drawing-{brand}">{picture}</template>'
@@ -646,12 +651,13 @@ def list_page(lang: str, ingress_path: str, items: list[dict], donated: bool = F
  rel="noopener noreferrer">{text["donate_button"]}</a>
 <a class="btn alt" href="{ingress_path}/donation">{text["donated"]}</a></div></section>
 <div class="found"><div><h2>{text["list"]}</h2><p id="count" role="status"></p></div>
-<a class="btn alt" href="{ingress_path}/radio" title="{text["radio_text"]}">{text["radio"]}</a></div>
+<div class="act"><a class="btn alt" href="{ingress_path}/radio" title="{text["radio_text"]}">{text["radio"]}</a></div></div>
 <ul class="list" id="list"></ul>
 <section class="card sonoff" id="searching" hidden>
 <div class="pic" aria-hidden="true">{PICTURES["sonoff"]}</div>
 <div class="body"><h2>{text["searching"]}</h2><p class="note">{text["searching_text"]}</p>
 <ul class="note"><li>{text["check_power"]}</li><li>{text["check_network"]}</li></ul></div></section>
+{router}
 <footer><span>{text["remote"]} {text["unofficial"]}</span>
 <a id="donated" href="{ingress_path}/donation"{"" if donated else " hidden"}>{text["donated"]}</a></footer></main>
 <script>const DATA={script_json({"items": items, "donated": donated})},TEXT={script_json(TEXTS[lang])},

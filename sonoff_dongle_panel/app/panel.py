@@ -30,6 +30,8 @@ import discovery
 import donation
 import pages
 import relay
+import router
+import router_page
 import smlight
 import sonoff
 import supervisor
@@ -122,6 +124,7 @@ def nginx_config(
     *,
     run_dir: Path = RUN_DIR,
     allow: str = "172.30.32.2",
+    apps: str = "172.30.32.0/23",
     listen: str = "8099",
     page_port: int = PAGE_PORT,
 ) -> str:
@@ -171,6 +174,32 @@ http {{
       proxy_set_header X-Panel-Donation $http_x_panel_donation;
       proxy_set_header X-Ingress-Path $http_x_ingress_path;
       proxy_set_header X-Remote-User-Groups $http_x_remote_user_groups;
+    }}
+    # Remote Router Mirror: one request, without parameters or body.
+    location ~ "^/router/(install|start)$" {{
+      limit_except POST {{ deny all; }}
+      proxy_pass http://127.0.0.1:{page_port};
+      proxy_http_version 1.1;
+      proxy_pass_request_headers off;
+      proxy_pass_request_body off;
+      proxy_set_header Content-Length "";
+      proxy_set_header Connection "";
+      proxy_set_header Sec-Fetch-Site $http_sec_fetch_site;
+      proxy_set_header X-Panel-Router $http_x_panel_router;
+      proxy_set_header X-Ingress-Path $http_x_ingress_path;
+      proxy_set_header X-Remote-User-Groups $http_x_remote_user_groups;
+    }}
+    # That app asks for the donation code: router.py answers only to it.
+    location = /unlock {{
+      allow {apps};
+      deny all;
+      limit_except GET {{ deny all; }}
+      proxy_pass http://127.0.0.1:{page_port};
+      proxy_http_version 1.1;
+      proxy_pass_request_headers off;
+      proxy_pass_request_body off;
+      proxy_set_header Connection "";
+      proxy_set_header X-Panel-Peer $remote_addr;
     }}
     # The radio analysis: a start without parameters, and channel numbers.
     location ~ "^/radio/(start|manual)$" {{
@@ -253,6 +282,8 @@ async def guard(request: web.Request, handler) -> web.StreamResponse:
     """Accept only administrators arriving through Ingress."""
     if request.method not in ("GET", "POST"):
         raise web.HTTPMethodNotAllowed(request.method, ["GET", "POST"])
+    if request.path == "/unlock":  # the other app, not a person: see router.py
+        return await handler(request)
     # Older Supervisors do not send the groups: the console still opens, because it
     # has its own login, but the automatic one stays off (see login_for).
     if not INGRESS_RE.match(request.headers.get("X-Ingress-Path", "")):
@@ -285,6 +316,7 @@ class Panel:
         self.analysis = (
             analysis.Analysis(reader, self.registry, self.smlight.chips, folder) if reader else None
         )
+        self.router = router.Router(keeper, reader, folder)
         self.smlight.on_end = self._note_end
         self._calm_at = 0.0  # as calm_at(), for the consoles already closed
         self._relays: dict[str, relay.Relay] = {}
@@ -319,6 +351,7 @@ class Panel:
         app.router.add_route("*", console, self.smlight.handle)
         if self.analysis:
             self.analysis.routes(app)
+        self.router.routes(app)
         app.on_shutdown.append(self._close_all)
         return app
 
@@ -450,12 +483,18 @@ class Panel:
         ingress_path, lang = self._context(request)
         items = await self._items(request, 0.7)
         donated = self.keeper.key is not None
-        return self._html(pages.list_page(lang, ingress_path, items, donated))
+        box = ""
+        if self.router.is_admin(request):
+            box = router_page.box(lang, ingress_path, await self.router.state(1))
+        return self._html(pages.list_page(lang, ingress_path, items, donated, box))
 
     async def handle_list(self, request: web.Request) -> web.Response:
         items = await self._items(request, None)
+        data = {"items": items, "donated": self.keeper.key is not None}
+        if self.router.is_admin(request):
+            data["router"] = await self.router.state()
         return web.json_response(
-            {"items": items, "donated": self.keeper.key is not None},
+            data,
             headers={"Cache-Control": "no-store"},
         )
 
@@ -656,6 +695,7 @@ class Panel:
         self.keeper.close()
         if self.analysis:
             await self.analysis.close()
+        await self.router.close()
         await self.smlight.close()
         await asyncio.gather(*(current.stop() for current in self._relays.values()))
 

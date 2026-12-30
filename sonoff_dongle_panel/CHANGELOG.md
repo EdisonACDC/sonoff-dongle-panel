@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.5.1
+
+**Italiano**
+
+- **Remote Router Mirror:** nuova app separata e facoltativa, la pagina del tuo modem o router dentro Home Assistant, anche da remoto. **Si sblocca con una donazione:** serve il codice di "Ho già donato", lo stesso che spegne il messaggio. Chi ce l'ha già la trova sbloccata
+- **Si installa solo da qui:** il riquadro sotto le antenne la installa, la avvia e la apre, dopo la conferma di un amministratore. Scarica circa 200 MB e ne occupa circa 730. Chi non la vuole non scarica niente in più
+- **Attenzione:** una modifica sbagliata nel modem può togliere internet e l'accesso da remoto. Senza internet non funziona da remoto. È sperimentale, con il modem provato dal vero solo su FRITZ!Box 7590 AX
+- **Permessi:** nessuno nuovo. L'app può ora aggiungere, installare e avviare Remote Router Mirror, e nessun'altra: nome e indirizzo sono scritti nel codice. Il resto è sempre in sola lettura
+
+**English**
+
+- **Remote Router Mirror:** new separate, optional app, your modem or router's page inside Home Assistant, also remotely. **It unlocks with a donation:** it needs the code of "I already donated", the same that turns off the message. Who already has it finds it unlocked
+- **Installed only from here:** the box under the dongles installs, starts and opens it, after an administrator confirms. It downloads about 200 MB and takes about 730. Who does not want it downloads nothing more
+- **Warning:** a wrong change in the modem can take away your internet and your remote access. Without internet it does not work remotely. It is experimental, with the modem tried on real hardware only with FRITZ!Box 7590 AX
+- **Permissions:** no new one. The app can now add, install and start Remote Router Mirror, and no other: name and address are written in the code. Everything else is still read only
+
+**Deutsch**
+
+- **Remote Router Mirror:** neue eigene, freiwillige App, die Seite deines Modems oder Routers in Home Assistant, auch aus der Ferne. **Sie wird mit einer Spende freigeschaltet:** Nötig ist der Code von "Ich habe schon gespendet", derselbe, der die Nachricht abschaltet. Wer ihn schon hat, findet sie freigeschaltet
+- **Nur von hier installiert:** Das Feld unter den Dongles installiert, startet und öffnet sie, nachdem ein Administrator bestätigt hat. Sie lädt etwa 200 MB und belegt etwa 730. Wer sie nicht will, lädt nichts zusätzlich
+- **Achtung:** Eine falsche Änderung im Modem kann das Internet und den Fernzugriff trennen. Ohne Internet funktioniert es nicht aus der Ferne. Sie ist experimentell, nur mit der FRITZ!Box 7590 AX wirklich getestet
+- **Berechtigungen:** keine neue. Die App kann jetzt Remote Router Mirror hinzufügen, installieren und starten, und keine andere: Name und Adresse stehen im Code. Alles andere wird weiterhin nur gelesen
+
 ## 1.4.1
 
 **Italiano**

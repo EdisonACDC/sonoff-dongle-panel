@@ -1,6 +1,6 @@
 """When to show the message about donations, and the key that turns it off.
 
-It never limits the app. Keys are checked here, offline: nothing is sent.
+It never limits this app: it unlocks the separate one, see router.py. Keys are checked here, offline: nothing is sent.
 
 A key is "DP2.<payload>.<signature>", in base64url without "=". The signature is
 Ed25519 over the ASCII bytes of "DP2.<payload>". It is valid for one instance of the
@@ -293,6 +293,11 @@ class Keeper:
         if self._wait is not None:
             until = max(until, self._wait + WAIT_DAYS * DAY)
         return max(0.0, until - self._seen)
+
+    @property
+    def kept(self) -> str:
+        """The key as it is written, only for router.py."""
+        return clean(self._key)
 
     @property
     def can_wait(self) -> bool:

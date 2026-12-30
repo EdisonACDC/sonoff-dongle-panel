@@ -311,9 +311,9 @@ def test_one_module_talks_to_the_supervisor():
     calls = [n for n in ast.walk(ast.parse((APP / "supervisor.py").read_text("utf-8")))
              if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
              and ast.unparse(n.func.value) == "self._session"]
-    assert sorted(c.func.attr for c in calls) == ["request", "ws_connect"]
-    request = next(c for c in calls if c.func.attr == "request")
-    assert ast.unparse(request.args[0]) == "METHOD"
+    assert sorted(c.func.attr for c in calls) == ["request", "request", "ws_connect"]
+    # Reading always uses METHOD, the other one only sends the fixed ACTIONS: see test_router.py.
+    assert sorted(ast.unparse(c.args[0]) for c in calls if c.func.attr == "request") == ["'POST'", "METHOD"]
 
 
 def test_no_more_privileges():

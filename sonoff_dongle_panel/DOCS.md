@@ -21,6 +21,9 @@
 - **← Antenne**, sopra la console, chiude il collegamento e torna all'elenco.
 - **Analisi radio**, sopra l'elenco: cerca cosa disturba la rete Zigbee, senza fermarla. Solo per gli
   amministratori. Usa il permesso `manager` solo per leggere reti Wi-Fi e registro di Zigbee2MQTT.
+- **Remote Router Mirror**, sotto le antenne: la pagina del tuo modem o router, con un'app separata e facoltativa. **Si
+  sblocca con una donazione**, poi si installa da lì. Sperimentale, modem provato dal vero solo su FRITZ!Box 7590 AX.
+  Una modifica sbagliata nel modem può togliere internet; senza internet non funziona da remoto.
 - `host`: facoltativo. Compilalo solo se l'antenna non viene trovata da sola.
 - `port`: porta web delle SONOFF, normalmente 80.
 - `auto_login`: facoltativo, accesso automatico alle SONOFF. **Ogni amministratore di Home
@@ -53,6 +56,9 @@
 - **Radio analysis**, above the list: looks for what disturbs the Zigbee network, without stopping it.
   Administrators only. It uses the `manager` permission only to read Wi-Fi networks and the log of
   Zigbee2MQTT.
+- **Remote Router Mirror**, under the dongles: your modem or router's page, with a separate, optional app. **It unlocks with a
+  donation**, then you install it from there. Experimental, modem tried on real hardware only with FRITZ!Box 7590 AX.
+  A wrong change in the modem can take away your internet; without internet it does not work remotely.
 - `host`: optional. Fill it in only if the dongle is not found automatically.
 - `port`: web port of SONOFF dongles, normally 80.
 - `auto_login`: optional, automatic login to SONOFF dongles. **Every Home Assistant administrator will
@@ -72,5 +78,9 @@
 - **Funkanalyse**, über der Liste: sucht, was das Zigbee-Netz stört, ohne es anzuhalten. Nur für
   Administratoren. Sie nutzt die Berechtigung `manager` nur, um WLAN-Netze und das Protokoll von
   Zigbee2MQTT zu lesen.
+- **Remote Router Mirror**, unter den Dongles: die Seite deines Modems oder Routers, mit einer eigenen, freiwilligen App.
+  **Sie wird mit einer Spende freigeschaltet** und dann von dort installiert. Experimentell, nur mit der FRITZ!Box 7590 AX
+  wirklich getestet. Eine falsche Änderung im Modem kann das Internet trennen; ohne Internet funktioniert es nicht aus
+  der Ferne.
 
 [Documentazione completa / Full documentation](https://github.com/EdisonACDC/sonoff-dongle-panel)
