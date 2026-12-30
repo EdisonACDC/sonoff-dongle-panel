@@ -25,7 +25,8 @@ CALLS = {
     "logs": "/addons/{name}/logs",
 }
 # Read-only commands for Home Assistant. For MQTT, only these topics.
-COMMANDS = frozenset({"mqtt/subscribe", "zha/network/settings", "zha/devices", "system_log/list"})
+COMMANDS = frozenset({"mqtt/subscribe", "zha/network/settings", "zha/devices", "system_log/list",
+                      "thread/list_datasets"})
 PARTS = ("info", "state", "devices", "health")
 TOPICS = tuple(f"{base}/bridge/{part}" for base in ("+", "+/+") for part in PARTS)
 
@@ -33,6 +34,7 @@ NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 Z2M_RE = re.compile(r"(?:^|_)zigbee2mqtt(?:_(?!proxy)|$)")
 ZHA_LOGGERS = ("homeassistant.components.zha", "zha", "zigpy", "zigpy_znp", "bellows",
                "zigpy_deconz", "zigpy_zigate", "zigpy_xbee")
+CHIP_RE = re.compile(r"\b(?:CC\d{4}[A-Z0-9]*|EFR32[A-Z0-9]+)\b")
 LOG_LINES = 20_000
 MAX_LINE = 4_000
 CALL_SECONDS = 40  # a Wi-Fi scan alone takes at least 5
@@ -216,7 +218,8 @@ class Reader:
             raise Unavailable("home") from None
 
     async def _ask_home(self, ws) -> dict:
-        names = {1: "zha/network/settings", 2: "zha/devices", 3: "system_log/list"}
+        names = {1: "zha/network/settings", 2: "zha/devices", 3: "system_log/list",
+                 4: "thread/list_datasets"}
         for number, name in names.items():
             await ws.send_json(self._command(number, name))
         for number, topic in enumerate(TOPICS, 10):
@@ -249,7 +252,19 @@ class Reader:
             "mqtt": mqtt,
             "bridges": {base: b for base, b in bridges.items() if "version" in b},
             "zha": self._zha(answers.get(1), answers.get(2), answers.get(3)),
+            "thread": self._thread(answers.get(4)),
         }
+
+    @staticmethod
+    def _thread(answer) -> list[dict]:
+        """Name and channel of the Thread networks. The list does not contain their keys."""
+        found = {
+            (_text(d.get("network_name"), 60), channel): bool(d.get("preferred"))
+            for d in map(_dict, _list(_dict(answer).get("datasets")))
+            if (channel := _channel(d.get("channel")))
+        }
+        return [{"name": name, "channel": channel}
+                for name, channel in sorted(found, key=lambda k: (not found[k], k))]
 
     @staticmethod
     def _bridge(bridges: dict[str, dict], event: dict) -> None:
@@ -278,7 +293,9 @@ class Reader:
             ]
         elif part == "health":
             health = _dict(data)
-            bridge["uptime"] = _number(_dict(health.get("process")).get("uptime_sec"))
+            uptime = _number(_dict(health.get("process")).get("uptime_sec"))
+            asked = _number(health.get("response_time"))  # milliseconds
+            bridge["started"] = asked / 1000 - uptime if asked and uptime is not None else None
             bridge["rates"] = {
                 _text(ieee): rate
                 for ieee, d in _dict(health.get("devices")).items()
@@ -291,7 +308,7 @@ class Reader:
             bridge.update(
                 version=_text(data.get("version")),
                 channel=_channel(_dict(data.get("network")).get("channel")),
-                chip=_text(coordinator.get("type")),
+                firmware_type=_text(coordinator.get("type")),
                 firmware=str(revision)[:60] if isinstance(revision, (int, str)) else "",
                 port=_text(serial.get("port"), 200),
                 level=_text(data.get("log_level")),
@@ -304,6 +321,7 @@ class Reader:
         # The network key is in here too: only these values go on.
         backup = _dict(settings.get("settings"))
         node = _dict(backup.get("node_info"))
+        chips = set(CHIP_RE.findall(_text(node.get("model"))))
         entries = []
         for entry in map(_dict, _list(logs)):
             if not _text(entry.get("name")).startswith(ZHA_LOGGERS):
@@ -320,7 +338,9 @@ class Reader:
             )
         return {
             "channel": _channel(_dict(backup.get("network_info")).get("channel")),
-            "chip": _text(settings.get("radio_type")),
+            "firmware_type": _text(settings.get("radio_type")),
+            # "CC1352/CC2652" is a family: only a single name is a chip.
+            "chip": chips.pop() if len(chips) == 1 else "",
             "firmware": _text(node.get("version"), 60),
             "port": _text(_dict(settings.get("device")).get("path"), 200),
             "devices": [
@@ -329,6 +349,8 @@ class Reader:
                     "name": _text(d.get("user_given_name")) or _text(d.get("name")),
                     "address": _number(d.get("nwk")),
                     "coordinator": d.get("device_type") == "Coordinator",
+                    "reachable": d.get("available") is not False,
+                    "seen": _text(d.get("last_seen"), 19),
                 }
                 for d in map(_dict, _list(devices))
             ],

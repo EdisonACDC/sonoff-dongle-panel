@@ -1,8 +1,9 @@
 """Mirror of the SMLIGHT console of SLZB-OS 3.4: many pages and an HTTP API.
 
-Some GET requests act on the dongle, a restart included. For this reason the app
-never calls the API by itself and never repeats, prefetches or stores a request:
-it forwards what the open console asks, once. In detail:
+Some GET requests act on the dongle, a restart included. For this reason the app never
+repeats, prefetches or stores a request: it forwards what the open console asks, once. By
+itself it only asks INFO, when the user starts the radio analysis: it just reads, and Home
+Assistant's own integration asks it too. In detail:
 
 - the address of each open console contains a random key, tied to one user;
 - each request that may act carries a code that is accepted a single time;
@@ -11,6 +12,7 @@ it forwards what the open console asks, once. In detail:
 """
 
 import asyncio
+import json
 import logging
 import re
 import secrets
@@ -29,6 +31,8 @@ from sonoff import ConsoleError, UnsupportedConsole, fetch
 
 LOG = logging.getLogger("panel")
 
+INFO = "/ha_info"
+CHIP_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{1,39}")
 PORT = 80  # never the announced one, which may belong to the Zigbee network
 MAX_BODY = 16 * 1024 * 1024  # same limit as Home Assistant Ingress
 MAX_TEXT = 8 * 1024 * 1024
@@ -253,6 +257,23 @@ class Mirror:
 
     def active(self, dongle_id: str) -> Window | None:
         return self._windows.get(dongle_id)
+
+    async def chips(self, dongle: Dongle) -> list[dict]:
+        """Chip and firmware of each radio, as the dongle tells them. Empty if it does not."""
+        window = self.active(dongle.id)
+        if window and window.updating:
+            return []  # never disturb a firmware being written
+        try:
+            info = json.loads(await fetch(self._session(), dongle.ip, PORT, INFO))["Info"]
+            radios = [r for r in info.get("radios") or [info] if isinstance(r, dict)]
+        except (ConsoleError, UnsupportedConsole, ValueError, KeyError, TypeError,
+                AttributeError, RecursionError):
+            return []
+        return [
+            {"chip": chip, "firmware": str(r.get("zb_version") or "")[:60]}
+            for r in radios[:4]
+            if isinstance(chip := r.get("zb_hw"), str) and CHIP_RE.fullmatch(chip)
+        ]
 
     # ------------------------------------------------------------------- opening
 

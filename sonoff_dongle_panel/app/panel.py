@@ -280,8 +280,10 @@ class Panel:
         self.session = session
         self.registry = Registry(MIRRORS)
         self.keeper = keeper
-        self.analysis = analysis.Analysis(reader, self.registry) if reader else None
         self.smlight = smlight.Mirror()
+        self.analysis = (
+            analysis.Analysis(reader, self.registry, self.smlight.chips) if reader else None
+        )
         self.smlight.on_end = self._note_end
         self._calm_at = 0.0  # as calm_at(), for the consoles already closed
         self._relays: dict[str, relay.Relay] = {}

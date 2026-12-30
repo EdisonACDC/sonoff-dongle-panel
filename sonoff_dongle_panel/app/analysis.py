@@ -1,7 +1,7 @@
 """The radio analysis: what can be measured here, the measures, and their page.
 
-It never stops Zigbee, never contacts a dongle and changes nothing. If a part is missing
-or refused, the others still work. Everything stays in memory: nothing is saved or sent.
+It never stops Zigbee and changes nothing. When the user starts it, it asks SMLIGHT dongles
+only for the name of their chip. If a part is missing or refused, the others still work. Everything stays in memory: nothing is saved or sent.
 """
 
 import asyncio
@@ -11,6 +11,7 @@ import logging
 import platform
 import re
 import time
+from datetime import datetime
 
 from aiohttp import web
 
@@ -18,7 +19,7 @@ import pages
 import radio
 import radio_page
 import supervisor
-from discovery import Registry
+from discovery import SMLIGHT, Registry
 
 LOG = logging.getLogger("panel")
 
@@ -35,8 +36,10 @@ def short_id(kind: str, name: str) -> str:
 
 
 class Analysis:
-    def __init__(self, reader: supervisor.Reader, registry: Registry) -> None:
-        self._reader, self._registry = reader, registry
+    def __init__(self, reader: supervisor.Reader, registry: Registry, read_chips) -> None:
+        """read_chips(dongle) returns the radios of an SMLIGHT dongle: smlight.Mirror.chips."""
+        self._reader, self._registry, self._read_chips = reader, registry, read_chips
+        self._chips: dict[str, list[dict]] = {}  # dongle id -> chip and firmware of its radios
         self._task: asyncio.Task | None = None
         self._step, self._done = "", 0
         self._detected = float("-inf")
@@ -51,7 +54,7 @@ class Analysis:
         self._measures: list[list[dict]] = []
         self._scan_why = ""
         self._channels: dict[str, int] = {}  # written by the user
-        self._networks: list[tuple[int, int]] = []  # written by the user
+        self._networks: list[tuple[int, int | None]] = []  # written by the user
 
     # ------------------------------------------------------------------- requests
 
@@ -106,13 +109,13 @@ class Analysis:
         try:
             data = json.loads(await request.text())
             channels, networks = data["channels"], data["networks"]
-            known = {r["id"] for r in self._radios()}
+            known = {r["id"] for r in self._radios()} | {"thread"}
             for name, channel in channels.items():
                 if name not in known or type(channel) is not int or channel not in radio.ZIGBEE:
                     raise ValueError
             items = [(n["channel"], n["width"]) for n in networks]
             if len(items) > MAX_NETWORKS or not all(
-                type(c) is int and 1 <= c <= 14 and type(w) is int and w in (20, 40)
+                type(c) is int and 1 <= c <= 14 and (w is None or type(w) is int and w in (20, 40))
                 for c, w in items
             ):
                 raise ValueError
@@ -170,9 +173,23 @@ class Analysis:
     async def _everything(self) -> None:
         await self._detect()
         self._step = "logs"
-        await self._read_logs()
+        await asyncio.gather(self._read_logs(), self._ask_chips())
         await self._scan()
         self._finished = time.time()
+
+    async def _ask_chips(self) -> None:
+        dongles = [d for d in self._registry.usable() if d.brand is SMLIGHT and d.present]
+        found = await asyncio.gather(*(self._read_chips(d) for d in dongles))
+        self._chips.update({d.id: radios for d, radios in zip(dongles, found) if radios})
+
+    def _chip(self, dongle: str, item: dict) -> str:
+        """The chip told by the dongle. With several radios, the one of this family or firmware."""
+        kind = radio.family(item["firmware_type"])
+        radios = [r for r in self._chips.get(dongle, [])
+                  if not kind or radio.family(r["chip"]) in ("", kind)]
+        if len(radios) > 1:
+            radios = [r for r in radios if r["firmware"] and r["firmware"] == item["firmware"]]
+        return radios[0]["chip"] if len(radios) == 1 else item["chip"]
 
     def _z2m_apps(self) -> list[dict]:
         found = [a for a in self._apps if supervisor.Z2M_RE.search(a["slug"])]
@@ -182,6 +199,7 @@ class Analysis:
         bridges = self._bridges()
         apps = self._z2m_apps()
         results: dict[str, dict] = {}
+        now = datetime.now()
         candidates: dict[str, list[radio.LogReader]] = {}
         why = self._apps_why or ("" if apps else "no_app")
         for app in apps:
@@ -209,9 +227,18 @@ class Analysis:
                 results[target["id"]] = {"why": "format" if readers[0].lines else "empty"}
             else:
                 results[target["id"]] = {
-                    "why": "", "errors": readers[0].result(), "rates": readers[0].rates()
+                    "why": "", "rates": readers[0].rates(),
+                    "errors": readers[0].result(
+                        self._local(target["started"]), now if target["online"] else None),
                 }
         self._logs = results
+
+    @staticmethod
+    def _local(moment: float | None) -> datetime | None:
+        try:
+            return datetime.fromtimestamp(moment) if moment else None
+        except (ValueError, OverflowError, OSError):
+            return None
 
     async def _scan(self) -> None:
         self._step, self._done = "wifi", 0
@@ -243,8 +270,9 @@ class Analysis:
                 "id": short_id("mqtt", base), "system": "Zigbee2MQTT", "base": base,
                 "name": base if len(found) > 1 else "", "devices": bridge.get("devices", []),
                 "online": bridge.get("online"), "rates": bridge.get("rates"),
-                "level": bridge["level"], "version": bridge["version"],
-                **{k: bridge[k] for k in ("channel", "chip", "firmware", "port")},
+                "level": bridge["level"], "version": bridge["version"], "chip": "",
+                "started": bridge.get("started"),
+                **{k: bridge[k] for k in ("channel", "firmware_type", "firmware", "port")},
             }
             for base, bridge in sorted(found.items())
         ]
@@ -256,7 +284,8 @@ class Analysis:
             "id": short_id("app", app["slug"]), "system": "Zigbee2MQTT", "base": "zigbee2mqtt",
             "name": app["name"], "devices": [], "online": app["state"] == "started",
             "rates": None, "level": "", "version": app["version"],
-            "channel": None, "chip": "", "firmware": "", "port": "",
+            "channel": None, "chip": "", "firmware_type": "", "firmware": "", "port": "",
+            "started": None,
         }
 
     def _radios(self) -> list[dict]:
@@ -266,7 +295,8 @@ class Analysis:
                 {
                     "id": short_id("zha", ""), "system": "ZHA", "name": "", "online": None,
                     "rates": None, "level": "", "version": "",
-                    **{k: zha[k] for k in ("channel", "chip", "firmware", "port", "devices")},
+                    **{k: zha[k] for k in ("channel", "chip", "firmware_type", "firmware",
+                                            "port", "devices")},
                 }
             )
         # Without a known network the user can still write the channel.
@@ -274,7 +304,7 @@ class Analysis:
             {
                 "id": short_id("manual", ""), "system": "", "name": "", "online": None,
                 "rates": None, "level": "", "version": "", "channel": None, "chip": "",
-                "firmware": "", "port": "", "devices": [],
+                "firmware_type": "", "firmware": "", "port": "", "devices": [],
             }
         ]
 
@@ -324,17 +354,41 @@ class Analysis:
             why_radio = "nobody"
         logs_why = self._apps_why or ("" if self._z2m_apps() else "no_app")
         zha = any(r["system"] == "ZHA" for r in real)
+        # With both, what ZHA does not tell makes the answer partial.
+        partial = {}
+        if zha:
+            partial["errors"] = logs_why if z2m and logs_why else "zha_errors"
+            if z2m:
+                partial["talk"] = "zha_talk"
         items = [
             ("antennas", bool(self._registry.listed()), "no_antenna"),
             ("network", bool(real), why_radio),
             ("channel", bool(real) and channel, "write_channel"),
+            ("thread", bool((self._home or {}).get("thread")), self._home_why or "no_thread"),
             ("wifi", not self._cards_why, self._cards_why),
             ("errors", zha or bool(z2m and not logs_why),
              logs_why if z2m or self._apps_why else "nobody"),
             ("talk", bool(z2m), "zha" if zha else "nobody"),
             ("scan", False, "version2"),
         ]
-        return [{"id": name, "ok": ok, "why": "" if ok else why} for name, ok, why in items]
+        return [
+            {"id": name, "state": "no", "why": why} if not ok
+            else {"id": name, "state": "partial" if name in partial else "yes",
+                  "why": partial.get(name, "")}
+            for name, ok, why in items
+        ]
+
+    def _own_networks(self, radios: list[dict]) -> list[dict]:
+        """Every Zigbee and Thread network of this Home Assistant with a known channel."""
+        found = []
+        for item in radios:
+            if channel := item["channel"] or self._channels.get(item["id"]):
+                found.append({"id": item["id"], "kind": "zigbee", "channel": channel,
+                              "name": " ".join(filter(None, (item["system"], item["name"])))})
+        thread = (self._home or {}).get("thread") or []
+        if not thread and (channel := self._channels.get("thread")):
+            thread = [{"name": "", "channel": channel}]
+        return found + [{"id": "", "kind": "thread", **t} for t in thread]
 
     def view(self) -> dict:
         """Everything the page shows. No secret, no hardware address of the networks."""
@@ -346,31 +400,39 @@ class Analysis:
             networks, source = radio.manual_networks(self._networks), "manual"
         else:
             networks, source = None, ""
+        own = self._own_networks(radios)
         shown, users = [], {}
         for item in radios:
             manual = item["channel"] is None
             channel = self._channels.get(item["id"]) if manual else item["channel"]
             dongle, connection = self._antenna(item["port"])
-            chip = radio.family(item["chip"])
+            chip = self._chip(dongle, item)
+            family = radio.family(chip) or radio.family(item["firmware_type"])
             if dongle:
-                users[dongle] = {"system": item["system"], "chip": item["chip"],
-                                 "firmware": item["firmware"]}
+                users[dongle] = {"system": item["system"], "firmware": item["firmware"],
+                                 "firmware_type": item["firmware_type"]}
+            taken = tuple(n["channel"] for n in own if n["id"] != item["id"])
+            unreachable = [{"name": d["name"] or d["ieee"], "seen": d["seen"]}
+                           for d in item["devices"] if not d.get("reachable", True)]
             result = self._errors_of(item)
             shown.append(
                 {
                     **{k: item[k] for k in ("id", "system", "name", "version", "online",
-                                            "chip", "firmware", "level")},
-                    "family": chip, "experimental": chip not in radio.TESTED,
+                                            "firmware_type", "firmware", "level")},
+                    "chip": chip, "family": family,
+                    "experimental": family not in radio.TESTED,
                     "antenna": dongle, "connection": connection,
                     "channel": channel, "ask_channel": manual,
                     "suspect": radio.suspect(networks, channel) if networks and channel else None,
+                    "unreachable": unreachable,
                     **result,
                     "diagnosis": radio.diagnose(
-                        channel, networks, len(self._measures), result["errors"], result["talk"]
+                        channel, networks, len(self._measures), result["errors"], result["talk"],
+                        taken, len(unreachable),
                     ),
                 }
             )
-        nobody = {"system": "", "chip": "", "firmware": ""}
+        nobody = {"system": "", "firmware": "", "firmware_type": ""}
         return {
             "step": self._step, "done": self._done, "measures": radio.MEASURES,
             "finished": self._finished,
@@ -378,16 +440,20 @@ class Analysis:
             "can": self._capabilities(radios),
             "antennas": [
                 {"id": d.id, "brand": d.brand.name, "model": d.model, "name": d.name,
+                 "chip": " + ".join(r["chip"] for r in self._chips.get(d.id, [])),
                  **users.get(d.id, nobody)}
                 for d in self._registry.listed()
             ],
             "radios": shown,
+            "own": own, "close": radio.neighbours([n["channel"] for n in own]),
+            "ask_thread": not (self._home or {}).get("thread"),
+            "thread_channel": self._channels.get("thread"),
             "wifi": {
                 "source": source, "measured": len(self._measures), "why": self._scan_why,
                 "networks": [
                     {k: n[k] for k in ("name", "channel", "width", "signal", "seen")}
                     for n in networks or []
                 ],
-                "channels": radio.channel_table(networks) if networks is not None else [],
+                "channels": radio.channel_table(networks or []),
             },
         }

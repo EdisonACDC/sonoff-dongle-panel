@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.2.1
+
+**Italiano**
+
+- **Analisi radio, errori:** quelli dopo l'ultimo riavvio di Zigbee2MQTT o cambio firmware sono separati dai precedenti. La diagnosi usa solo i primi, gli altri restano come storico. Senza errori l'app dice da quanto tempo, e sotto le 24 ore avvisa che è presto per dire che è risolto
+- **Consigli:** prima quelli delle cause probabili. Se il disturbo del Wi-Fi non è provato, i consigli Wi-Fi sono in fondo, "da provare se gli errori tornano"
+- **Canale Wi-Fi:** consigliato solo se è davvero più lontano dallo Zigbee, a 20 e a 40 MHz, e se le altre reti lo permettono. Se nessuno è migliore, l'app lo dice
+- **Chip:** ora è quello vero, se l'antenna lo comunica. "ZStack3x0" è il tipo di firmware e si chiama così. Per saperlo, quando avvii l'analisi l'app legge l'indirizzo `/ha_info` delle antenne SMLIGHT
+- **Avvisi di rete:** con le antenne Silicon Labs le righe "Received network/route error" sono contate a parte, con il loro significato. Non sono comandi falliti e da sole non rendono probabile una causa
+- **Tutte le tue reti nel grafico:** ogni rete Zigbee e Thread, con un avviso se due hanno canali uguali o vicini. I nomi e i canali Thread arrivano da Home Assistant (`thread/list_datasets`), senza chiavi. Se mancano, scrivi il canale a mano
+- **ZHA:** mostra i dispositivi non raggiungibili. "Errori" ora risulta parziale e "Chi trasmette troppo" non disponibile
+- **Wi-Fi a mano:** la larghezza può essere "Non lo so", e l'app calcola 20 e 40 MHz
+- I chip Texas Instruments e Silicon Labs non sono più segnati come da provare: verificati su SLZB-06, SLZB-MR3 e SONOFF Dongle-M
+- "Solo se usa 40 MHz" al posto di "(40 MHz)"
+
+**English**
+
+- **Radio analysis, errors:** those after the last Zigbee2MQTT restart or firmware change are separate from the earlier ones. The diagnosis only uses the former, the others stay as history. Without errors the app tells for how long, and below 24 hours it warns that it is too early to call it solved
+- **Advice:** probable causes first. If Wi-Fi interference is not proven, its advice is at the end, "to try if the errors come back"
+- **Wi-Fi channel:** suggested only if it is really farther from Zigbee, at 20 and at 40 MHz, and if the other networks allow it. If none is better, the app says so
+- **Chip:** now it is the real one, if the dongle tells it. "ZStack3x0" is the firmware type and is called so. To know it, when you start the analysis the app reads the `/ha_info` address of SMLIGHT dongles
+- **Network notices:** with Silicon Labs dongles the lines "Received network/route error" are counted apart, with their meaning. They are not failed commands and alone they never make a cause probable
+- **All your networks in the chart:** every Zigbee and Thread network, with a warning if two have the same or neighbouring channels. Thread names and channels come from Home Assistant (`thread/list_datasets`), without keys. If they are missing, you enter the channel
+- **ZHA:** it shows the unreachable devices. "Errors" is now partial and "Who transmits too much" not available
+- **Wi-Fi by hand:** the width can be "I do not know", and the app calculates 20 and 40 MHz
+- Texas Instruments and Silicon Labs chips are no longer marked as untested: verified on SLZB-06, SLZB-MR3 and SONOFF Dongle-M
+- "Only if it uses 40 MHz" instead of "(40 MHz)"
+
+**Deutsch**
+
+- **Funkanalyse, Fehler:** Die Fehler nach dem letzten Neustart von Zigbee2MQTT oder Firmware-Wechsel sind von den früheren getrennt. Die Diagnose nutzt nur die neuen, die anderen bleiben als Verlauf. Ohne Fehler sagt die App, seit wann, und unter 24 Stunden, dass es für eine Entwarnung zu früh ist
+- **Empfehlungen:** wahrscheinliche Ursachen zuerst. Ist eine WLAN-Störung nicht belegt, stehen die WLAN-Empfehlungen am Ende
+- **WLAN-Kanal:** nur empfohlen, wenn er bei 20 und bei 40 MHz wirklich weiter von Zigbee entfernt ist und die anderen Netze es zulassen. Ist keiner besser, sagt die App das
+- **Chip:** jetzt der echte, wenn der Dongle ihn nennt. "ZStack3x0" ist der Firmware-Typ und heißt jetzt so. Dafür liest die App beim Start der Analyse die Adresse `/ha_info` der SMLIGHT-Dongles
+- **Netzhinweise:** Bei Dongles von Silicon Labs werden die Zeilen "Received network/route error" getrennt gezählt und erklärt. Sie sind keine fehlgeschlagenen Befehle und machen allein keine Ursache wahrscheinlich
+- **Alle deine Netze im Diagramm:** jedes Zigbee- und Thread-Netz, mit einem Hinweis bei gleichen oder benachbarten Kanälen. Namen und Kanäle von Thread kommen aus Home Assistant (`thread/list_datasets`), ohne Schlüssel. Fehlen sie, trägst du den Kanal ein
+- **ZHA:** zeigt die nicht erreichbaren Geräte. "Fehler" gilt jetzt als teilweise und "Wer zu viel sendet" als nicht verfügbar
+- **WLAN von Hand:** Die Breite kann "Weiß ich nicht" sein, dann rechnet die App mit 20 und 40 MHz
+- Chips von Texas Instruments und Silicon Labs gelten nicht mehr als unerprobt: geprüft mit SLZB-06, SLZB-MR3 und SONOFF Dongle-M
+- "Nur bei 40 MHz" statt "(40 MHz)"
+
 ## 1.2.0
 
 **Italiano**

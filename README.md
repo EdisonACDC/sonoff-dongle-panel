@@ -118,19 +118,22 @@ dell'app.
 
 ### Analisi radio
 
-**Analisi radio**, sopra l'elenco, cerca cosa può disturbare la rete Zigbee. Non ferma Zigbee, non
-contatta le antenne e non cambia niente. Funziona con Zigbee2MQTT, con ZHA o con entrambi.
+**Analisi radio**, sopra l'elenco, cerca cosa può disturbare la rete Zigbee. Non ferma Zigbee e
+non cambia niente. Alle antenne SMLIGHT chiede solo il nome del chip. Funziona con Zigbee2MQTT, con ZHA o con entrambi.
 
 - **Cosa posso analizzare qui** dice cosa è disponibile nel tuo Home Assistant e perché manca il resto.
 - **Reti Wi-Fi a 2,4 GHz**: 5 misure con la scheda Wi-Fi di Home Assistant, anche se non è collegata.
   Senza scheda puoi scrivere canale e larghezza a mano.
+- **Le tue reti**: tutte le reti Zigbee e Thread sullo stesso grafico, con un avviso se due hanno canali
+  uguali o vicini.
 - **Canali**: quali reti coprono il tuo canale Zigbee, con Wi-Fi a 20 e a 40 MHz, perché la scansione
   non dice la larghezza.
-- **Errori** per ora e per dispositivo, e chi trasmette molto più degli altri (non con ZHA).
-- **Diagnosi**: ogni causa ha le sue prove e un livello. Questa versione non dice mai "Confermata".
+- **Errori** per ora e per dispositivo, e chi trasmette molto più degli altri (non con ZHA). Quelli
+  prima dell'ultimo riavvio di Zigbee2MQTT restano solo come storico.
+- **Diagnosi**: ogni causa ha le sue prove e un livello. I consigli partono dalle cause probabili. Questa versione non dice mai "Confermata".
 
-La misura è fatta dove si trova Home Assistant, non dove si trova l'antenna. Nessun chip è ancora
-stato provato dal vero con l'analisi: la pagina lo segnala.
+La misura è fatta dove si trova Home Assistant, non dove si trova l'antenna. Provata dal vero
+con SLZB-06, SLZB-MR3 e SONOFF Dongle-M. Con gli altri tipi di chip la pagina segnala che manca la prova.
 
 ### Permessi e privacy
 
@@ -138,7 +141,7 @@ stato provato dal vero con l'analisi: la pagina lo segnala.
   annunciati in rete. L'app gli chiede questo elenco con il comando
   `zeroconf/subscribe_discovery`. Così non serve l'accesso diretto alla rete
   (`host_network`). Per l'analisi radio legge anche, da Zigbee2MQTT e ZHA, canale, chip,
-  firmware, dispositivi ed errori. Il permesso tecnicamente consente molto di più, ma l'app
+  firmware, dispositivi ed errori, e il nome e il canale delle reti Thread (non le chiavi). Il permesso tecnicamente consente molto di più, ma l'app
   non fa altre richieste. Il token resta nell'app: non viene inviato al browser o
   all'antenna, né scritto nei log.
 - **Perché serve `hassio_role: manager`:** è il ruolo più basso con cui il Supervisor lascia
@@ -319,18 +322,22 @@ restarted.
 ### Radio analysis
 
 **Radio analysis**, above the list, looks for what may disturb the Zigbee network. It does not stop
-Zigbee, contact the dongles or change anything. It works with Zigbee2MQTT, with ZHA or with both.
+Zigbee or change anything. It asks SMLIGHT dongles only for the name of their chip. It works with Zigbee2MQTT, with ZHA or with both.
 
 - **What I can analyse here** tells what is available in your Home Assistant and why the rest is missing.
 - **2.4 GHz Wi-Fi networks**: 5 measures with Home Assistant's Wi-Fi card, even if it is not connected.
   Without a card you can enter channel and width by hand.
+- **Your networks**: every Zigbee and Thread network on the same chart, with a warning if two have the
+  same or neighbouring channels.
 - **Channels**: which networks cover your Zigbee channel, with 20 and with 40 MHz Wi-Fi, because the
   scan does not tell the width.
-- **Errors** per hour and per device, and who transmits much more than the others (not with ZHA).
-- **Diagnosis**: every cause has its proof and a level. This version never says "Confirmed".
+- **Errors** per hour and per device, and who transmits much more than the others (not with ZHA). Those
+  before the last restart of Zigbee2MQTT only stay as history.
+- **Diagnosis**: every cause has its proof and a level. Advice starts from the probable causes. This version never says "Confirmed".
 
-The measure is made where Home Assistant is, not where the dongle is. The analysis has not been tried
-on real hardware with any chip yet: the page says so.
+The measure is made where Home Assistant is, not where the dongle is. Tried on real
+hardware with SLZB-06, SLZB-MR3 and SONOFF Dongle-M. With other kinds of chip the page says that it is
+untested.
 
 ### Permissions and privacy
 
@@ -338,7 +345,7 @@ on real hardware with any chip yet: the page says so.
   announced on the network. The app asks for that list using the
   `zeroconf/subscribe_discovery` command, which avoids direct network access
   (`host_network`). For the radio analysis it also reads channel, chip, firmware, devices and
-  errors from Zigbee2MQTT and ZHA. The permission technically allows much more, but the app makes
+  errors from Zigbee2MQTT and ZHA, and the name and channel of Thread networks (not the keys). The permission technically allows much more, but the app makes
   no other request. The token stays in the app: it is never sent to the browser or
   the dongle, nor written to the logs.
 - **Why `hassio_role: manager` is needed:** it is the lowest role with which the Supervisor lets an
@@ -408,8 +415,8 @@ You cannot donate? Write to me anyway: I will send you the code.
 
 ## Deutsch: Funkanalyse und Berechtigungen
 
-Die **Funkanalyse** sucht, was das Zigbee-Netz stören kann. Sie hält Zigbee nicht an, kontaktiert die
-Dongles nicht und ändert nichts.
+Die **Funkanalyse** sucht, was das Zigbee-Netz stören kann. Sie hält Zigbee nicht an und
+ändert nichts. SMLIGHT-Dongles fragt sie nur nach dem Namen ihres Chips (`/ha_info`).
 
 **Warum `hassio_role: manager` nötig ist:** Es ist die niedrigste Rolle, mit der der Supervisor die
 WLAN-Netze der Umgebung und das Protokoll von Zigbee2MQTT lesen lässt. Die Rolle würde auch erlauben,
@@ -423,7 +430,7 @@ andere Apps zu verwalten, aber diese App **liest nur**, nach einer festen Liste:
 | `/addons/<zigbee2mqtt>/logs` | Die Zigbee-Fehler zählen |
 
 Über `homeassistant_api` liest sie außerdem Kanal, Chip, Firmware, Geräte und Fehler von Zigbee2MQTT und
-ZHA. Alle anderen Adressen sind gesperrt, und ein Test prüft das. Die Seite ist nur für Administratoren
+ZHA sowie Namen und Kanal der Thread-Netze (nicht die Schlüssel). Alle anderen Adressen sind gesperrt, und ein Test prüft das. Die Seite ist nur für Administratoren
 und kann keine Adressen übergeben. Passwörter und der Zigbee-Netzwerkschlüssel werden sofort nach dem
 Lesen verworfen. Netze, MAC-Adressen und Protokolle verlassen Home Assistant nicht. Ohne die
 Berechtigung funktioniert der Rest der App weiterhin.

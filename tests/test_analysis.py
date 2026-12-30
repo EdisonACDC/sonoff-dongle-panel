@@ -22,6 +22,7 @@ import pages
 import panel
 import radio
 import radio_page
+import smlight
 import supervisor
 
 APP = ROOT / "app"
@@ -61,6 +62,7 @@ def bridge(base="zigbee2mqtt", channel=11, chip="ZStack3x0", port="tcp://192.168
 
 
 def zha(channel=15, log=()):
+    # "available" and "last_seen" as in Home Assistant's own code.
     return {
         "zha/network/settings": {
             "radio_type": "ezsp", "device": {"path": "/dev/serial/by-id/usb-SECRET"},
@@ -145,10 +147,16 @@ class Instance:
         return ws
 
 
+async def unreachable(*_):
+    raise smlight.ConsoleError("simulated")
+
+
 @pytest.fixture(autouse=True)
 def quick(monkeypatch):
     monkeypatch.setattr(analysis, "PAUSE_SECONDS", 0)
     monkeypatch.setattr(supervisor, "QUIET_SECONDS", 0.1)
+    # The simulated dongles have addresses of a home network: never really contact them.
+    monkeypatch.setattr(smlight, "fetch", unreachable)
 
 
 @contextlib.asynccontextmanager
@@ -204,7 +212,7 @@ def analyse(instance, manual=None):
 
 
 def can(view):
-    return {c["id"]: c["why"] if not c["ok"] else "ok" for c in view["can"]}
+    return {c["id"]: c["why"] if c["state"] != "yes" else "ok" for c in view["can"]}
 
 
 # --------------------------------------------------------------- limits of the permission
@@ -219,7 +227,7 @@ def test_only_these_calls_exist():
         "logs": "/addons/{name}/logs",
     }
     assert supervisor.COMMANDS == {"mqtt/subscribe", "zha/network/settings", "zha/devices",
-                                   "system_log/list"}
+                                   "system_log/list", "thread/list_datasets"}
     assert all(re.fullmatch(r"\+(/\+)?/bridge/(info|state|devices|health)", t) for t in supervisor.TOPICS)
 
 
@@ -394,10 +402,12 @@ def test_zigbee2mqtt_with_wifi():
         points=[ap(), ap("Ospiti", 11, 40, "aa:bb:cc:00:00:02"), ap("5G", 1) | {"frequency": 5180}],
         topics=bridge(rates=rates), logs=logs, dongles=[service("SLZB-06", ("192.168.1.12",), "S1")]))
     assert can(view) == {"antennas": "ok", "network": "ok", "channel": "ok", "wifi": "ok",
+                         "thread": "no_thread",
                          "errors": "ok", "talk": "ok", "scan": "version2"}
     one, = view["radios"]
-    assert (one["channel"], one["chip"], one["family"], one["firmware"]) == (11, "ZStack3x0", "ti", "20240710")
-    assert one["experimental"] and one["antenna"] == view["antennas"][0]["id"]
+    assert (one["channel"], one["firmware_type"], one["family"], one["firmware"]) == (
+        11, "ZStack3x0", "ti", "20240710")
+    assert not one["experimental"] and one["antenna"] == view["antennas"][0]["id"]
     assert view["antennas"][0]["system"] == "Zigbee2MQTT"
     assert [n["name"] for n in view["wifi"]["networks"]] == ["Casa", "Ospiti"]
     assert one["suspect"] == {"index": 0, "signal": 80, "sure": True}
@@ -434,7 +444,7 @@ def test_zha():
     assert (one["system"], one["channel"], one["family"], one["connection"]) == ("ZHA", 15, "silabs", "usb")
     assert one["errors"]["kinds"] == {"no_route": 12} and not one["errors"]["hours"]
     assert one["errors"]["devices"][0]["name"] == "Presa cucina"
-    assert one["talk_why"] == "zha" and can(view)["errors"] == "ok"
+    assert one["talk_why"] == "zha" and can(view)["errors"] == "zha_errors"
     assert ["n_clean_errors"] in one["diagnosis"]["notes"]
 
 
@@ -476,18 +486,160 @@ def test_dongles_and_unknown_chip(count):
     assert [a["model"] for a in view["antennas"] if a["system"]] == (["SLZB-06"] if count > 1 else [])
 
 
-def test_dongles_are_never_contacted():
-    # Also a panel with a password: the analysis does not open it at all.
+def test_dongles_are_only_asked_for_the_chip(monkeypatch):
+    # Never at the start of the app, never a SONOFF, and with nothing but this address.
+    asked = []
+
+    async def fetch(_, ip, port, path="/"):
+        asked.append((ip, port, path))
+        raise smlight.ConsoleError("HTTP status 401")  # a panel with a password
+
+    monkeypatch.setattr(smlight, "fetch", fetch)
+    dongles = [service("SLZB-06", ("192.168.1.12",), "S1"), service("SONOFF Dongle-M_A", ("192.168.1.13",), "S2")]
+
     async def scenario():
-        async with running(Instance(topics=bridge(), dongles=[service("SLZB-06", ("192.168.1.12",))])) as (
-            app, session, _):
-            used = []
-            app.session = type("Never", (), {"__getattr__": lambda *_: used.append(1)})()
+        async with running(Instance(topics=bridge(), dongles=dongles)) as (app, _, __):
+            app.session = type("Never", (), {"__getattr__": lambda *_: 1 / 0})()
+            for dongle in app.registry.listed():
+                dongle.verified = True
+            assert len(app.registry.usable()) == 2
+            app.analysis.start()
+            await until(lambda: not app.analysis._step)
+            assert not asked
             app.analysis._launch(app.analysis._everything())
             await until(lambda: not app.analysis._step)
-            assert not used
+            assert asked == [("192.168.1.12", 80, "/ha_info")]
+            assert app.analysis.view()["radios"][0]["chip"] == ""  # "not detected" in the page
+            # Not even that while a firmware is being written.
+            monkeypatch.setattr(app.smlight, "active", lambda _: type("W", (), {"updating": True}))
+            assert await app.smlight.chips(app.registry.usable()[-1]) == [] and len(asked) == 1
 
     asyncio.run(scenario())
+
+
+# The five corrections of 1.2.1
+
+
+def restarted(before=8, after=0, firmware=("20240710", "20240710"), hours=3.0):
+    """A log with a restart of Zigbee2MQTT at 11:00."""
+    start = lambda minutes, version: [
+        line("z2m: Starting Zigbee2MQTT version 2.7.0 (commit #x)", "info", minutes),
+        line(f"z2m: Coordinator firmware version: '{{\"meta\":{{\"revision\":{version}}}}}'", "info", minutes)]
+    return "\n".join([
+        *start(0, firmware[0]), *(failed("Luce 1", minutes=1 + n) for n in range(before)),
+        *start(60, firmware[1]), *(failed("Luce 2", "BUFFER_FULL", 61 + n) for n in range(after)),
+        line("z2m: x", "info", 60 + hours * 60)])
+
+
+def test_1_errors_are_split_at_the_last_restart():
+    split = read(*restarted(8, 3).splitlines()).result()
+    assert split["kinds"] == {"buffer": 3} and split["before"]["kinds"] == {"no_route": 8}
+    assert [d["name"] for d in split["devices"]] == ["Luce 2"]
+    assert (split["since"], split["why"], split["seconds"]) == ("2026-12-30T11:00:00", "restart", 10800)
+    assert [(h["before"], sum(h["kinds"].values())) for h in split["hours"]][:2] == [(8, 8), (0, 3)]
+    changed = read(*restarted(firmware=("20230507", "20240710")).splitlines()).result()
+    assert changed["why"] == "firmware" and changed["total"] == 0
+    # The log without the start: Zigbee2MQTT itself tells since when it runs, also if it is quiet.
+    lines = [failed("Luce 1", minutes=n) for n in (0, 5, 90)]
+    started = read(*lines).result(DAY + timedelta(minutes=60), DAY + timedelta(hours=30))
+    assert (started["total"], started["before"]["total"], started["seconds"]) == (1, 2, 29 * 3600)
+    quiet = read(*lines).result(DAY + timedelta(hours=2), DAY + timedelta(hours=4))
+    assert (quiet["total"], quiet["before"]["total"], quiet["seconds"]) == (0, 3, 7200)
+    # Without a known start, everything counts.
+    assert read(*lines).result()["total"] == 3 and read(*lines).result()["why"] == "log"
+
+    # The diagnosis only looks at the recent ones.
+    clean = radio.networks([[ap(channel=11, signal=10)]] * 5)
+    old = read(*restarted(40, 0).splitlines()).result()
+    diagnosis = radio.diagnose(11, clean, 5, old, None)
+    assert diagnosis["causes"] == [] and diagnosis["summary"] == "s_early"
+    old = read(*restarted(40, 0, hours=25).splitlines()).result()
+    assert radio.diagnose(11, clean, 5, old, None)["summary"] == "s_fine"
+    view = analyse(Instance(points=[ap(channel=11, signal=10)], topics=bridge(), logs=restarted(40)))
+    assert view["radios"][0]["errors"]["before"]["total"] == 40
+    script = (APP / "ui/radio.js").read_text("utf-8")
+    assert "e.seconds < 86400" in script and radio.SETTLED == 86400
+
+
+def test_2_probable_causes_come_first():
+    strong = radio.networks([[ap()]] * 5)
+    talk = {"devices": [{"name": "Luce 7", "much": True}]}
+    # Wi-Fi without proof: its advice is only for later, and never repeats the other.
+    lonely = read(*(failed("Luce 1", "BUFFER_FULL", n) for n in range(20)),
+                  *(failed("Luce 1", minutes=n) for n in range(6))).result()
+    one = radio.diagnose(11, strong, 5, lonely, talk)
+    assert [(c["cause"], c["level"]) for c in one["causes"]] == [
+        ("traffic", "probable"), ("antenna", "unknown"), ("wifi", "unknown")]
+    assert [a[0] for a in one["advice"]] == ["a_traffic", "a_position"]
+    assert [a[0] for a in one["later"]] == ["a_width", "a_wifi", "a_zigbee"]
+    # Wi-Fi with proof: first.
+    busy = read(*(failed(f"Luce {1 + n % 6}", "MAC_CHANNEL_ACCESS_FAILURE", n) for n in range(40))).result()
+    two = radio.diagnose(11, strong, 5, busy, talk)
+    assert two["causes"][0]["cause"] == "wifi" and two["causes"][0]["level"] == "probable"
+    assert two["advice"][0] == ["a_width"] and two["later"] == []
+    # No recent errors: nothing to do now about Wi-Fi.
+    three = radio.diagnose(11, strong, 5, read(*restarted().splitlines()).result(), None)
+    assert three["advice"] == [] and three["later"][0] == ["a_width"]
+
+
+def test_3_wifi_channel_only_if_really_farther():
+    def better(used, *points):
+        return radio.better_wifi(radio.networks([list(points)] * 5), used, 0)
+
+    assert (radio.distance(1, 11, 20), radio.distance(1, 11, 40)) == (-4, -4)
+    assert (radio.distance(11, 11, 20), radio.distance(11, 11, 40)) == (46, 26)
+    assert better(11, ap(channel=1)) == 11
+    # Zigbee 25 is above every Wi-Fi channel: from 1 no other is farther, from 11 yes.
+    assert better(25, ap(channel=1)) is None and better(25, ap(channel=11)) == 1
+    # Zigbee 15 between 1 and 6: only 11 is really farther.
+    assert better(15, ap(channel=6)) == 11
+    for used in radio.ZIGBEE:
+        for now in range(1, 14):
+            if new := better(used, ap(channel=now)):
+                assert all(radio.distance(new, used, w) >= radio.distance(now, used, w) + radio.FARTHER
+                           for w in (20, 40))
+    other = "11:22:33:44:55:66"
+    # From 9, channel 6 is farther from Zigbee 20 only at 20 MHz: never suggested.
+    assert radio.distance(6, 20, 20) > radio.distance(9, 20, 20) + radio.FARTHER
+    assert radio.distance(6, 20, 40) < radio.distance(9, 20, 40)
+    assert better(20, ap(channel=9), ap("B", 1, 10, other)) == 1
+    # The good channel is taken by a strong neighbour.
+    assert better(11, ap(), ap("B", 11, 79, other), ap("C", 6, 79, "22:33:44:55:66:77")) is None
+    # Another strong network stays on the Zigbee channel: moving this one is useless...
+    assert better(11, ap(), ap("B", 1, 70, other)) is None
+    # ...unless it belongs to the same router, and moves too.
+    assert better(11, ap(), ap("Ospiti", 1, 70, "a2:bb:cc:00:00:07")) == 11
+    # With no better channel, the page says it.
+    found = radio.networks([[ap(), ap("B", 1, 70, other)]] * 5)
+    later = radio.diagnose(11, found, 5, None, None)["later"]
+    assert ["a_wifi_none"] in later and "a_wifi" not in [a[0] for a in later]
+
+
+@pytest.mark.parametrize("info, chip", [
+    ({"model": "SLZB-06", "zb_hw": "CC2652P", "zb_version": 20240710}, "CC2652P"),
+    ({"radios": [{"zb_hw": "EFR32MG21", "zb_version": "9"}, {"zb_hw": "CC2674P10", "zb_version": 20240710}]},
+     "CC2674P10"),
+    ({"radios": [{"zb_hw": "EFR32MG21", "zb_version": "1"}, {"zb_hw": "CC2674P10", "zb_version": "2"}]}, "CC2674P10"),
+    ({"radios": [{"zb_hw": "CC2652P", "zb_version": "1"}, {"zb_hw": "CC2674P10", "zb_version": "2"}]}, ""),
+    ({"model": "SLZB-06"}, ""), ({"zb_hw": "<img src=x>"}, ""), ({"zb_hw": None}, ""), ([], ""), (None, ""),
+])
+def test_4_real_chip_and_type_of_firmware(monkeypatch, info, chip):
+    async def fetch(*_):
+        return "not json" if info is None else json.dumps({"Info": info})
+
+    monkeypatch.setattr(smlight, "fetch", fetch)
+    view = analyse(Instance(topics=bridge(), dongles=[service("SLZB-06", ("192.168.1.12",), "S1")]))
+    one, = view["radios"]
+    assert one["chip"] == chip and one["firmware_type"] == "ZStack3x0"
+    assert one["family"] == "ti" and not one["experimental"]
+    assert radio_page.TEXTS["it"]["firmware_type"] == "Tipo di firmware"
+    assert radio_page.TEXTS["it"]["unknown_value"] == "non rilevato"
+
+
+def test_5_words_for_40_mhz():
+    script = (APP / "ui/radio.js").read_text("utf-8")
+    assert radio_page.TEXTS["it"]["only40"] == "solo se usa 40 MHz"
+    assert "(40 MHz" not in script and ", 40 MHz" not in script and script.count('t("only40")') == 3
 
 
 @pytest.mark.parametrize("deny, lost", [
@@ -606,8 +758,6 @@ def read(*lines, devices=DEVICES):
     (failed("Luce dell'ingresso", "MAC_NO_ACK"), "no_ack", "Luce dell'ingresso"),
     (failed("Luce 2", "TIMEOUT"), "timeout", "Luce 2"),
     (line("z2m: Failed to ping 'Luce 3' (attempt 1/2, x failed (Timeout - 1 - 2))", "warning"), "timeout", "Luce 3"),
-    (line('zh:ember:ezsp: Received network/route error ROUTE_ERROR_NO_ROUTE_AVAILABLE for "4100".', "info"),
-     "no_route", "Luce 4"),
     (line("zh: 0x0000000000000005 delivery failed"), "no_ack", "Luce 5"),
     ("Zigbee2MQTT:error 2026-12-30 10:00:00: Publish 'set' 'x' to 'Luce 1' failed: 'timeout'", "timeout", "Luce 1"),
     (json.dumps({"level": "error", "timestamp": "2026-12-30 10:00:00",
@@ -658,7 +808,7 @@ def test_diagnosis_levels():
     strong = radio.networks([[ap()]] * 5)
     clean = radio.networks([[ap(channel=11, signal=10)]] * 5)
     none = errors()
-    assert radio.diagnose(11, clean, 5, none, None)["summary"] == "s_fine"
+    assert radio.diagnose(11, clean, 5, none, None)["summary"] == "s_early"
     assert radio.diagnose(None, None, 0, None, None)["summary"] == "s_missing"
     # A strong network alone proves nothing.
     assert radio.diagnose(11, strong, 5, none, None)["causes"][0]["level"] == "unknown"
@@ -673,6 +823,127 @@ def test_diagnosis_levels():
     assert levels <= {"probable", "unknown"}  # never "confirmed" without the test
 
 
+# The corrections 6-10 of 1.2.1. The lines come from the log of a real SLZB-MR3 with ember: only
+# names and addresses are changed. INDIRECT_TRANSACTION_EXPIRY was not in it: same format, from
+# the source of zigbee-herdsman.
+EMBER = """\
+[2026-10-25 13:38:40] info: \tzh:ember:ezsp: Received network/route error ROUTE_ERROR_SOURCE_ROUTE_FAILURE for "4097".
+[2026-10-25 13:44:59] info: \tzh:ember:ezsp: Received network/route error ROUTE_ERROR_NO_ROUTE_AVAILABLE for "4098".
+[2026-10-25 13:49:33] warning: \tz2m: Failed to ping 'Luce 3' (attempt 1/1, ZCL command 0x0000000000000003/1 genBasic.read(["zclVersion"], {"timeout":10000,"disableResponse":false,"disableRecovery":true}) failed ({"target":4099,"apsFrame":{}} timed out after 10000ms))
+[2026-10-25 13:51:01] info: \tzh:ember:ezsp: Received network/route error ROUTE_ERROR_NON_TREE_LINK_FAILURE for "4097".
+[2026-10-25 14:13:46] info: \tzh:ember:ezsp: Received network/route error ROUTE_ERROR_MANY_TO_ONE_ROUTE_FAILURE for "4097".
+[2026-10-25 14:14:02] info: \tzh:ember:ezsp: Received network/route error ROUTE_ERROR_INDIRECT_TRANSACTION_EXPIRY for "4100"."""
+
+
+def test_6_ember_notices_are_not_failed_commands():
+    result = read(*EMBER.splitlines()).result()
+    assert result["kinds"] == {"timeout": 1} and result["devices"][0]["name"] == "Luce 3"
+    assert result["notices"]["kinds"] == {
+        "r_source": 1, "r_none": 1, "r_direct": 1, "r_return": 1, "r_expired": 1}
+    assert result["notices"]["devices"][0] == {
+        "name": "Luce 1", "total": 3, "kinds": {"r_source": 1, "r_direct": 1, "r_return": 1}}
+    assert sum(sum(h["kinds"].values()) for h in result["hours"]) == 1
+    italian = radio_page.TEXTS["it"]
+    assert italian["r_expired"].lower() == "messaggio scaduto, dispositivo addormentato o assente"
+    assert italian["r_return"].lower() == "percorso di ritorno perso"
+    assert italian["r_direct"].lower() == "collegamento diretto fallito"
+
+    # Even very many notices alone are no proof; the same number of failed commands is.
+    clean = radio.networks([[ap(channel=11, signal=10)]] * 5)
+    notice = 'zh:ember:ezsp: Received network/route error ROUTE_ERROR_{} for "{}".'
+    many = [line(notice.format("MANY_TO_ONE_ROUTE_FAILURE", 4097 + n % 6), "info", n / 60) for n in range(500)]
+    one = radio.diagnose(11, clean, 5, read(*many).result(), None)
+    assert [(c["cause"], c["level"], c["proof"]) for c in one["causes"]] == [
+        ("antenna", "unknown", [["p_notices", 500]])]
+    few = radio.diagnose(11, clean, 5, read(*many[:9]).result(), None)
+    assert few["causes"] == []
+    broken = read(*(failed(f"Luce {1 + n % 6}", minutes=n / 60) for n in range(500))).result()
+    assert radio.diagnose(11, clean, 5, broken, None)["causes"][0]["level"] == "probable"
+    # Those before a restart go to the history too.
+    split = read(*many[:3], line("z2m: Starting Zigbee2MQTT version 2.7.0 (commit #x)", "info", 5)).result()
+    assert split["notices"]["total"] == 0 and split["before"]["notices"]["total"] == 3
+
+
+def datasets(*items):
+    return {"thread/list_datasets": {"datasets": [
+        {"channel": c, "network_name": n, "preferred": p, "dataset_id": "x", "pan_id": "1234",
+         "extended_pan_id": "aa:bb:cc", "source": "Google"} for n, c, p in items]}}
+
+
+def test_7_every_network_on_the_same_chart():
+    view = analyse(Instance(points=[ap(channel=11)], topics=bridge(channel=20), dongles=[
+        service("SLZB-MR3", ("192.168.1.12",), "S1")],
+        zha=zha(channel=14) | datasets(("altra", 25, False), ("ha-thread", 15, True), ("ha-thread", 15, True))))
+    assert [(n["kind"], n["name"], n["channel"]) for n in view["own"]] == [
+        ("zigbee", "Zigbee2MQTT", 20), ("zigbee", "ZHA", 14), ("thread", "ha-thread", 15), ("thread", "altra", 25)]
+    assert can(view)["thread"] == "ok" and not view["ask_thread"]
+    assert view["close"] == [{"a": 1, "b": 2, "same": False}]
+    assert radio.neighbours([15, 20, 15, 21, 25]) == [
+        {"a": 0, "b": 2, "same": True}, {"a": 1, "b": 3, "same": False}]
+    # A channel next to another own network is never suggested.
+    found = radio.networks([[ap(channel=1, signal=90)]] * 5)
+    assert radio.better_channel(found, 11, 5) == 20
+    assert radio.better_channel(found, 11, 5, (20,)) == 25
+    assert radio.better_channel(found, 11, 5, (21, 25)) is None
+    # Without a known Thread network, the user can write its channel.
+    view = analyse(Instance(topics=bridge()), lambda _: {"channels": {"thread": 11}, "networks": []})
+    assert view["own"][1]["kind"] == "thread" and view["close"][0]["same"]
+    assert view["ask_thread"] and view["thread_channel"] == 11
+
+
+def test_8_zha_unreachable_devices_and_what_is_missing():
+    home = zha()
+    common = {"device_type": "EndDevice", "nwk": 1, "last_seen": "2026-12-29T08:15:00"}
+    home["zha/devices"] += [
+        {**common, "ieee": "00:11", "name": "x", "user_given_name": "Sensore porta", "available": False},
+        {**common, "ieee": "00:22", "name": "Termometro", "available": True}]
+    view = analyse(Instance(points=[ap(channel=11, signal=10)], apps=(), mqtt=False, zha=home))
+    one, = view["radios"]
+    assert one["unreachable"] == [{"name": "Sensore porta", "seen": "2026-12-29T08:15:00"}]
+    assert one["diagnosis"]["summary"] == "s_unreachable"
+    states = {c["id"]: (c["state"], c["why"]) for c in view["can"]}
+    assert states["talk"] == ("no", "zha") and states["errors"] == ("partial", "zha_errors")
+    both = analyse(Instance(topics=bridge(), zha=home, logs=failed("Luce 1")))
+    states = {c["id"]: (c["state"], c["why"]) for c in both["can"]}
+    assert states["talk"] == ("partial", "zha_talk") and states["errors"] == ("partial", "zha_errors")
+    only = analyse(Instance(topics=bridge(), logs=failed("Luce 1")))
+    states = {c["id"]: c["state"] for c in only["can"]}
+    assert states["talk"] == states["errors"] == "yes" and only["radios"][0]["unreachable"] == []
+
+
+def test_9_ezsp_and_ember_are_not_chips(monkeypatch):
+    radios = [{"zb_hw": "CC2674P10", "zb_version": 20250220}, {"zb_hw": "EFR32MG24", "zb_version": 20250220}]
+
+    async def fetch(*_):
+        return json.dumps({"Info": {"model": "SLZB-MR3", "radios": radios}})
+
+    monkeypatch.setattr(smlight, "fetch", fetch)
+    view = analyse(Instance(topics=bridge(chip="EmberZNet"), zha=zha(),
+                            dongles=[service("SLZB-MR3", ("192.168.1.12",), "S1")]))
+    assert [(r["system"], r["chip"], r["firmware_type"]) for r in view["radios"]] == [
+        ("Zigbee2MQTT", "EFR32MG24", "EmberZNet"), ("ZHA", "", "ezsp")]
+    antenna, = view["antennas"]
+    assert antenna["chip"] == "CC2674P10 + EFR32MG24" and antenna["firmware_type"] == "EmberZNet"
+    # Dongles that do not tell it: "not detected", never the type of firmware.
+    monkeypatch.setattr(smlight, "fetch", unreachable)
+    view = analyse(Instance(topics=bridge(chip="EmberZNet"), zha=zha()))
+    assert {r["chip"] for r in view["radios"]} == {""}
+    assert not any(r["experimental"] for r in view["radios"])
+
+
+def test_10_unknown_width_by_hand():
+    def rows(width):
+        view = analyse(Instance(cards=(), topics=bridge()),
+                       lambda _: {"channels": {}, "networks": [{"channel": 1, "width": width}]})
+        assert view["wifi"]["networks"][0]["width"] == width
+        return {r["channel"]: (r["sure"], r["maybe"]) for r in view["wifi"]["channels"]}
+
+    unknown, narrow = rows(None), rows(20)
+    assert unknown[11] == narrow[11] == (1, 0)
+    assert unknown[17] == (0, 1) and narrow[17] == (0, 0)
+    assert radio_page.TEXTS["it"]["dont_know"] == "Non lo so"
+
+
 # --------------------------------------------------------------------------------- page
 
 
@@ -682,8 +953,9 @@ def test_texts():
     whys = set(re.findall(r'"(no_\w+|denied|format|empty|which_log|few|zha|nobody|write_channel|not_yet|version2|wait)"',
                           (APP / "analysis.py").read_text("utf-8")))
     needed = {f"why_{w}" for w in whys} | set(re.findall(r'\bt\("(\w+[^_])"', script))
-    needed |= set(re.findall(r'"([pasn]_\w+)"', python))
+    needed |= set(re.findall(r'"([pasnr]_\w+)"', python))
     needed |= {f"c_{c}" for c in re.findall(r'cause\("(\w+)"', python)}
+    needed |= {f"since_{w}" for w in ("restart", "firmware", "log", "home", "undated")} | {"advice", "later"}
     needed |= {f"k_{k}{e}" for k, _ in radio.KINDS for e in ("", "_code")}
     needed |= {f"level_{x}" for x in ("confirmed", "probable", "unknown")}
     assert needed - set(english) == set()

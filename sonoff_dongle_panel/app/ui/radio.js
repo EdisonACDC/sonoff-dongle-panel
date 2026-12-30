@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id);
   const SVG = "http://www.w3.org/2000/svg";
   const KINDS = ["no_route", "no_ack", "channel", "buffer", "timeout"];
+  const NOTICES = ["r_expired", "r_return", "r_direct", "r_source", "r_none", "r_other"];
   let data = null, last = "", chosen = "", rows = [], edited = false, busy = false;
 
   const t = (key, ...values) =>
@@ -11,6 +12,17 @@
     new Intl.NumberFormat(LANG, { maximumFractionDigits: digits }).format(value);
   // Times of a log are already local: never convert them.
   const date = text => new Date(text).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" });
+
+  function duration(seconds) {
+    const [size, unit] = seconds < 3600 ? [60, "minute"] : seconds < 172800 ? [3600, "hour"] : [86400, "day"];
+    return new Intl.NumberFormat(LANG, { style: "unit", unit, unitDisplay: "long" }).format(Math.floor(seconds / size));
+  }
+  // "Errors since the restart of ... (3 hours)", or the same without errors.
+  function since(e) {
+    const from = t("since_" + (e.since || e.why === "home" ? e.why : "undated"), e.since && date(e.since));
+    return t(e.total ? "counted" : "quiet", from) + (e.since ? ` (${duration(e.seconds)})` : "") + (e.total ? "" : ".");
+  }
+  const early = e => e.total ? "" : e.why === "home" ? t("early_home") : e.seconds < 86400 ? t("early") : "";
 
   function el(tag, text, cls, ...children) {
     const node = document.createElement(tag);
@@ -36,8 +48,8 @@
     }
     return el("div", "", "scroll", el("table", "", "", el("thead", "", "", head), body));
   }
-  function details(id, content) {
-    const box = el("details", "", "", el("summary", t("table")), content);
+  function details(id, title, ...content) {
+    const box = el("details", "", "", el("summary", title), ...content);
     box.dataset.keep = id;
     return box;
   }
@@ -81,13 +93,15 @@
     defs.append(pattern);
     return defs;
   }
-  function plot(label, items, top, mark, unit) {
+  // lanes: one line under the bars for each of the user's networks, with a mark on its channel.
+  function plot(label, items, top, mark, unit, lanes = []) {
     // Narrow screens get a narrower drawing, so that the text stays readable.
     const W = Math.max(300, Math.min(760, document.querySelector("main").clientWidth - 40));
-    const H = 210, left = 34, base = H - 24, high = base - 22;
-    const svg = draw("svg", { class: "plot", viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": label });
+    // Without values (top 0) only the channels are drawn.
+    const H = top ? 210 : 74, left = 34, base = H - 24, high = base - 22;
+    const svg = draw("svg", { class: "plot", viewBox: `0 0 ${W} ${H + lanes.length * 22}`, role: "group", "aria-label": label });
     svg.append(hatch());
-    for (const part of [0, 0.5, 1]) {
+    for (const part of top ? [0, 0.5, 1] : []) {
       const y = base - high * part;
       if (part === 0.5 && top < 2) continue;
       svg.append(draw("line", { class: "grid", x1: left, x2: W, y1: y, y2: y }),
@@ -109,23 +123,44 @@
       hint(hit, item.tip);
       svg.append(hit);
     });
+    lanes.forEach((lane, row) => {
+      const x = left + slot * (items.findIndex(i => i.key === lane.key) + 0.5), y = H + 10 + row * 22;
+      const right = x < left + (W - left) / 2, cls = lane.thread ? "own thread" : "own";
+      svg.append(
+        lane.thread ? draw("rect", { class: cls, x: x - 5, y: y - 5, width: 10, height: 10, rx: 2 })
+          : draw("circle", { class: cls, cx: x, cy: y, r: 5.5 }),
+        draw("text", { class: "lane", x: right ? x + 11 : x - 11, y: y + 4, "text-anchor": right ? "start" : "end" }, lane.text));
+    });
     return svg;
+  }
+
+  function swatch(cls, text) {
+    const svg = draw("svg", { class: "plot", viewBox: "0 0 16 12", "aria-hidden": "true" });
+    svg.append(draw("rect", { class: cls, width: 16, height: 12, rx: 3 }));
+    return el("span", "", "", svg, text);
   }
 
   const netName = network => network.name ||
     t(data.wifi.source === "manual" ? "manual_name" : "hidden");
+  const short = text => text.length > 32 ? text.slice(0, 31) + "…" : text;
+  function ownName(network) {
+    if (network.kind === "thread") return [t("thread"), network.name].filter(Boolean).join(" ");
+    const r = data.radios.find(x => x.id === network.id), antenna = data.antennas.find(a => a.id === r?.antenna);
+    return `${network.name || t("unnamed")}${antenna ? ` (${antenna.model || antenna.name})` : ""}`;
+  }
   const radio = () => data.radios.find(r => r.id === chosen) || data.radios[0];
 
   function drawCan(box) {
     const list = el("ul", "", "items");
-    for (const { id, ok, why } of data.can) {
+    for (const { id, state, why } of data.can) {
       const row = el("li", "", "", el("div", "", "line",
-        el("strong", t("can_" + id)), el("span", t(ok ? "yes" : "no"), ok ? "tag ok" : "tag")));
-      if (!ok) row.append(el("span", t("why_" + why), "note"));
+        el("strong", t("can_" + id)), el("span", t(state), state === "yes" ? "tag ok" : "tag")));
+      if (why) row.append(el("span", t("why_" + why), "note"));
       if (id === "antennas") {
         for (const a of data.antennas) {
           const parts = [a.system ? t("used_by", a.system) : t("unused")];
           parts.push(`${t("chip")}: ${a.chip || t("unknown_value")}`);
+          if (a.firmware_type) parts.push(`${t("firmware_type")}: ${a.firmware_type}`);
           parts.push(`${t("firmware")}: ${a.firmware || t("unknown_value")}`);
           row.append(el("span", `${a.brand} ${a.model || a.name}. ${parts.join(". ")}.`, "note"));
         }
@@ -146,12 +181,17 @@
       fact("zigbee_channel", r.channel && String(r.channel));
       fact("connection", antenna ? `${antenna.brand} ${antenna.model || antenna.name}` : r.connection && t(r.connection));
       fact("chip", r.chip);
+      fact("firmware_type", r.firmware_type);
       fact("firmware", r.firmware);
       box.append(facts);
       if (r.online === false) box.append(el("p", t("offline"), "note"));
       if (r.experimental) {
         box.append(el("p", "", "note", el("span", t("experimental"), "tag"), " " + t("experimental_text")));
       }
+    }
+    if (r.errors && !r.errors.total) {
+      box.append(el("p", since(r.errors)));
+      if (early(r.errors)) box.append(el("p", early(r.errors)));
     }
     box.append(el("h3", t(d.summary)));
     if (d.causes.length) {
@@ -167,49 +207,48 @@
       }
       box.append(list, el("p", t("levels"), "note"));
     }
-    for (const [key] of d.notes) box.append(el("p", t(key)));
-    if (d.advice.length) {
+    for (const [key, ...values] of d.notes) box.append(el("p", t(key, ...values)));
+    for (const part of ["advice", "later"]) {
+      if (!d[part].length) continue;
       const list = el("ol", "", "advice");
-      for (const [key, ...values] of d.advice) {
+      for (const [key, ...values] of d[part]) {
         const row = el("li", t(key, ...values));
         if (key === "a_zigbee") row.append(el("div", t("repair"), "note"));
         list.append(row);
       }
-      box.append(el("h3", t("advice")), list, el("p", t("own"), "note"));
+      box.append(el("h3", t(part)), list);
     }
+    if (d.advice.length || d.later.length) box.append(el("p", t("own"), "note"));
   }
 
   function drawChannels(box, r) {
     const { networks, channels, source } = data.wifi, byHand = source === "manual";
-    box.hidden = !channels.length;
+    box.hidden = !source && !data.own.length;
     if (box.hidden) return;
-    const label = t(byHand ? "chart_count" : "chart"), unit = byHand ? "" : "%";
+    const label = t(!source ? "own_networks" : byHand ? "chart_count" : "chart"), unit = byHand ? "" : "%";
     const items = channels.map(c => {
       const more = byHand ? c.sure + c.maybe : Math.max(c.sure, c.maybe);
       const names = c.networks.slice(0, 5).map(([i, sure]) =>
-        `${netName(networks[i])} (${networks[i].channel})${sure ? "" : ", 40 MHz"}`);
+        `${netName(networks[i])} (${networks[i].channel})${sure ? "" : `, ${t("only40")}`}`);
       if (c.networks.length > 5) names.push("…");
       return {
         key: c.channel, label: String(c.channel), value: c.sure, more,
-        tip: [`Zigbee ${c.channel}: ${c.sure}${unit}${more > c.sure ? ` (40 MHz: ${more}${unit})` : ""}`, ...names].join("\n"),
+        tip: !source ? `Zigbee ${c.channel}` : [`Zigbee ${c.channel}: ${c.sure}${unit}${more > c.sure ? ` (${more}${unit} ${t("only40")})` : ""}`, ...names].join("\n"),
       };
     });
-    const top = byHand ? Math.max(1, ...items.map(i => i.more)) : 100;
-    const swatch = (cls, text) => {
-      const svg = draw("svg", { viewBox: "0 0 16 12", "aria-hidden": "true" });
-      svg.append(draw("rect", { class: cls, width: 16, height: 12, rx: 3 }));
-      const holder = el("span");
-      holder.append(svg, text);
-      return holder;
-    };
-    const legend = el("div", "", "legend");
-    legend.append(swatch("bar", t("sure")), swatch("maybe", t("maybe")));
+    const top = !source ? 0 : byHand ? Math.max(1, ...items.map(i => i.more)) : 100;
+    const lanes = data.own.map(n => ({ key: n.channel, thread: n.kind === "thread", text: short(`${ownName(n)}: ${n.channel}`) }));
+    const legend = el("div", "", "legend", ...(source ? [swatch("bar", t("sure")), swatch("maybe", t("maybe"))] : []));
     if (r.channel) legend.append(swatch("mine", `${t("yours")}: ${r.channel}`));
-    legend.querySelectorAll("svg").forEach(s => s.classList.add("plot"));
-    box.append(el("h2", t("channels")), el("p", label), plot(label, items, top, r.channel, unit), legend);
+    box.append(el("h2", t("channels")), el("p", label), plot(label, items, top, r.channel, unit, lanes), legend);
+    for (const { a, b, same } of data.close) {
+      const one = data.own[a], two = data.own[b];
+      box.append(el("p", t(same ? "close_same" : "close_near", ownName(one), ownName(two), one.channel, two.channel), "warn"));
+    }
+    if (!source) return box.append(el("p", t("unmeasured"), "note"));
     if (r.channel && !byHand) {
       const s = r.suspect, n = s && networks[s.index];
-      box.append(el("p", s ? t("worst", netName(n), n.channel, `${n.signal}%${s.sure ? "" : " (40 MHz)"}`) : t("none_worst"), "strongest"));
+      box.append(el("p", s ? t("worst", netName(n), n.channel, `${n.signal}%${s.sure ? "" : `, ${t("only40")}`}`) : t("none_worst"), "strongest"));
     }
     if (!byHand) box.append(el("p", t("width_note"), "note"), el("p", t("place"), "note"));
     box.append(el("h3", t("wifi_list")));
@@ -220,41 +259,70 @@
     };
     box.append(table(
       [[t("col_network")], [t("col_channel"), 1], byHand ? [t("col_width"), 1] : [t("col_signal"), 1], [t("col_over")]],
-      networks.map((n, i) => [netName(n), n.channel, byHand ? `${n.width} MHz` : `${n.signal}% (${n.seen}/${data.wifi.measured})`, over(i)]),
+      networks.map((n, i) => [netName(n), n.channel, byHand ? (n.width ? `${n.width} MHz` : t("both_widths")) : `${n.signal}% (${n.seen}/${data.wifi.measured})`, over(i)]),
     ));
   }
 
+  // Totals by kind and by device: the same for the recent errors and for the history.
+  function counts(e) {
+    const kinds = KINDS.filter(k => e.kinds[k]);
+    const parts = [table([[t("kind")], [t("total"), 1]],
+      kinds.map(k => [`${t("k_" + k)} (${t(`k_${k}_code`)})`, e.kinds[k]]))];
+    if (e.devices.length) {
+      parts.push(table([[t("device")], [t("total"), 1], ...kinds.map(k => [t("k_" + k), 1])],
+        e.devices.map(d => [d.name, d.total, ...kinds.map(k => d.kinds[k] || 0)])));
+    }
+    return parts;
+  }
+  function noticeTables(n) {
+    const kinds = NOTICES.filter(k => n.kinds[k]);
+    return [table([[t("notice")], [t("total"), 1]], kinds.map(k => [t(k), n.kinds[k]])),
+      ...(n.devices.length ? [table([[t("device")], [t("total"), 1]], n.devices.map(d => [d.name, d.total]))] : [])];
+  }
+  function drawUnreachable(box, r) {
+    if (r.system !== "ZHA") return;
+    if (!r.unreachable.length) return box.append(el("p", t("all_reachable")));
+    box.append(el("h3", t("unreachable", r.unreachable.length)), table([[t("device")], [t("last_seen")]],
+      r.unreachable.map(d => [d.name, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(d.seen) ? date(d.seen) : "-"])));
+  }
   function drawErrors(box, r) {
     const e = r.errors;
     box.hidden = !r.system;
     if (box.hidden) return;
     box.append(el("h2", t("errors")));
+    drawUnreachable(box, r);
     if (!e) return box.append(el("p", t("why_" + r.why)));
     if (e.first) box.append(el("p", t("period", date(e.first), date(e.last)), "note"));
-    if (e.hours.length && e.seconds < 3600) box.append(el("p", t("short")));
     if (["error", "warning"].includes(r.level)) box.append(el("p", t("low_level"), "note"));
-    if (!e.total) return box.append(el("p", t("no_errors")));
-    const kinds = KINDS.filter(k => e.kinds[k]);
-    box.append(table([[t("kind")], [t("total"), 1]],
-      kinds.map(k => [`${t("k_" + k)} (${t(`k_${k}_code`)})`, e.kinds[k]])));
-    if (e.hours.length) {
+    box.append(el("h3", since(e)));
+    if (early(e)) box.append(el("p", early(e)));
+    if (e.total) {
+      if (e.hours.length && e.seconds < 3600) box.append(el("p", t("short")));
+      box.append(...counts(e));
+    }
+    const old = e.before.total, told = e.notices.total, oldTold = e.before.notices.total;
+    if (told) box.append(details("notices", t("notices", told), el("p", t("notices_text"), "note"), ...noticeTables(e.notices)));
+    if (e.hours.length && (e.total || old)) {
+      const kinds = KINDS.filter(k => e.kinds[k] || e.before.kinds[k]);
       const items = e.hours.map(h => {
         const total = Object.values(h.kinds).reduce((a, b) => a + b, 0);
         return {
-          key: h.hour, label: h.hour.slice(11, 13), value: total, more: total,
-          tip: [`${date(h.hour)}: ${total}`, ...kinds.filter(k => h.kinds[k]).map(k => `${t("k_" + k)}: ${h.kinds[k]}`)].join("\n"),
+          key: h.hour, label: h.hour.slice(11, 13), value: total - h.before, more: total,
+          tip: [`${date(h.hour)}: ${total}`, ...(h.before ? [`${t("before")}: ${h.before}`] : []),
+            ...kinds.filter(k => h.kinds[k]).map(k => `${t("k_" + k)}: ${h.kinds[k]}`)].join("\n"),
         };
       });
       // Even, so that the line in the middle is a whole number.
-      const most = 2 * Math.ceil(Math.max(1, ...items.map(i => i.value)) / 2);
-      box.append(el("h3", t("hours")), plot(t("hours"), items, most, null, ""),
-        details("hours", table([[t("hour")], ...kinds.map(k => [t("k_" + k), 1])],
-          e.hours.map(h => [date(h.hour), ...kinds.map(k => h.kinds[k] || 0)]))));
-    } else if (r.system === "ZHA") box.append(el("p", t("zha_hours"), "note"));
+      const most = 2 * Math.ceil(Math.max(1, ...items.map(i => i.more)) / 2);
+      box.append(el("h3", t("hours")), plot(t("hours"), items, most, null, ""));
+      if (old) box.append(el("div", "", "legend", swatch("bar", t("after")), swatch("maybe", t("before"))));
+      box.append(details("hours", t("table"), table([[t("hour")], ...kinds.map(k => [t("k_" + k), 1])],
+        e.hours.map(h => [date(h.hour), ...kinds.map(k => h.kinds[k] || 0)]))));
+    } else if (r.system === "ZHA" && e.total) box.append(el("p", t("zha_hours"), "note"));
     if (e.undated) box.append(el("p", t("undated", e.undated), "note"));
-    if (e.devices.length) {
-      box.append(table([[t("device")], [t("total"), 1], ...kinds.map(k => [t("k_" + k), 1])],
-        e.devices.map(d => [d.name, d.total, ...kinds.map(k => d.kinds[k] || 0)])));
+    if (old || oldTold) {
+      box.append(details("before", t("history", old), el("p", t("history_text"), "note"), ...(old ? counts(e.before) : []),
+        ...(oldTold ? [el("p", t("notices", oldTold)), ...noticeTables(e.before.notices)] : [])));
     }
   }
 
@@ -285,11 +353,17 @@
       box.dataset.radio = r.id;
       return label;
     }));
+    if (data.ask_thread) {
+      const [label, box] = select([["", t("no_thread")], ...Array.from({ length: 16 }, (_, i) => [i + 11, i + 11])],
+        data.thread_channel || "", t("thread_channel"));
+      box.dataset.radio = "thread";
+      $("ask").append(label);
+    }
     $("rows").replaceChildren(...rows.map(row => {
       const [one, channel] = select(Array.from({ length: 14 }, (_, i) => [i + 1, i + 1]), row.channel, t("col_channel"));
-      const [two, width] = select([[20, "20 MHz"], [40, "40 MHz"]], row.width, t("col_width"));
+      const [two, width] = select([["", t("dont_know")], [20, "20 MHz"], [40, "40 MHz"]], row.width ?? "", t("col_width"));
       channel.onchange = () => { row.channel = Number(channel.value); };
-      width.onchange = () => { row.width = Number(width.value); };
+      width.onchange = () => { row.width = Number(width.value) || null; };
       const remove = el("button", t("remove"), "btn alt");
       remove.type = "button";
       remove.onclick = () => { rows = rows.filter(r => r !== row); edited = true; fields(); };
@@ -372,7 +446,7 @@
   $("which").addEventListener("change", event => { chosen = event.target.value; render(); });
   $("form").addEventListener("change", () => { edited = true; });
   $("add").addEventListener("click", () => {
-    if (rows.length < 30) rows.push({ channel: 1, width: 20 });
+    if (rows.length < 30) rows.push({ channel: 1, width: null });
     edited = true;
     fields();
   });

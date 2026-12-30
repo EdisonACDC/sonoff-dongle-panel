@@ -17,15 +17,18 @@ STRONG = 50  # % of signal: enough to disturb
 CLEAN = 30  # below this a channel is called clean
 MARGIN = 30  # a change is only suggested with at least this advantage...
 REPEATED = 4  # ...in at least this many measures
+FARTHER = 5  # MHz: a Wi-Fi channel must be at least this much farther from Zigbee
 MANY = 5  # errors per hour
 MIN_ERRORS = 10
 HOURS = 24
+SETTLED = 24 * 3600  # seconds without errors before saying that all is well
 TALK_TIMES = 5  # talks this many times more than the typical device...
 TALK_RATE = 0.1  # ...and at least this many messages per second
 MIN_DEVICES = 5
 
-# Families of chips. None has been tried on real hardware yet with this analysis.
-TESTED: frozenset[str] = frozenset()
+# Families of chips tried on real hardware with this analysis: SLZB-06 (CC2652P),
+# SLZB-MR3 and SONOFF Dongle-M (Silicon Labs).
+TESTED = frozenset({"ti", "silabs"})
 FAMILIES = (
     ("ti", re.compile(r"z-?stack|znp|cc\d{4}", re.I)),
     ("silabs", re.compile(r"ember|ezsp|efr32|bellows", re.I)),
@@ -81,6 +84,7 @@ def networks(measures: list[list[dict]]) -> list[dict]:
     """Join the measures. Same name on several channels: one entry for each channel."""
     seen: dict[tuple[str, int], list[int]] = {}
     names: dict[tuple[str, int], str] = {}
+    routers: dict[tuple[str, int], set[str]] = {}
     for index, measure in enumerate(measures):
         for point in measure:
             channel, signal = wifi_channel(point["frequency"]), point["signal"]
@@ -90,6 +94,10 @@ def networks(measures: list[list[dict]]) -> list[dict]:
             # Hidden networks have no name: the card's address tells them apart.
             key = (f"n:{name}" if name else f"m:{point['mac']}", channel)
             names[key] = name
+            # The networks of one router have almost the same address.
+            routers.setdefault(key, set())
+            if len(point["mac"]) == 17:
+                routers[key].add(point["mac"].lower()[2:14])
             values = seen.setdefault(key, [0] * len(measures))
             values[index] = max(values[index], round(min(max(signal, 0), 100)))
     found = []
@@ -104,6 +112,7 @@ def networks(measures: list[list[dict]]) -> list[dict]:
                     "signal": round(median(present)),
                     "seen": len(present),
                     "values": values,
+                    "routers": routers[key],
                 }
             )
     return sorted(found, key=lambda n: (-n["signal"], n["channel"], n["name"]))
@@ -149,8 +158,22 @@ def suspect(found: list[dict], used: int) -> dict | None:
     return {"index": -best[1], "signal": best[0], "sure": bool(sure)}
 
 
-def better_channel(found: list[dict], used: int, measures: int) -> int | None:
-    """A Zigbee channel clearly better in almost every measure, or None."""
+def neighbours(channels: list[int]) -> list[dict]:
+    """Pairs of the user's own networks (Zigbee, Thread) on the same channel or on the next one."""
+    return [
+        {"a": a, "b": b, "same": channels[a] == channels[b]}
+        for a in range(len(channels)) for b in range(a + 1, len(channels))
+        if abs(channels[a] - channels[b]) <= 1
+    ]
+
+
+def better_channel(
+    found: list[dict], used: int, measures: int, taken: tuple[int, ...] = ()
+) -> int | None:
+    """A Zigbee channel clearly better in almost every measure, or None.
+
+    taken: channels of the other Zigbee and Thread networks of the user, to stay away from.
+    """
 
     def load(channel: int, measure: int, cautious: bool) -> int:
         strongest = 0
@@ -164,7 +187,7 @@ def better_channel(found: list[dict], used: int, measures: int) -> int | None:
         return None
     best = None
     for channel in PREFERRED:
-        if channel == used:
+        if channel == used or any(abs(channel - t) <= 1 for t in taken):
             continue
         # The channel in use gets the benefit of the doubt, the new one does not.
         gains = sorted(load(used, m, False) - load(channel, m, True) for m in range(measures))
@@ -174,17 +197,46 @@ def better_channel(found: list[dict], used: int, measures: int) -> int | None:
     return best[1] if best else None
 
 
-def better_wifi(found: list[dict], used: int, skip: int) -> int | None:
-    """Among 1, 6 and 11, the least crowded that leaves the Zigbee channel alone."""
+def _centers(channel: int, width: int) -> list[int]:
+    center = wifi_mhz(channel)
+    if width == 20 or channel == 14:
+        return [center]
+    above = [center + 10] if channel + 4 <= 13 else []
+    return above + ([center - 10] if channel - 4 >= 1 else [])
+
+
+def distance(wifi: int, zigbee: int, width: int) -> int:
+    """Free MHz between a Wi-Fi and a Zigbee channel, in the worst case. Negative: covered."""
+    half = 20 if width == 40 and wifi != 14 else 10
+    return min(abs(c - zigbee_mhz(zigbee)) for c in _centers(wifi, width)) - half - 1
+
+
+def better_wifi(found: list[dict], used: int, index: int) -> int | None:
+    """Among 1, 6 and 11, a channel really better for that network, or None.
+
+    It must be farther from Zigbee both at 20 and at 40 MHz, leave the Zigbee channel free
+    of it, and not be more crowded. It is useless if another strong network stays there.
+    """
+    network = found[index]
+    now = network["channel"]
+    # The other networks of the same router move with it.
+    others = [n for n in found if not (n["channel"] == now and n["routers"] & network["routers"])]
+    staying = [n["signal"] for n in others if used in overlaps(n["channel"], 20)[0]]
+    if max(staying, default=0) > network["signal"] - MARGIN:
+        return None
+
+    def crowd(channel: int) -> int:
+        return max((n["signal"] for n in others if abs(n["channel"] - channel) < 5), default=0)
+
     options = []
     for channel in (1, 6, 11):
-        sure, _ = overlaps(channel, 20)
-        if used in sure or channel == found[skip]["channel"]:
+        gains = [distance(channel, used, w) - distance(now, used, w) for w in (20, 40)]
+        if min(gains) < FARTHER or distance(channel, used, 20) < 0:
             continue
-        others = [n["signal"] or 0 for i, n in enumerate(found)
-                  if i != skip and abs(n["channel"] - channel) < 5]
-        options.append((max(others, default=0), channel))
-    return min(options)[1] if options else None
+        if crowd(channel) >= STRONG and crowd(channel) >= crowd(now):
+            continue
+        options.append((crowd(channel), -distance(channel, used, 40), channel))
+    return min(options)[2] if options else None
 
 
 # --------------------------------------------------------------------------- errors
@@ -208,7 +260,16 @@ KINDS = (
     ("no_ack", re.compile(r"NO_ACK|DELIVERY_FAILED|delivery failed|TRANSACTION_EXPIRED", re.I)),
     ("timeout", re.compile(r"timeout|timed out", re.I)),
 )
-ROUTE_INFO = re.compile(r"Received network/route error ROUTE_ERROR_")  # written as "info"
+# Network notices of Silicon Labs dongles, written as "info". The network often repairs
+# itself: they are not commands that failed, so they are counted apart.
+NOTICE = re.compile(r"Received network/route error (?:ROUTE_ERROR_)?(\w+)")
+NOTICES = {
+    "INDIRECT_TRANSACTION_EXPIRY": "r_expired",
+    "MANY_TO_ONE_ROUTE_FAILURE": "r_return",
+    "NON_TREE_LINK_FAILURE": "r_direct",
+    "SOURCE_ROUTE_FAILURE": "r_source",
+    "NO_ROUTE_AVAILABLE": "r_none",
+}
 DEVICE = tuple(
     re.compile(p)
     for p in (
@@ -220,15 +281,20 @@ DEVICE = tuple(
 )
 IEEE = re.compile(r"0x[0-9a-f]{16}\b|\b(?:[0-9a-f]{2}:){7}[0-9a-f]{2}\b", re.I)
 TARGET = re.compile(r'\bfor "(\d{1,5})"')
+# Written at every start. After a new firmware of the dongle, Zigbee2MQTT starts again.
+START = re.compile(r"Starting Zigbee2MQTT version ")
+FIRMWARE = re.compile(r"Coordinator firmware version: (.{1,1000})")
 SHORT = re.compile(r"\[0x([0-9a-f]{4})[\]:(]", re.I)
 
 
 def kind_of(level: str, text: str) -> str:
-    """The kind of radio error in a line, or "" if it is not one."""
+    """The kind of radio error or notice (r_...) in a line, or "" if it is neither."""
     if NOISE.search(text):
         return ""
+    if match := NOTICE.search(text):
+        return NOTICES.get(match[1], "r_other") if level != "debug" else ""
     if level not in ("error", "warning", "warn", "critical"):
-        return "no_route" if ROUTE_INFO.search(text) else ""
+        return ""
     text = OPTION.sub("", text)
     return next((kind for kind, pattern in KINDS if pattern.search(text)), "")
 
@@ -264,18 +330,18 @@ class Devices:
 
 
 class LogReader:
-    """Counts the errors of a Zigbee2MQTT log, line by line, without keeping the lines."""
+    """Finds the errors in a Zigbee2MQTT log, line by line, without keeping the lines."""
 
     def __init__(self, devices: Devices, base: str) -> None:
         self._devices, self._base = devices, base + "/"
         self.lines = self.understood = self.ours = 0
         self.first: datetime | None = None
         self.last: datetime | None = None
-        self.hours: Counter[tuple[datetime, str]] = Counter()
-        self.kinds: Counter[str] = Counter()
-        self.by_device: Counter[tuple[str, str]] = Counter()
+        self.errors: list[tuple[datetime | None, str, str]] = []  # when, kind, device
         self.published: Counter[str] = Counter()
-        self.undated = 0
+        # The last start of Zigbee2MQTT: how many errors came before, and when it was.
+        self._start: tuple[int, datetime | None] | None = None
+        self._firmware = self._firmware_before = ""
 
     @staticmethod
     def _split(line: str) -> tuple[datetime | None, str, str] | None:
@@ -325,15 +391,13 @@ class LogReader:
                 if name in self._devices.names and name not in self._devices.coordinators:
                     self.published[name] += 1
             return
-        if not (kind := kind_of(level, text)):
-            return
-        self.kinds[kind] += 1
-        if when:
-            self.hours[when.replace(minute=0, second=0), kind] += 1
-        else:
-            self.undated += 1
-        if name := self._devices.find(text):
-            self.by_device[name, kind] += 1
+        if START.search(text):
+            self._start = len(self.errors), when
+            self._firmware_before = self._firmware
+        elif match := FIRMWARE.search(text):
+            self._firmware = match[1]
+        elif kind := kind_of(level, text):
+            self.errors.append((when, kind, self._devices.find(text)))
 
     @property
     def seconds(self) -> float:
@@ -345,58 +409,94 @@ class LogReader:
             return {}
         return {name: count / self.seconds for name, count in self.published.items()}
 
-    def result(self) -> dict:
+    def _cut(self, started: datetime | None) -> tuple[int, datetime | None, str]:
+        """(errors before it, when, why): the last start, or the beginning of the log."""
+        if self._start:
+            before = self._firmware_before
+            changed = before and self._firmware and before != self._firmware
+            return *self._start, "firmware" if changed else "restart"
+        if started and self.first and started >= self.first:
+            index = next((i for i, (when, _, __) in enumerate(self.errors)
+                          if when and when >= started), len(self.errors))
+            return index, started, "restart"
+        return 0, self.first, "log"
+
+    def result(self, started: datetime | None = None, now: datetime | None = None) -> dict:
+        """The errors since the last start, and apart the older ones.
+
+        started, from Zigbee2MQTT itself, helps if the log does not contain the start.
+        """
+        index, since, why = self._cut(started)
+        seconds = (self.last - since).total_seconds() if since and self.last else 0
+        # A quiet log ends early: the running time is right, if both speak of the same start.
+        if started and now and since and abs((started - since).total_seconds()) < 600:
+            seconds = max(seconds, (now - since).total_seconds())
         hours = []
         if self.last and self.first:
             hour = self.last.replace(minute=0, second=0)
             start = max(self.first.replace(minute=0, second=0), hour - timedelta(hours=HOURS - 1))
             while start <= hour:
-                kinds = {k: n for (h, k), n in self.hours.items() if h == start}
-                hours.append({"hour": start.isoformat(), "kinds": kinds})
-                start += timedelta(hours=1)
-        return _errors(
-            self.kinds, self.by_device, hours,
-            self.first.isoformat() if self.first else "",
-            self.last.isoformat() if self.last else "",
-            self.seconds, self.undated,
-        )
+                end = start + timedelta(hours=1)
+                here = [i for i, (when, _, __) in enumerate(self.errors)
+                        if when and start <= when < end and self.errors[i][1][:2] != "r_"]
+                kinds = Counter(self.errors[i][1] for i in here)
+                hours.append({"hour": start.isoformat(), "kinds": dict(kinds),
+                              "before": sum(i < index for i in here)})
+                start = end
+        return {
+            **_count(self.errors[index:]),
+            "before": _count(self.errors[:index]),
+            "since": since.isoformat() if since else "", "why": why,
+            "seconds": round(max(seconds, 0)), "hours": hours,
+            "first": self.first.isoformat() if self.first else "",
+            "last": self.last.isoformat() if self.last else "",
+            "undated": sum(when is None and kind[:2] != "r_"
+                           for when, kind, _ in self.errors),
+        }
 
 
-def _errors(kinds, by_device, hours, first, last, seconds, undated) -> dict:
-    devices: dict[str, dict] = {}
-    for (name, kind), count in by_device.items():
-        devices.setdefault(name, {"name": name, "kinds": {}, "total": 0})
-        devices[name]["kinds"][kind] = count
-        devices[name]["total"] += count
-    ranked = sorted(devices.values(), key=lambda d: (-d["total"], d["name"]))
+def _count(errors: list[tuple]) -> dict:
+    """The errors, and apart the notices."""
     return {
-        "total": sum(kinds.values()), "kinds": dict(kinds), "devices": ranked[:20],
-        "hours": hours, "first": first, "last": last, "seconds": round(seconds),
-        "undated": undated,
+        **_totals([e for e in errors if e[1][:2] != "r_"]),
+        "notices": _totals([e for e in errors if e[1][:2] == "r_"]),
     }
 
 
-def zha_errors(entries: list[dict], devices: Devices) -> dict:
-    """Errors from Home Assistant's list, which joins the repeated ones: no hours."""
+def _totals(errors: list[tuple]) -> dict:
+    """Totals by kind and by device. An error may count more than once: (.., .., .., times)."""
     kinds: Counter[str] = Counter()
-    by_device: Counter[tuple[str, str]] = Counter()
-    times = []
+    devices: dict[str, dict] = {}
+    for _, kind, name, *times in errors:
+        count = times[0] if times else 1
+        kinds[kind] += count
+        if name:
+            device = devices.setdefault(name, {"name": name, "kinds": Counter(), "total": 0})
+            device["kinds"][kind] += count
+            device["total"] += count
+    ranked = sorted(devices.values(), key=lambda d: (-d["total"], d["name"]))
+    return {"total": sum(kinds.values()), "kinds": dict(kinds), "devices": ranked[:20]}
+
+
+def zha_errors(entries: list[dict], devices: Devices) -> dict:
+    """Errors from Home Assistant's list: it starts again with it and joins the repeated ones."""
+    errors, times = [], []
     for entry in entries:
         text = next((m for m in entry["messages"] if kind_of(entry["level"], m)), "")
         if not text:
             continue
-        kind, count = kind_of(entry["level"], text), entry["count"]
-        kinds[kind] += count
         times += [t for t in (entry["first"], entry["last"]) if t]
         # The messages of one entry may be about different devices: only the sure ones.
         names = {devices.find(m) for m in entry["messages"]}
-        if len(names) == 1 and (name := names.pop()):
-            by_device[name, kind] += count
+        name = names.pop() if len(names) == 1 else ""
+        errors.append((None, kind_of(entry["level"], text), name, entry["count"]))
     first, last = (datetime.fromtimestamp(f(times)) if times else None for f in (min, max))
-    return _errors(
-        kinds, by_device, [], first.isoformat() if first else "",
-        last.isoformat() if last else "", (last - first).total_seconds() if times else 0, 0,
-    )
+    return {
+        **_count(errors), "before": _count([]), "since": "", "why": "home", "hours": [],
+        "seconds": round((last - first).total_seconds()) if times else 0,
+        "first": first.isoformat() if first else "", "last": last.isoformat() if last else "",
+        "undated": 0,
+    }
 
 
 def talkers(rates: dict[str, float]) -> dict | None:
@@ -423,14 +523,19 @@ def talkers(rates: dict[str, float]) -> dict | None:
 
 def diagnose(
     channel: int | None, found: list[dict] | None, measures: int,
-    errors: dict | None, talk: dict | None,
+    errors: dict | None, talk: dict | None, taken: tuple[int, ...] = (), unreachable: int = 0,
 ) -> dict:
-    """Causes with proof and level, then advice in a fixed order.
+    """Causes with proof and level, then advice: first what the probable causes suggest.
+
+    Only the errors since the last start count. Without proof against Wi-Fi, its advice is
+    "later": to try if the errors come back.
+
+    The notices of the network weigh less: alone they never make a cause probable.
 
     "confirmed" never appears: it needs the noise measured with the source off and on,
     twice, and this version does not touch the radio.
     """
-    causes, advice, notes = [], [], []
+    causes, notes = [], []
 
     def cause(name: str, probable: bool, *proof) -> None:
         causes.append({"cause": name, "level": "probable" if probable else "unknown",
@@ -448,6 +553,8 @@ def diagnose(
     devices = errors["devices"] if errors else []
     access = kinds.get("channel", 0)
     lost = kinds.get("no_route", 0) + kinds.get("no_ack", 0)
+    warned = errors["notices"]["total"] if errors else 0
+    notice = [("p_notices", warned)] if warned else []
 
     if source:
         network = found[source["index"]]
@@ -456,6 +563,8 @@ def diagnose(
             proof.append(("p_access", access))
         elif many:
             proof.append(("p_many", total, len(devices)))
+        elif errors and not total:
+            proof.append(("p_no_errors",))
         elif errors:
             proof.append(("p_no_harm",))
         if signal >= STRONG or access:
@@ -474,38 +583,56 @@ def diagnose(
         top = devices[0] if devices else None
         lonely = top and top["total"] >= 5 and top["total"] * 2 >= sum(d["total"] for d in devices)
         if lonely and len(devices) > 1:
-            cause("distance", True, ("p_lost", lost), ("p_one", top["name"], top["total"]))
+            cause("distance", True, ("p_lost", lost), ("p_one", top["name"], top["total"]), *notice)
         else:
-            cause("antenna", bool(clean and many), ("p_lost", lost), *([("p_clean", signal)] if clean else []))
+            cause("antenna", bool(clean and many), ("p_lost", lost), *([("p_clean", signal)] if clean else []), *notice)
+    elif warned >= MIN_ERRORS and warned / hours >= MANY:
+        cause("antenna", False, *notice)
     if (late := kinds.get("timeout", 0)) and not lost and not full:
         cause("firmware", False, ("p_timeout", late), *([("p_clean", signal)] if clean else []))
 
-    near = source is not None and (signal >= STRONG or access > 0)
-    if near:
-        advice.append(["a_width"])
+    loud_names = ", ".join(loud)
+    suggested = {
+        "noise": [["a_position"]], "traffic": [["a_traffic", loud_names]] if loud else [],
+        "distance": [["a_position"]], "antenna": [["a_position"]], "firmware": [["a_firmware"]],
+        "wifi": [],
+    }
+    if source:
         wifi = better_wifi(found, channel, source["index"])
-        advice.append(["a_wifi", wifi] if wifi else ["a_wifi_any"])
-    if near or access or lost:
-        advice.append(["a_position"])
-    if near and (better := better_channel(found, channel, measures)):
-        advice.append(["a_zigbee", better])
-    if loud:
-        advice.append(["a_traffic", ", ".join(loud)])
-    if any(c["cause"] == "firmware" for c in causes):
-        advice.append(["a_firmware"])
+        better = better_channel(found, channel, measures, taken)
+        if wifi and better in overlaps(wifi, 20)[0]:
+            better = None  # free now, but not after moving that network
+        suggested["wifi"] = [
+            ["a_width"], ["a_wifi", wifi] if wifi else ["a_wifi_none"], ["a_position"],
+            *([["a_zigbee", better]] if better else []),
+        ]
+    # Probable first. Among the unknown ones, Wi-Fi goes last.
+    causes.sort(key=lambda c: (c["level"] != "probable", c["cause"] == "wifi"))
+    advice, later = [], []
+    for item in causes:
+        unproven = item["cause"] == "wifi" and item["level"] == "unknown"
+        for one in suggested[item["cause"]]:
+            if one not in advice:
+                (later if unproven else advice).append(one)
 
     if clean and total:
         notes.append(["n_clean_errors"])
     if known and not measured:
         notes.append(["n_strength"])
+    if unreachable and causes:
+        notes.append(["n_unreachable", unreachable])
     if channel == 26:
         notes.append(["n_26"])
     if causes:
         summary = "s_causes"
+    elif unreachable:
+        summary = "s_unreachable"
     elif not known and errors is None:
         summary = "s_missing"
     elif known and errors is not None and measured:
-        summary = "s_fine" if not total else "s_few"
+        early = not total and errors["seconds"] < SETTLED
+        summary = "s_early" if early else "s_few" if total else "s_fine"
     else:
         summary = "s_partial"
-    return {"summary": summary, "causes": causes, "advice": advice, "notes": notes}
+    return {"summary": summary, "causes": causes, "advice": advice, "later": later,
+            "notes": notes}
