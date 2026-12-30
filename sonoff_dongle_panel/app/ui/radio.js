@@ -22,7 +22,7 @@
     const from = t("since_" + (e.since || e.why === "home" ? e.why : "undated"), e.since && date(e.since));
     return t(e.total ? "counted" : "quiet", from) + (e.since ? ` (${duration(e.seconds)})` : "") + (e.total ? "" : ".");
   }
-  const early = e => e.total ? "" : e.why === "home" ? t("early_home") : e.seconds < 86400 ? t("early") : "";
+  const early = e => e.total ? "" : e.why === "home" ? t("early_home") : e.early ? t("early") : "";
 
   function el(tag, text, cls, ...children) {
     const node = document.createElement(tag);
@@ -37,15 +37,19 @@
     if (text !== undefined) node.textContent = text;
     return node;
   }
-  function table(heads, lines) {
+  // Never only a colour: the mark in the circle and the words say the same.
+  const light = (level, text) => el("span", text, `light ${level}`);
+  // marks: for each row, its colour and the words for it, or nothing.
+  function table(heads, lines, marks = []) {
     const head = el("tr"), body = el("tbody");
     heads.forEach(([text, n]) => head.append(el("th", text, n ? "n" : "")));
     head.querySelectorAll("th").forEach(th => { th.scope = "col"; });
-    for (const line of lines) {
-      const row = el("tr");
+    lines.forEach((line, n) => {
+      const row = el("tr", "", marks[n] ? `on ${marks[n][0]}` : "");
       line.forEach((text, i) => row.append(el("td", String(text), heads[i][1] ? "n" : "")));
+      if (marks[n]) row.firstChild.append(light(...marks[n]));
       body.append(row);
-    }
+    });
     return el("div", "", "scroll", el("table", "", "", el("thead", "", "", head), body));
   }
   function details(id, title, ...content) {
@@ -85,12 +89,12 @@
     });
   }
   function hatch() {
-    const pattern = draw("pattern", {
-      id: "hatch", width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)",
-    });
-    pattern.append(draw("rect", { width: 2, height: 6, fill: "var(--brand)" }));
     const defs = draw("defs", {});
-    defs.append(pattern);
+    for (const [id, fill] of [["hatch", "--brand"], ["hatch-red", "--red-bar"], ["hatch-yellow", "--yellow-bar"]]) {
+      const pattern = draw("pattern", { id, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+      pattern.append(draw("rect", { width: 2, height: 6, fill: `var(${fill})` }));
+      defs.append(pattern);
+    }
     return defs;
   }
   // lanes: one line under the bars for each of the user's networks, with a mark on its channel.
@@ -114,8 +118,9 @@
       const mine = item.key === mark;
       if (mine) svg.append(draw("rect", { class: "mine", x, y: base - high - 18, width: slot, height: high + 18, rx: 4 }));
       const solid = high * Math.min(1, item.value / top), all = high * Math.min(1, item.more / top);
-      if (all > solid) svg.append(bar(at, base - all, width, all - (solid ? solid + 2 : 0), "maybe"));
-      if (solid) svg.append(bar(at, base - solid, width, solid, "bar"));
+      if (all > solid) svg.append(bar(at, base - all, width, all - (solid ? solid + 2 : 0), `maybe ${item.level || ""}`));
+      if (solid) svg.append(bar(at, base - solid, width, solid, `bar ${item.level || ""}`));
+      if (item.level === "red") svg.append(draw("text", { class: "alarm", x: x + slot / 2, y: base - all - 5, "text-anchor": "middle" }, "!"));
       if (i % every === 0 || mine) {
         svg.append(draw("text", { x: x + slot / 2, y: H - 6, "text-anchor": "middle", class: mine ? "strong" : "" }, item.label));
       }
@@ -143,12 +148,43 @@
   const netName = network => network.name ||
     t(data.wifi.source === "manual" ? "manual_name" : "hidden");
   const short = text => text.length > 32 ? text.slice(0, 31) + "…" : text;
-  function ownName(network) {
-    if (network.kind === "thread") return [t("thread"), network.name].filter(Boolean).join(" ");
-    const r = data.radios.find(x => x.id === network.id), antenna = data.antennas.find(a => a.id === r?.antenna);
-    return `${network.name || t("unnamed")}${antenna ? ` (${antenna.model || antenna.name})` : ""}`;
+  function radioName(r) {
+    const antenna = data.antennas.find(a => a.id === r.antenna);
+    return ([r.system, r.name].filter(Boolean).join(" ") || t("unnamed")) + (antenna ? ` (${antenna.model || antenna.name})` : "");
   }
+  const ownName = network => network.kind === "thread" ? [t("thread"), network.name].filter(Boolean).join(" ")
+    : radioName(data.radios.find(r => r.id === network.id));
+  function moment(text) {
+    const when = new Date(text), time = when.toLocaleTimeString(LANG, { hour: "2-digit", minute: "2-digit" });
+    if (when.toDateString() === new Date().toDateString()) return t("at_today", time);
+    return t("at_day", when.toLocaleDateString(LANG, { day: "numeric", month: "long" }), time);
+  }
+  // Values from the app: a name (or none), a time, a length of time or a number.
+  const said = ([key, ...values]) => t(key, ...values.map(v =>
+    v === "" ? t("some_device") : typeof v !== "object" ? v : v.at ? moment(v.at) : duration(v.for)));
   const radio = () => data.radios.find(r => r.id === chosen) || data.radios[0];
+
+  function drawState() {
+    const box = $("state"), focused = document.activeElement?.dataset.radioState;
+    box.replaceChildren(...data.radios.map(r => {
+      const s = r.status, parts = [light(s.level, t("l_" + s.level)), el("strong", radioName(r)),
+        ...s.say.map(line => el("span", said(line))), ...s.do.map(line => el("span", said(line), "todo")),
+        el("span", `${t("details")} →`, "more")];
+      const button = el("button", "", `state-box ${s.level}`, ...parts);
+      button.type = "button";
+      button.dataset.radioState = r.id;
+      button.addEventListener("click", () => {
+        chosen = r.id;
+        render();
+        const target = $(s.to).hidden ? $("diagnosis") : $(s.to);
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      });
+      return button;
+    }));
+    if (focused) box.querySelector(`[data-radio-state="${focused}"]`)?.focus({ preventScroll: true });
+  }
 
   function drawCan(box) {
     const list = el("ul", "", "items");
@@ -184,7 +220,7 @@
       fact("firmware_type", r.firmware_type);
       fact("firmware", r.firmware);
       box.append(facts);
-      if (r.online === false) box.append(el("p", t("offline"), "note"));
+      if (r.online === false && r.system !== "ZHA") box.append(el("p", t("offline"), "note"));
       if (r.experimental) {
         box.append(el("p", "", "note", el("span", t("experimental"), "tag"), " " + t("experimental_text")));
       }
@@ -270,7 +306,8 @@
       kinds.map(k => [`${t("k_" + k)} (${t(`k_${k}_code`)})`, e.kinds[k]]))];
     if (e.devices.length) {
       parts.push(table([[t("device")], [t("total"), 1], ...kinds.map(k => [t("k_" + k), 1])],
-        e.devices.map(d => [d.name, d.total, ...kinds.map(k => d.kinds[k] || 0)])));
+        e.devices.map(d => [d.name, d.total, ...kinds.map(k => d.kinds[k] || 0)]),
+        e.devices.map(d => [d.level, t(d.level === "red" ? "in_hour" : "older")])));
     }
     return parts;
   }
@@ -307,7 +344,7 @@
       const items = e.hours.map(h => {
         const total = Object.values(h.kinds).reduce((a, b) => a + b, 0);
         return {
-          key: h.hour, label: h.hour.slice(11, 13), value: total - h.before, more: total,
+          key: h.hour, level: h.level, label: h.hour.slice(11, 13), value: total - h.before, more: total,
           tip: [`${date(h.hour)}: ${total}`, ...(h.before ? [`${t("before")}: ${h.before}`] : []),
             ...kinds.filter(k => h.kinds[k]).map(k => `${t("k_" + k)}: ${h.kinds[k]}`)].join("\n"),
         };
@@ -315,7 +352,11 @@
       // Even, so that the line in the middle is a whole number.
       const most = 2 * Math.ceil(Math.max(1, ...items.map(i => i.more)) / 2);
       box.append(el("h3", t("hours")), plot(t("hours"), items, most, null, ""));
-      if (old) box.append(el("div", "", "legend", swatch("bar", t("after")), swatch("maybe", t("before"))));
+      const levels = new Set(e.hours.map(h => h.level));
+      box.append(el("div", "", "legend",
+        ...(levels.has("red") ? [swatch("bar red", `! ${t("hour_red", data.red)}`)] : []),
+        ...(levels.has("yellow") ? [swatch("bar yellow", t("hour_yellow"))] : []),
+        ...(old ? [swatch("maybe grey", t("before"))] : [])));
       box.append(details("hours", t("table"), table([[t("hour")], ...kinds.map(k => [t("k_" + k), 1])],
         e.hours.map(h => [date(h.hour), ...kinds.map(k => h.kinds[k] || 0)]))));
     } else if (r.system === "ZHA" && e.total) box.append(el("p", t("zha_hours"), "note"));
@@ -332,8 +373,9 @@
     box.append(el("h2", t("talk")));
     if (!r.talk) return box.append(el("p", t("why_" + r.talk_why)));
     box.append(el("p", `${t("typical", number(r.talk.typical * 60, 2))} ${t("from_" + r.talk_from)}`, "note"),
-      table([[t("device")], [t("rate"), 1], [""]],
-        r.talk.devices.map(d => [d.name, number(d.rate * 60, 2), d.much ? t("much") : ""])));
+      table([[t("device")], [t("rate"), 1]],
+        r.talk.devices.map(d => [d.name, number(d.rate * 60, 2)]),
+        r.talk.devices.map(d => d.much && ["yellow", t("much")])));
   }
 
   function select(values, value, label) {
@@ -400,6 +442,7 @@
     $("which").value = chosen;
     const open = new Set([...document.querySelectorAll("details[data-keep][open]")].map(d => d.dataset.keep));
     const parts = { diagnosis: drawDiagnosis, channels: drawChannels, errors: drawErrors, talk: drawTalk, can: drawCan };
+    drawState();
     for (const [id, fill] of Object.entries(parts)) {
       $(id).replaceChildren();
       fill($(id), r);

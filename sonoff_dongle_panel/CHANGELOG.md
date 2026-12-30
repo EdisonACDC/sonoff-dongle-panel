@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.3.0
+
+**Italiano**
+
+- **Stato a colori:** in cima ad **Analisi radio** c'è un riquadro per ogni rete Zigbee. Dice cosa succede, quale dispositivo, a che ora e cosa fare. Toccalo per il dettaglio
+  - **Rosso, "C'è un problema":** rete scollegata o almeno 3 comandi falliti nell'ultima ora
+  - **Giallo, "Da controllare":** comandi falliti nelle ultime 24 ore o dispositivi non raggiungibili
+  - **Verde, "Tutto bene":** nessun comando fallito da almeno 24 ore
+  - **Grigio, "Dati insufficienti":** meno di 24 ore di dati, o dati parziali. Con ZHA non è mai verde, perché ZHA non racconta tutti gli errori
+- Stesso colore su ogni antenna dell'elenco, solo per gli amministratori. Icona e testo ci sono sempre
+- Colori anche su dispositivi, ore del grafico e chi trasmette troppo
+- **Lettura automatica:** ogni 15 minuti l'app rilegge da sola lo stato e gli errori, per coprire 24 ore anche con registri fitti. Legge soltanto e tiene tutto in memoria
+- **Nuove letture in Home Assistant:** stato dell'integrazione ZHA e disponibilità dei dispositivi di Zigbee2MQTT, se è attiva
+
+**English**
+
+- **State in colours:** at the top of **Radio analysis** there is a box for each Zigbee network. It tells what happens, which device, when and what to do. Tap it for the details
+  - **Red, "There is a problem":** network disconnected or at least 3 failed commands in the last hour
+  - **Yellow, "To check":** failed commands in the last 24 hours or unreachable devices
+  - **Green, "All well":** no failed command for at least 24 hours
+  - **Grey, "Not enough data":** less than 24 hours of data, or partial data. With ZHA it is never green, because ZHA does not tell every error
+- The same colour on each dongle of the list, only for administrators. Icon and words are always there
+- Colours also on devices, hours of the chart and who transmits too much
+- **Automatic reading:** every 15 minutes the app reads the state and the errors again by itself, to cover 24 hours also with busy logs. It only reads and keeps everything in memory
+- **New readings in Home Assistant:** state of the ZHA integration and availability of the Zigbee2MQTT devices, if it is on
+
+**Deutsch**
+
+- **Zustand in Farben:** Oben in der **Funkanalyse** steht ein Feld für jedes Zigbee-Netz. Es sagt, was passiert, welches Gerät, wann und was zu tun ist. Tippe darauf für die Details
+  - **Rot, "Es gibt ein Problem":** Netz getrennt oder mindestens 3 fehlgeschlagene Befehle in der letzten Stunde
+  - **Gelb, "Zu prüfen":** fehlgeschlagene Befehle in den letzten 24 Stunden oder nicht erreichbare Geräte
+  - **Grün, "Alles in Ordnung":** kein fehlgeschlagener Befehl seit mindestens 24 Stunden
+  - **Grau, "Zu wenig Daten":** weniger als 24 Stunden Daten oder unvollständige Daten. Mit ZHA nie grün, weil ZHA nicht alle Fehler nennt
+- Dieselbe Farbe an jedem Dongle der Liste, nur für Administratoren. Symbol und Text sind immer dabei
+- Farben auch bei Geräten, Stunden im Diagramm und wer zu viel sendet
+- **Automatisches Lesen:** Alle 15 Minuten liest die App Zustand und Fehler selbst neu, um auch bei vollen Protokollen 24 Stunden abzudecken. Sie liest nur und behält alles im Speicher
+- **Neue Lesezugriffe in Home Assistant:** Zustand der ZHA-Integration und Verfügbarkeit der Zigbee2MQTT-Geräte, falls aktiv
+
 ## 1.2.1
 
 **Italiano**

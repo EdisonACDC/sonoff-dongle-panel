@@ -1,7 +1,8 @@
 """The radio analysis: what can be measured here, the measures, and their page.
 
 It never stops Zigbee and changes nothing. When the user starts it, it asks SMLIGHT dongles
-only for the name of their chip. If a part is missing or refused, the others still work. Everything stays in memory: nothing is saved or sent.
+only for the name of their chip. By itself it reads again the errors now and then, to know
+the state of the network over a whole day. If a part is missing or refused, the others still work. Everything stays in memory: nothing is saved or sent.
 """
 
 import asyncio
@@ -25,10 +26,16 @@ LOG = logging.getLogger("panel")
 
 PAUSE_SECONDS = 2  # between two Wi-Fi measures
 FRESH_SECONDS = 300  # opening the page looks again at what is there after this time
+WATCH_SECONDS = 900  # how often the errors are read again when no page is open
+STALE_SECONDS = 2 * WATCH_SECONDS + 300  # older than this, the state is not known
 FAILURES = 2  # in a row, then the measure stops
 MAX_NETWORKS = 30
 HOST_RE = re.compile(r"^(?:tcp|socket)://\[?([^/:\]]+)", re.I)
 ARCHITECTURES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "aarch64", "arm64": "aarch64"}
+
+
+def clock() -> datetime:
+    return datetime.now()
 
 
 def short_id(kind: str, name: str) -> str:
@@ -51,6 +58,10 @@ class Analysis:
         self._apps: list[dict] = []
         self._apps_why = "wait"
         self._logs: dict[str, dict] = {}  # radio id -> errors, rates or why not
+        self._history: dict[str, radio.History] = {}  # radio id -> failed commands of a day
+        self._read = float("-inf")  # when the logs were last read
+        self._quiet = False  # the work going on was not asked by the user
+        self._watcher: asyncio.Task | None = None
         self._measures: list[list[dict]] = []
         self._scan_why = ""
         self._channels: dict[str, int] = {}  # written by the user
@@ -65,13 +76,13 @@ class Analysis:
         app.router.add_post("/radio/manual", self.handle_manual)
 
     @staticmethod
-    def _is_admin(request: web.Request) -> bool:
+    def is_admin(request: web.Request) -> bool:
         """Stricter than the rest of the app: without the groups, nobody enters."""
         groups = request.headers.get("X-Remote-User-Groups", "")
         return "system-admin" in groups.split(",")
 
     def _admins_only(self, request: web.Request, writes: bool = False) -> None:
-        if not self._is_admin(request):
+        if not self.is_admin(request):
             raise web.HTTPForbidden
         site = request.headers.get("Sec-Fetch-Site", "same-origin")
         if writes and (request.headers.get("X-Panel-Radio") != "1" or site != "same-origin"):
@@ -84,17 +95,17 @@ class Analysis:
             "Referrer-Policy": "no-referrer",
             "X-Content-Type-Options": "nosniff",
         }
-        if not self._is_admin(request):
+        if not self.is_admin(request):
             page, status = pages.message_page(lang, "forbidden"), 403
         else:
-            if time.monotonic() - self._detected > FRESH_SECONDS:
-                self._launch(self._detect())
+            self.refresh()
             page = radio_page.page(lang, request.headers["X-Ingress-Path"])
             status = 200
         return web.Response(text=page, status=status, content_type="text/html", headers=headers)
 
     async def handle_data(self, request: web.Request) -> web.Response:
         self._admins_only(request)
+        self.refresh()
         return web.json_response(self.view(), headers={"Cache-Control": "no-store"})
 
     async def handle_start(self, request: web.Request) -> web.Response:
@@ -126,12 +137,19 @@ class Analysis:
 
     # ----------------------------------------------------------------------- work
 
-    def _launch(self, job) -> None:
+    def _launch(self, job, quiet: bool = False) -> None:
         if self._task and not self._task.done():
-            job.close()  # one at a time
-            return
-        self._step = "detect"  # already true in the answer to who started it
+            if quiet or not self._quiet:
+                job.close()  # one at a time
+                return
+            self._task.cancel()  # the user does not wait for a reading in the background
+        self._step, self._quiet = "detect", quiet  # already true in the answer to who started it
         self._task = asyncio.create_task(self._guarded(job))
+
+    def refresh(self) -> None:
+        """Read again, in the background, what is no longer fresh. Only what is needed."""
+        if time.monotonic() - self._detected > FRESH_SECONDS:
+            self._launch(self._look(), quiet=True)
 
     async def _guarded(self, job) -> None:
         try:
@@ -139,16 +157,29 @@ class Analysis:
         except Exception as err:  # a problem here must never stop the consoles
             LOG.error("Radio analysis stopped (%s)", type(err).__name__)
         finally:
-            self._step = ""
+            if asyncio.current_task() is self._task:
+                self._step, self._quiet = "", False
 
     def start(self) -> None:
-        """At the start of the app: look at what is there, without measuring."""
-        self._launch(self._detect())
+        """At the start of the app: look at what is there, without measuring the Wi-Fi."""
+        self._launch(self._look(), quiet=True)
+        self._watcher = asyncio.create_task(self._watch())
+
+    async def _watch(self) -> None:
+        while True:
+            # Home Assistant may still be starting: try again soon.
+            await asyncio.sleep(60 if self._home_why else WATCH_SECONDS)
+            self._launch(self._look(), quiet=True)
 
     async def close(self) -> None:
-        if self._task:
-            self._task.cancel()
-            await asyncio.gather(self._task, return_exceptions=True)
+        tasks = [t for t in (self._watcher, self._task) if t]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _look(self) -> None:
+        await self._detect()
+        await self._read_logs()
 
     async def _ask(self, call) -> tuple[object, str]:
         try:
@@ -199,8 +230,8 @@ class Analysis:
         bridges = self._bridges()
         apps = self._z2m_apps()
         results: dict[str, dict] = {}
-        now = datetime.now()
-        candidates: dict[str, list[radio.LogReader]] = {}
+        now = clock()
+        candidates: dict[str, list[tuple[radio.LogReader, str]]] = {}
         why = self._apps_why or ("" if apps else "no_app")
         for app in apps:
             targets = bridges or [self._app_radio(app)]
@@ -218,20 +249,23 @@ class Analysis:
                 if problem and not one.understood:
                     why = problem
                 elif len(apps) == 1 and len(targets) == 1 or not bridges or one.ours:
-                    candidates.setdefault(name, []).append(one)
+                    candidates.setdefault(name, []).append((one, problem))
         for target in bridges or [self._app_radio(a) for a in apps]:
             readers = candidates.get(target["id"], [])
             if len(readers) != 1:
                 results[target["id"]] = {"why": why or "which_log"}
-            elif not readers[0].understood:
-                results[target["id"]] = {"why": "format" if readers[0].lines else "empty"}
+            elif not readers[0][0].understood:
+                results[target["id"]] = {"why": "format" if readers[0][0].lines else "empty"}
             else:
+                reader, cut = readers[0]
+                history = self._history.setdefault(target["id"], radio.History())
+                history.add(reader.first, reader.last, reader.errors, now)
                 results[target["id"]] = {
-                    "why": "", "rates": readers[0].rates(),
-                    "errors": readers[0].result(
+                    "why": "", "cut": cut, "rates": reader.rates(),
+                    "errors": reader.result(
                         self._local(target["started"]), now if target["online"] else None),
                 }
-        self._logs = results
+        self._logs, self._read = results, time.monotonic()
 
     @staticmethod
     def _local(moment: float | None) -> datetime | None:
@@ -271,7 +305,7 @@ class Analysis:
                 "name": base if len(found) > 1 else "", "devices": bridge.get("devices", []),
                 "online": bridge.get("online"), "rates": bridge.get("rates"),
                 "level": bridge["level"], "version": bridge["version"], "chip": "",
-                "started": bridge.get("started"),
+                "started": bridge.get("started"), "watched": bridge["watched"],
                 **{k: bridge[k] for k in ("channel", "firmware_type", "firmware", "port")},
             }
             for base, bridge in sorted(found.items())
@@ -285,7 +319,7 @@ class Analysis:
             "name": app["name"], "devices": [], "online": app["state"] == "started",
             "rates": None, "level": "", "version": app["version"],
             "channel": None, "chip": "", "firmware_type": "", "firmware": "", "port": "",
-            "started": None,
+            "started": None, "watched": False,
         }
 
     def _radios(self) -> list[dict]:
@@ -293,7 +327,8 @@ class Analysis:
         if zha := (self._home or {}).get("zha"):
             found.append(
                 {
-                    "id": short_id("zha", ""), "system": "ZHA", "name": "", "online": None,
+                    "id": short_id("zha", ""), "system": "ZHA", "name": "",
+                    "online": zha["online"], "watched": True,
                     "rates": None, "level": "", "version": "",
                     **{k: zha[k] for k in ("channel", "chip", "firmware_type", "firmware",
                                             "port", "devices")},
@@ -303,6 +338,7 @@ class Analysis:
         return found or [
             {
                 "id": short_id("manual", ""), "system": "", "name": "", "online": None,
+                "watched": False,
                 "rates": None, "level": "", "version": "", "channel": None, "chip": "",
                 "firmware_type": "", "firmware": "", "port": "", "devices": [],
             }
@@ -390,6 +426,65 @@ class Analysis:
             thread = [{"name": "", "channel": channel}]
         return found + [{"id": "", "kind": "thread", **t} for t in thread]
 
+    def _failures(self, item: dict) -> list[tuple]:
+        if item["system"] == "ZHA":
+            return radio.zha_failures(self._home["zha"]["log"] or [], radio.Devices(item["devices"]))
+        history = self._history.get(item["id"])
+        return history.failures if history else []
+
+    def _status(self, item: dict, alone: bool, now: datetime) -> dict:
+        """The colour of a network. alone: no other network is known here."""
+        online, problem, partial, since = item["online"], "", "", None
+        if time.monotonic() - self._read > STALE_SECONDS:
+            return {"level": "grey", "say": [["why_wait"]], "do": [], "to": "can"}
+        if not item["system"]:
+            problem = self._home_why or "no_network"
+        elif item["system"] == "ZHA":
+            problem = "no_answer" if self._home["zha"]["log"] is None else ""
+            partial = "w_zha"
+        else:
+            log = self._logs.get(item["id"], {"why": "no_answer"})
+            problem = log["why"] or log["cut"]
+            if not problem and log["errors"]["undated"]:
+                problem = "undated"
+            partial = "low_level" if item["level"] == "error" else ""
+            if history := self._history.get(item["id"]):
+                since = history.since
+            if online is False and not alone and not self._bridges():
+                online = None  # an app installed but not used: another network works here
+        gone = tuple(d["name"] or d["ieee"] for d in item["devices"] if not d["reachable"])
+        found = radio.status(now, online, self._failures(item), since, problem, partial, gone)
+        if found["level"] == "green" and not item["watched"]:
+            found["say"].append(["w_unwatched"])
+        return found
+
+    def _coloured(self, errors: dict | None, failures: list[tuple], now: datetime) -> dict | None:
+        """The errors, with the colour of each hour and which devices failed just now."""
+        if not errors:
+            return errors
+        recent = {f[2] for f in radio.within(failures, radio.RED_WINDOW, now)}
+
+        def devices(part: dict) -> dict:
+            return {**part, "devices": [{**d, "level": "red" if d["name"] in recent else "yellow"}
+                                        for d in part["devices"]]}
+
+        return {
+            **devices(errors), "before": devices(errors["before"]),
+            "early": not radio.settled(errors),
+            "hours": [{**h, "level": radio.hour_level(sum(h["kinds"].values()))}
+                      for h in errors["hours"]],
+        }
+
+    def lights(self) -> dict[str, str]:
+        """The colour of each dongle in the list: the worst of its networks."""
+        self.refresh()
+        radios, now, found = self._radios(), clock(), {}
+        for item in radios:
+            dongle, _ = self._antenna(item["port"])
+            level = self._status(item, len(radios) == 1, now)["level"]
+            found[dongle] = max(found.get(dongle, level), level, key=radio.LEVELS.index)
+        return {d.id: found.get(d.id, "grey") for d in self._registry.listed()}
+
     def view(self) -> dict:
         """Everything the page shows. No secret, no hardware address of the networks."""
         radios = self._radios()
@@ -401,7 +496,7 @@ class Analysis:
         else:
             networks, source = None, ""
         own = self._own_networks(radios)
-        shown, users = [], {}
+        shown, users, now = [], {}, clock()
         for item in radios:
             manual = item["channel"] is None
             channel = self._channels.get(item["id"]) if manual else item["channel"]
@@ -412,7 +507,7 @@ class Analysis:
                 users[dongle] = {"system": item["system"], "firmware": item["firmware"],
                                  "firmware_type": item["firmware_type"]}
             taken = tuple(n["channel"] for n in own if n["id"] != item["id"])
-            unreachable = [{"name": d["name"] or d["ieee"], "seen": d["seen"]}
+            unreachable = [{"name": d["name"] or d["ieee"], "seen": d.get("seen", "")}
                            for d in item["devices"] if not d.get("reachable", True)]
             result = self._errors_of(item)
             shown.append(
@@ -426,6 +521,8 @@ class Analysis:
                     "suspect": radio.suspect(networks, channel) if networks and channel else None,
                     "unreachable": unreachable,
                     **result,
+                    "errors": self._coloured(result["errors"], self._failures(item), now),
+                    "status": self._status(item, len(radios) == 1, now),
                     "diagnosis": radio.diagnose(
                         channel, networks, len(self._measures), result["errors"], result["talk"],
                         taken, len(unreachable),
@@ -434,7 +531,8 @@ class Analysis:
             )
         nobody = {"system": "", "firmware": "", "firmware_type": ""}
         return {
-            "step": self._step, "done": self._done, "measures": radio.MEASURES,
+            "step": "" if self._quiet else self._step, "red": radio.RED_FAILURES,
+            "done": self._done, "measures": radio.MEASURES,
             "finished": self._finished,
             "arch": ARCHITECTURES.get(platform.machine().lower(), platform.machine()),
             "can": self._capabilities(radios),

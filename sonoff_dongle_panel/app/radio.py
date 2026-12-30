@@ -13,6 +13,12 @@ ZIGBEE = range(11, 27)
 PREFERRED = (11, 15, 20, 25)  # never 26: many devices transmit weakly there
 MEASURES = 5
 
+# The colour of a network. These are the only thresholds: the pages receive the result.
+RED_FAILURES = 3  # failed commands...
+RED_WINDOW = timedelta(hours=1)  # ...in this time: "there is a problem"
+YELLOW_WINDOW = timedelta(hours=24)  # one in this time: "to check". None: "all well"
+LEVELS = ("green", "grey", "yellow", "red")  # from the best to the worst
+
 STRONG = 50  # % of signal: enough to disturb
 CLEAN = 30  # below this a channel is called clean
 MARGIN = 30  # a change is only suggested with at least this advantage...
@@ -21,7 +27,6 @@ FARTHER = 5  # MHz: a Wi-Fi channel must be at least this much farther from Zigb
 MANY = 5  # errors per hour
 MIN_ERRORS = 10
 HOURS = 24
-SETTLED = 24 * 3600  # seconds without errors before saying that all is well
 TALK_TIMES = 5  # talks this many times more than the typical device...
 TALK_RATE = 0.1  # ...and at least this many messages per second
 MIN_DEVICES = 5
@@ -242,13 +247,13 @@ def better_wifi(found: list[dict], used: int, index: int) -> int | None:
 # --------------------------------------------------------------------------- errors
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-LEVELS = r"(error|warning|warn|info|debug)"
+LOG_LEVELS = r"(error|warning|warn|info|debug)"
 STAMP = r"(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d:\d\d)"
 HEADS = (
-    re.compile(rf"\[{STAMP}[^\]]*\]\s+{LEVELS}:\s*(.*)"),
-    re.compile(rf"\[()()[^\]]*\]\s+{LEVELS}:\s*(.*)"),  # a date written in another way
+    re.compile(rf"\[{STAMP}[^\]]*\]\s+{LOG_LEVELS}:\s*(.*)"),
+    re.compile(rf"\[()()[^\]]*\]\s+{LOG_LEVELS}:\s*(.*)"),  # a date written in another way
 )
-OLD_HEAD = re.compile(rf"Zigbee2MQTT:{LEVELS}\s+{STAMP}[^ ]*\s*(.*)")
+OLD_HEAD = re.compile(rf"Zigbee2MQTT:{LOG_LEVELS}\s+{STAMP}[^ ]*\s*(.*)")
 PUBLISH = re.compile(r"MQTT publish: topic '([^']+)'")
 # The payload of a message, or an option such as "timeout":10000, is not an error.
 NOISE = re.compile(r"MQTT publish:|Received MQTT message")
@@ -499,6 +504,128 @@ def zha_errors(entries: list[dict], devices: Devices) -> dict:
     }
 
 
+def zha_failures(entries: list[dict], devices: Devices) -> list[tuple]:
+    """(when, kind, device, times). Home Assistant only keeps the first and the last time."""
+    found = []
+    for entry in entries:
+        kind = next(filter(None, (kind_of(entry["level"], m) for m in entry["messages"])), "")
+        if not kind or kind[:2] == "r_" or not entry["last"]:
+            continue
+        names = {devices.find(m) for m in entry["messages"]}
+        name = names.pop() if len(names) == 1 else ""
+        found.append((datetime.fromtimestamp(entry["last"]), kind, name, 1))
+        if entry["count"] > 1:  # the others happened after the first: never say they are newer
+            first = datetime.fromtimestamp(entry["first"] or entry["last"])
+            found.append((first, kind, name, entry["count"] - 1))
+    return found
+
+
+# --------------------------------------------------------------------------- status
+
+
+class History:
+    """The failed commands of a network, joined from many readings of its log.
+
+    A busy log only covers an hour or two: read again and again, it covers a day.
+    """
+
+    def __init__(self) -> None:
+        self.since: datetime | None = None  # from here on, without holes
+        self.last: datetime | None = None
+        self.failures: list[tuple] = []  # when, kind, device, times
+
+    def add(self, first: datetime | None, last: datetime | None, errors: list[tuple],
+            now: datetime) -> None:
+        if not first or not last:
+            return
+        new = [(*e[:3], 1) for e in errors if e[0] and e[1][:2] != "r_"]
+        if self.last and first <= self.last:
+            # The first second of a log may be incomplete: trust what was already there.
+            old = [f for f in self.failures if f[0] <= first]
+            new = [f for f in new if f[0] > first or first < self.since]
+            self.since = min(self.since, first)
+        else:
+            old, self.since = self.failures, first  # there is a hole: what was seen stays true
+        keep = now - YELLOW_WINDOW - RED_WINDOW
+        self.failures = [f for f in (*old, *new) if f[0] >= keep]
+        self.last = max(self.last or last, last)
+
+
+def within(failures: list[tuple], window: timedelta, now: datetime) -> list[tuple]:
+    return [f for f in failures if now - f[0] <= window]
+
+
+def hour_level(count: int) -> str:
+    """The colour of a bar: failed commands in one hour."""
+    return "red" if count >= RED_FAILURES else "yellow" if count else ""
+
+
+def settled(errors: dict) -> bool:
+    return errors["seconds"] >= YELLOW_WINDOW.total_seconds()
+
+
+def _names(names: list[str]) -> str:
+    return ", ".join(names[:3]) + (f" (+{len(names) - 3})" if len(names) > 3 else "")
+
+
+def _told(failures: list[tuple], urgent: bool) -> tuple[list, list]:
+    """What happened, to whom, when and what to do."""
+    total: Counter[str] = Counter()
+    for _, _, name, times in failures:
+        total[name] += times
+    latest = {f[2]: f[0] for f in sorted(failures, key=lambda f: f[0])}
+    names = sorted(total, key=lambda n: (-total[n], -latest[n].timestamp(), n))
+    main = max((f for f in failures if f[2] == names[0]), key=lambda f: f[0])
+    what = {"channel": "w_busy", "buffer": "w_full"}.get(main[1], "w_answer")
+    say = [[what, main[2], {"at": main[0].isoformat()}]]
+    if (count := sum(total.values())) > 1:
+        say.append(["w_hour" if urgent else "w_day", count])
+    if others := [n for n in names[1:] if n]:
+        say.append(["w_others", _names(others)])
+    if what != "w_answer":
+        do = "d_busy" if what == "w_busy" else "d_full"
+    elif len(names) >= 3:
+        do = "d_many"
+    else:
+        do = "d_red" if urgent else "d_yellow"
+    return say, [do]
+
+
+def status(
+    now: datetime, online: bool | None, failures: list[tuple], since: datetime | None,
+    problem: str = "", partial: str = "", unreachable: tuple[str, ...] = (),
+) -> dict:
+    """The colour of a network, in plain words.
+
+    since: from when the failures are known, without holes. problem: why they cannot be
+    read now. partial: what makes the data incomplete. With either, it is never green.
+    """
+    recent, day = (within(failures, w, now) for w in (RED_WINDOW, YELLOW_WINDOW))
+    gone = [["w_unreachable", _names(list(unreachable))]] if unreachable else []
+
+    def answer(level: str, say: list, do: list, to: str) -> dict:
+        return {"level": level, "say": say, "do": [[d] for d in do], "to": to}
+
+    if online is False:
+        return answer("red", [["w_off"]], ["d_off"], "diagnosis")
+    if sum(f[3] for f in recent) >= RED_FAILURES:
+        say, do = _told(recent, True)
+        return answer("red", say + gone, do, "errors")
+    if day or gone:
+        say, do = _told(day, False) if day else ([], [])
+        return answer("yellow", say + gone, do + ["d_unreachable"] * bool(gone), "errors")
+    if problem or online is None:
+        return answer("grey", [["w_unreadable"], ["why_" + (problem or "no_state")]], ["d_look"], "can")
+    if partial:
+        return answer("grey", [[partial]], ["d_partial"], "can")
+    known = now - since if since else timedelta(0)
+    if known < YELLOW_WINDOW:
+        seconds = max(int(known.total_seconds()), 0)
+        size = 3600 if seconds >= 3600 else 60  # rounded: the page must not change every moment
+        return answer("grey", [["w_short", {"for": seconds // size * size}]], ["d_short"], "errors")
+    return answer("green", [["w_green"]], ["d_nothing"], "diagnosis")
+
+
 def talkers(rates: dict[str, float]) -> dict | None:
     """Who transmits too much compared with the others, or None with too few devices."""
     if len(rates) < MIN_DEVICES:
@@ -630,7 +757,7 @@ def diagnose(
     elif not known and errors is None:
         summary = "s_missing"
     elif known and errors is not None and measured:
-        early = not total and errors["seconds"] < SETTLED
+        early = not total and not settled(errors)
         summary = "s_early" if early else "s_few" if total else "s_fine"
     else:
         summary = "s_partial"

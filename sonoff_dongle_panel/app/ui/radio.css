@@ -32,6 +32,26 @@ progress{width:100%;height:8px;accent-color:var(--brand)}
 .plot .lane{fill:var(--ink)}
 .warn{padding:10px 12px;border-left:3px solid var(--off);background:var(--off-bg);border-radius:8px}
 .plot .mine{fill:var(--brand);fill-opacity:.12}
+.plot .bar.red{fill:var(--red-bar)}
+.plot .bar.yellow{fill:var(--yellow-bar)}
+.plot .maybe.red{fill:url(#hatch-red)}
+.plot .maybe.yellow,.plot .maybe.grey{fill:url(#hatch-yellow)}
+.plot .alarm{fill:var(--red);font-weight:800;font-size:15px}
+.states{display:grid;gap:12px}
+.state-box{display:grid;gap:6px;width:100%;padding:18px 20px;text-align:left;font:inherit;color:var(--ink);border:2px solid;border-left-width:8px;border-radius:18px;cursor:pointer;overflow-wrap:anywhere}
+.state-box .light{font-size:21px}
+.state-box.red{background:var(--red-bg);border-color:var(--red)}
+.state-box.yellow{background:var(--yellow-bg);border-color:var(--yellow)}
+.state-box.green{background:var(--green-bg);border-color:var(--green)}
+.state-box.grey{background:var(--grey-bg);border-color:var(--grey)}
+.state-box .todo{font-weight:600}
+.state-box .more{font-size:14px;text-decoration:underline}
+.state-box:focus-visible{outline:3px solid var(--a);outline-offset:3px}
+.radio tr.on .light{display:flex;font-size:13px;margin-top:4px}
+.radio tr.on.red{background:var(--red-bg)}
+.radio tr.on.yellow{background:var(--yellow-bg)}
+.radio tr.on td:first-child{padding-left:10px}
+.radio section:focus{outline:0}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--soft)}
 .legend span{display:inline-flex;align-items:center;gap:7px}
 .legend svg{width:16px;height:12px}

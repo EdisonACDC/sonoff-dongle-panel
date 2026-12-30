@@ -56,6 +56,12 @@
     part("name").hidden = part("name-label").hidden = item.name === item.model;
     set(part("ip-label"), off ? TEXT.last_address : TEXT.address);
     set(part("ip"), item.ip);
+    part("net").hidden = !item.light;
+    if (item.light) {
+      link(part("net"), item.radio);
+      part("light").className = "light " + item.light;
+      set(part("light"), TEXT["light_" + item.light]);
+    }
     const note = off ? TEXT.off_note : item.manage ? TEXT.manage_note : "";
     set(part("note"), note);
     part("note").hidden = !note;

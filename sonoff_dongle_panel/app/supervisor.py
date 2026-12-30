@@ -26,9 +26,12 @@ CALLS = {
 }
 # Read-only commands for Home Assistant. For MQTT, only these topics.
 COMMANDS = frozenset({"mqtt/subscribe", "zha/network/settings", "zha/devices", "system_log/list",
-                      "thread/list_datasets"})
+                      "thread/list_datasets", "config_entries/get"})
+ONLY_ZHA = {"domain": "zha"}  # the only thing asked about the integrations: is ZHA working?
 PARTS = ("info", "state", "devices", "health")
-TOPICS = tuple(f"{base}/bridge/{part}" for base in ("+", "+/+") for part in PARTS)
+TOPICS = tuple(f"{base}/bridge/{part}" for base in ("+", "+/+") for part in PARTS) + (
+    "+/+/availability", "+/+/+/availability",  # is a device reachable?
+)
 
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 Z2M_RE = re.compile(r"(?:^|_)zigbee2mqtt(?:_(?!proxy)|$)")
@@ -87,6 +90,7 @@ class Reader:
         self._session, self._token = session, token
         self._url, self._home_url = url, home_url
         self._names: dict[str, set[str]] = {"accesspoints": set(), "logs": set()}
+        self._refused: set[str] = set()  # already written in the log
 
     # ---------------------------------------------------------------- Supervisor
 
@@ -117,10 +121,11 @@ class Reader:
             timeout=aiohttp.ClientTimeout(total=seconds),
         )
 
-    @staticmethod
-    def _check(call: str, status: int) -> None:
+    def _check(self, call: str, status: int) -> None:
         if status in (401, 403):
-            LOG.warning("The Supervisor does not allow this app to read: %s", call)
+            if call not in self._refused:
+                LOG.warning("The Supervisor does not allow this app to read: %s", call)
+            self._refused.add(call)
             raise Refused(call)
         if status != 200:
             raise Unavailable(call)
@@ -194,9 +199,12 @@ class Reader:
 
     @staticmethod
     def _command(number: int, command: str, **data) -> dict:
-        if command not in COMMANDS or set(data) - {"topic"}:
-            raise NotAllowed(command)
-        if (command == "mqtt/subscribe") != (data.get("topic") in TOPICS):
+        if command == "mqtt/subscribe":
+            good = data.keys() == {"topic"} and data["topic"] in TOPICS
+        else:
+            good = command in COMMANDS and data == (
+                ONLY_ZHA if command == "config_entries/get" else {})
+        if not good:
             raise NotAllowed(command)
         return {"id": number, "type": command, **data}
 
@@ -222,12 +230,14 @@ class Reader:
                  4: "thread/list_datasets"}
         for number, name in names.items():
             await ws.send_json(self._command(number, name))
+        await ws.send_json(self._command(5, "config_entries/get", **ONLY_ZHA))
         for number, topic in enumerate(TOPICS, 10):
             await ws.send_json(self._command(number, "mqtt/subscribe", topic=topic))
-        waiting = {*names, *range(10, 10 + len(TOPICS))}
+        waiting = {*names, 5, *range(10, 10 + len(TOPICS))}
         answers: dict[int, object] = {}
         errors: dict[int, str] = {}
         bridges: dict[str, dict] = {}
+        away: set[str] = set()  # topics of the devices that cannot be reached
         loop = asyncio.get_running_loop()
         end = loop.time() + HOME_SECONDS
         while (left := end - loop.time()) > 0:
@@ -247,11 +257,17 @@ class Reader:
                     errors[number] = _text(_dict(data.get("error")).get("code")) or "error"
             elif data.get("type") == "event":
                 self._bridge(bridges, _dict(data.get("event")))
+                self._availability(away, _dict(data.get("event")))
+        for base, bridge in bridges.items():
+            for device in bridge.get("devices", []):
+                # If Zigbee2MQTT does not check it any more, an old answer is worth nothing.
+                gone = f"{base}/{device['name']}/availability" in away
+                device["reachable"] = not (gone and bridge.get("watched") and device["enabled"])
         mqtt = all(n in answers for n in range(10, 10 + len(TOPICS)))
         return {
             "mqtt": mqtt,
             "bridges": {base: b for base, b in bridges.items() if "version" in b},
-            "zha": self._zha(answers.get(1), answers.get(2), answers.get(3)),
+            "zha": self._zha(*(answers.get(n) for n in (1, 2, 3, 5))),
             "thread": self._thread(answers.get(4)),
         }
 
@@ -265,6 +281,17 @@ class Reader:
         }
         return [{"name": name, "channel": channel}
                 for name, channel in sorted(found, key=lambda k: (not found[k], k))]
+
+    @staticmethod
+    def _availability(away: set[str], event: dict) -> None:
+        topic, payload = _text(event.get("topic"), 300), event.get("payload")
+        if not topic.endswith("/availability") or not isinstance(payload, str):
+            return
+        # {"state": "offline"}, or only the word in older versions.
+        if payload == "offline" or re.fullmatch(r'\{\s*"state"\s*:\s*"offline"\s*\}', payload[:100]):
+            away.add(topic)
+        else:
+            away.discard(topic)
 
     @staticmethod
     def _bridge(bridges: dict[str, dict], event: dict) -> None:
@@ -288,6 +315,7 @@ class Reader:
                     "name": _text(d.get("friendly_name")),
                     "address": _number(d.get("network_address")),
                     "coordinator": d.get("type") == "Coordinator",
+                    "enabled": d.get("disabled") is not True,
                 }
                 for d in map(_dict, _list(data))
             ]
@@ -304,6 +332,7 @@ class Reader:
         elif isinstance(data, dict):
             config, coordinator = _dict(data.get("config")), _dict(data.get("coordinator"))
             serial = _dict(config.get("serial"))
+            watched = config.get("availability")
             revision = _dict(coordinator.get("meta")).get("revision")
             bridge.update(
                 version=_text(data.get("version")),
@@ -312,12 +341,17 @@ class Reader:
                 firmware=str(revision)[:60] if isinstance(revision, (int, str)) else "",
                 port=_text(serial.get("port"), 200),
                 level=_text(data.get("log_level")),
+                watched=watched is True or _dict(watched).get("enabled") is True,
             )
 
     @staticmethod
-    def _zha(settings, devices, logs) -> dict | None:
-        if not isinstance(settings, dict):
+    def _zha(settings, devices, logs, integrations) -> dict | None:
+        states = [_text(e.get("state")) for e in map(_dict, _list(integrations))
+                  if e.get("domain") == "zha" and not e.get("disabled_by")]
+        works = isinstance(settings, dict)
+        if not works and not states:
             return None
+        settings = _dict(settings)
         # The network key is in here too: only these values go on.
         backup = _dict(settings.get("settings"))
         node = _dict(backup.get("node_info"))
@@ -336,7 +370,10 @@ class Reader:
                     "last": _number(entry.get("timestamp")),
                 }
             )
+        broken = ("setup_error", "setup_retry", "migration_error", "not_loaded", "failed_unload")
         return {
+            # None: it is starting, or it does not say.
+            "online": True if works else False if states[0] in broken else None,
             "channel": _channel(_dict(backup.get("network_info")).get("channel")),
             "firmware_type": _text(settings.get("radio_type")),
             # "CC1352/CC2652" is a family: only a single name is a chip.

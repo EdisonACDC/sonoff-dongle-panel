@@ -6,6 +6,8 @@ import contextlib
 import json
 import logging
 import re
+import shutil
+import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -227,8 +229,9 @@ def test_only_these_calls_exist():
         "logs": "/addons/{name}/logs",
     }
     assert supervisor.COMMANDS == {"mqtt/subscribe", "zha/network/settings", "zha/devices",
-                                   "system_log/list", "thread/list_datasets"}
-    assert all(re.fullmatch(r"\+(/\+)?/bridge/(info|state|devices|health)", t) for t in supervisor.TOPICS)
+                                   "system_log/list", "thread/list_datasets", "config_entries/get"}
+    assert supervisor.ONLY_ZHA == {"domain": "zha"}
+    assert all(re.fullmatch(r"\+(/\+)?/bridge/(info|state|devices|health)|\+/\+(/\+)?/availability", t) for t in supervisor.TOPICS)
 
 
 def test_everything_else_is_blocked():
@@ -255,7 +258,8 @@ def test_everything_else_is_blocked():
     asyncio.run(check())
     for command, data in (("call_service", {}), ("mqtt/publish", {}), ("supervisor/api", {}),
                           ("mqtt/subscribe", {}), ("mqtt/subscribe", {"topic": "#"}),
-                          ("zha/devices", {"topic": "+/bridge/info"}), ("zha/devices", {"ieee": "x"})):
+                          ("zha/devices", {"topic": "+/bridge/info"}), ("zha/devices", {"ieee": "x"}), ("config_entries/get", {}),
+                          ("config_entries/get", {"domain": "mqtt"}), ("config_entries/subscribe", {})):
         with pytest.raises(supervisor.NotAllowed):
             reader._command(1, command, **data)
 
@@ -558,7 +562,7 @@ def test_1_errors_are_split_at_the_last_restart():
     view = analyse(Instance(points=[ap(channel=11, signal=10)], topics=bridge(), logs=restarted(40)))
     assert view["radios"][0]["errors"]["before"]["total"] == 40
     script = (APP / "ui/radio.js").read_text("utf-8")
-    assert "e.seconds < 86400" in script and radio.SETTLED == 86400
+    assert "e.early" in script
 
 
 def test_2_probable_causes_come_first():
@@ -944,6 +948,300 @@ def test_10_unknown_width_by_hand():
     assert radio_page.TEXTS["it"]["dont_know"] == "Non lo so"
 
 
+# ------------------------------------------------------------------------- colours (1.3.0)
+
+NOW = datetime(2026, 12, 30, 12)
+LONG = NOW - timedelta(days=3)
+
+
+def failures(*minutes, name="PRESA", kind="no_ack"):
+    return [(NOW - timedelta(minutes=m), kind, name, 1) for m in minutes]
+
+
+def colour(found=(), since=LONG, online=True, **more):
+    return radio.status(NOW, online, list(found), since, **more)
+
+
+def test_colour_red():
+    assert colour(online=False)["level"] == "red" and colour(online=False)["say"] == [["w_off"]]
+    one = colour(failures(5, 10, 261))
+    assert one["level"] == "yellow"
+    one = colour(failures(5, 10, 20))
+    assert one["level"] == "red" and one["to"] == "errors"
+    assert one["say"] == [["w_answer", "PRESA", {"at": "2026-12-30T11:55:00"}], ["w_hour", 3]]
+    assert one["do"] == [["d_red"]]
+    # Red also if the rest cannot be read: what is known is enough.
+    assert colour(failures(5, 10, 20), None, problem="no_answer")["level"] == "red"
+
+
+def test_colour_yellow():
+    one = colour(failures(261))
+    assert one["level"] == "yellow" and one["do"] == [["d_yellow"]]
+    assert one["say"] == [["w_answer", "PRESA", {"at": "2026-12-30T07:39:00"}]]
+    gone = colour(unreachable=("Porta", "Garage"))
+    assert gone["level"] == "yellow" and gone["say"] == [["w_unreachable", "Porta, Garage"]]
+    assert colour(since=None, partial="w_zha", unreachable=("Porta",))["level"] == "yellow"
+
+
+def test_colour_green():
+    assert colour() == {"level": "green", "say": [["w_green"]], "do": [["d_nothing"]], "to": "diagnosis"}
+
+
+def test_colour_grey_and_never_green_with_partial_data():
+    for more in ({"since": None}, {"problem": "denied"}, {"problem": "which_log"}, {"partial": "w_zha"},
+                 {"partial": "low_level"}, {"online": None}, {"since": NOW - timedelta(hours=2)}):
+        assert colour(**more)["level"] == "grey", more
+    assert colour(since=NOW - timedelta(minutes=130))["say"] == [["w_short", {"for": 7200}]]
+
+
+@pytest.mark.parametrize("count, level", [(0, "green"), (1, "yellow"), (2, "yellow"), (3, "red"), (4, "red")])
+def test_border_2_and_3_errors(count, level):
+    assert colour(failures(*range(1, count + 1)))["level"] == level
+    assert radio.hour_level(count) == level.replace("green", "")
+
+
+@pytest.mark.parametrize("minutes, level", [(59, "red"), (60, "red"), (61, "yellow")])
+def test_border_59_and_61_minutes(minutes, level):
+    assert colour(failures(1, 2, minutes))["level"] == level
+
+
+@pytest.mark.parametrize("hours, error, clean", [
+    (23, "yellow", "grey"), (24, "yellow", "green"), (25, "green", "green")])
+def test_border_23_and_25_hours(hours, error, clean):
+    assert colour(failures(hours * 60))["level"] == error
+    assert colour(since=NOW - timedelta(hours=hours))["level"] == clean
+
+
+def test_thresholds_are_in_one_place(monkeypatch):
+    assert (radio.RED_FAILURES, radio.RED_WINDOW, radio.YELLOW_WINDOW) == (
+        3, timedelta(hours=1), timedelta(hours=24))
+    script = (APP / "ui/radio.js").read_text("utf-8")
+    assert "e.seconds < 86400" not in script and 'data.red' in script
+    # Changing them there changes everything.
+    monkeypatch.setattr(radio, "RED_FAILURES", 5)
+    monkeypatch.setattr(radio, "RED_WINDOW", timedelta(minutes=10))
+    monkeypatch.setattr(radio, "YELLOW_WINDOW", timedelta(hours=2))
+    assert colour(failures(1, 2, 3, 4))["level"] == radio.hour_level(4) == "yellow"
+    assert colour(failures(1, 2, 3, 4, 11))["level"] == "yellow"
+    assert colour(failures(121), NOW - timedelta(minutes=121))["level"] == "green"
+
+
+def test_words_of_the_state():
+    many = colour(failures(5, name="A") + failures(6, 7, name="B") + failures(8, name="C"))
+    assert many["say"] == [["w_answer", "B", {"at": "2026-12-30T11:54:00"}], ["w_hour", 4], ["w_others", "A, C"]]
+    assert many["do"] == [["d_many"]]
+    assert colour(failures(5, kind="channel"))["do"] == [["d_busy"]]
+    assert colour(failures(5, kind="buffer"))["say"][0][0] == "w_full"
+    assert colour(unreachable=tuple("ABCDE"))["say"] == [["w_unreachable", "A, B, C (+2)"]]
+    # Network notices never colour anything.
+    history = radio.History()
+    history.add(LONG, NOW, [(NOW, "r_source", "A")] * 50, NOW)
+    assert colour(history.failures, history.since)["level"] == "green"
+
+
+def test_history_joins_the_readings():
+    at = lambda hours: NOW - timedelta(hours=hours)
+    history = radio.History()
+    history.add(at(26), at(24.5), [(at(25.5), "timeout", "Vecchio")], at(24.5))
+    for hour in range(25, 0, -1):  # a busy log: each reading only covers an hour and a half
+        errors = [(at(5), "timeout", "Luce")] if hour - 1 <= 5 <= hour + 0.5 else []
+        history.add(at(hour + 0.5), at(hour - 1), errors, at(hour - 1))
+    assert history.since == at(26) and [f[2] for f in history.failures] == ["Luce"]  # counted once
+    assert colour(history.failures, history.since)["level"] == "yellow"
+    # A hole: what happened in it is not known, what was seen before stays true.
+    history.add(at(-3), at(-4), [], at(-4))
+    assert history.since == at(-3) and len(history.failures) == 1
+    # The same reading twice changes nothing.
+    twice = radio.History()
+    for _ in range(2):
+        twice.add(at(3), at(0), [(at(3), "timeout", "A"), (at(1), "timeout", "A")], NOW)
+    assert len(twice.failures) == 2
+
+
+def real_log(*minutes, hours=30.0):
+    """A log that ends now, with the real line of a failed command (names changed)."""
+    stamp = lambda m: f"{NOW - timedelta(minutes=m):%Y-%m-%d %H:%M:%S}"
+    return "\n".join([
+        f"[{stamp(hours * 60)}] info: \tz2m: x",
+        *(f"[{stamp(m)}] warning: \tz2m: Failed to ping 'Luce 3' (attempt 1/1, ZCL command 0x0000000000000003/1 "
+          'genBasic.read(["zclVersion"], {"timeout":10000}) failed ({"target":4099} timed out after 10000ms))'
+          for m in sorted(minutes, reverse=True)),
+        f"[{stamp(0)}] info: \tz2m: x"])
+
+
+def seen(monkeypatch, **instance):
+    monkeypatch.setattr(analysis, "clock", lambda: NOW)
+    return analyse(Instance(**{"topics": bridge(), **instance}))
+
+
+@pytest.mark.parametrize("minutes, hours, level", [
+    ((1, 2, 59), 30, "red"), ((1, 2, 61), 30, "yellow"), ((), 30, "green"), ((), 23, "grey")])
+def test_colours_from_a_log(monkeypatch, minutes, hours, level):
+    one, = seen(monkeypatch, logs=real_log(*minutes, hours=hours))["radios"]
+    assert one["status"]["level"] == level
+    if minutes:
+        assert one["errors"]["devices"][0]["level"] == "red"  # it failed in the last hour
+        assert one["status"]["say"][0][1] == "Luce 3"
+    if level == "green":  # Zigbee2MQTT does not check who is reachable: said, not hidden
+        assert one["status"]["say"][1] == ["w_unwatched"]
+
+
+def test_rows_and_bars(monkeypatch):
+    errors = seen(monkeypatch, logs=real_log(200, 201, 202, 300))["radios"][0]["errors"]
+    assert [d["level"] for d in errors["devices"]] == ["yellow"]  # older than an hour
+    assert [h["level"] for h in errors["hours"] if h["level"]] == ["yellow", "red"]
+
+
+def test_disconnected_and_unreachable(monkeypatch):
+    topics = bridge()
+    one, = seen(monkeypatch, logs=real_log(), topics={
+        **topics, "zigbee2mqtt/bridge/state": '{"state":"offline"}'})["radios"]
+    assert one["status"]["level"] == "red"
+    away = {"zigbee2mqtt/Luce 2/availability": '{"state":"offline"}',
+            "zigbee2mqtt/Luce 3/availability": '{"state":"online"}',
+            "zigbee2mqtt/Tolta/availability": '{"state":"offline"}'}
+    info = json.loads(topics["zigbee2mqtt/bridge/info"])
+    info["config"]["availability"] = {"enabled": True}
+    watched = {**topics, **away, "zigbee2mqtt/bridge/info": json.dumps(info)}
+    one, = seen(monkeypatch, logs=real_log(), topics=watched)["radios"]
+    assert one["status"]["level"] == "yellow" and one["status"]["say"] == [["w_unreachable", "Luce 2"]]
+    # Turned off: the old answers are not trusted.
+    one, = seen(monkeypatch, logs=real_log(), topics={**topics, **away})["radios"]
+    assert one["status"]["level"] == "green"
+
+
+@pytest.mark.parametrize("state, level", [
+    ("setup_retry", "red"), ("not_loaded", "red"), ("setup_in_progress", "grey"), ("loaded", "grey")])
+def test_zha_not_working(monkeypatch, state, level):
+    entry = {"config_entries/get": [{"domain": "zha", "state": state, "disabled_by": None}]}
+    one, = seen(monkeypatch, topics={}, apps=(), mqtt=False, zha=entry)["radios"]
+    assert one["system"] == "ZHA" and one["status"]["level"] == level
+    entry["config_entries/get"][0]["disabled_by"] = "user"
+    assert seen(monkeypatch, topics={}, apps=(), mqtt=False, zha=entry)["radios"][0]["system"] == ""
+
+
+def test_zha_colours(monkeypatch):
+    def entry(first, last, count):
+        return {"name": "zigpy", "message": ["[0x1A2B:1:0x0006]: TXStatus.NWK_NO_ROUTE"], "level": "WARNING",
+                "timestamp": (NOW - timedelta(minutes=last)).timestamp(), "count": count,
+                "first_occurred": (NOW - timedelta(minutes=first)).timestamp()}
+
+    for log, level in (([], "grey"), ([entry(50, 5, 3)], "red"), ([entry(50, 5, 2)], "yellow"),
+                       ([entry(300, 5, 9)], "yellow"),  # maybe only one of them is recent
+                       ([entry(3000, 2000, 9)], "grey")):
+        one, = seen(monkeypatch, topics={}, apps=(), mqtt=False, zha=zha(log=log))["radios"]
+        assert one["status"]["level"] == level, log
+
+
+def test_unreadable_or_old_data_are_grey(monkeypatch):
+    for more in ({"deny": (r"/logs",)}, {"apps": ()}, {"logs": "boh"}, {"broken": (r"/logs",)}):
+        one, = seen(monkeypatch, **{"logs": real_log(), **more})["radios"]
+        assert one["status"]["level"] == "grey", more
+    none = seen(monkeypatch, topics={}, apps=(), mqtt=False)["radios"][0]
+    assert none["status"]["level"] == "grey"
+
+    async def scenario():
+        async with running(Instance(topics=bridge(), logs=real_log())) as (app, _, __):
+            assert app.analysis.view()["radios"][0]["status"]["say"] == [["why_wait"]]
+            app.analysis.start()
+            await until(lambda: not app.analysis._step)
+            assert app.analysis.view()["radios"][0]["status"]["level"] == "green"
+            app.analysis._read -= analysis.STALE_SECONDS + 1
+            assert app.analysis.view()["radios"][0]["status"]["level"] == "grey"
+
+    asyncio.run(scenario())
+
+
+def test_reading_in_the_background(monkeypatch):
+    # It only reads the state and the errors, never measures the Wi-Fi, and gives way to the user.
+    async def scenario():
+        instance = Instance(topics=bridge(), logs=real_log(), points=[ap()])
+        async with running(instance) as (app, session, url):
+            app.analysis.start()
+            assert app.analysis.view()["step"] == ""
+            async with session.post(url + "/radio/start", headers=WRITE) as answer:
+                assert (await answer.json())["step"] == "detect"
+            await until(lambda: not app.analysis._step, 20)
+            assert instance.scans == 5
+            app.analysis._detected -= analysis.FRESH_SECONDS + 1
+            instance.calls.clear()
+            async with session.get(url + "/radio/data", headers=ADMIN) as answer:
+                assert (await answer.json())["step"] == ""
+            await until(lambda: not app.analysis._step)
+            assert {p for _, p in instance.calls} == {
+                "/network/info", "/addons", f"/addons/{Z2M['slug']}/logs"}
+
+    asyncio.run(scenario())
+
+
+def test_dots_in_the_list(monkeypatch):
+    monkeypatch.setattr(analysis, "clock", lambda: NOW)
+    dongles = [service("SLZB-06", ("192.168.1.12",), "S1"), service("SLZB-07", ("192.168.1.14",), "S2")]
+
+    async def lights(headers, **instance):
+        async with running(Instance(topics=bridge(), dongles=dongles, **instance)) as (app, session, url):
+            app.analysis.start()
+            await until(lambda: not app.analysis._step)
+            async with session.get(url + "/list", headers=headers) as answer:
+                return {i["ip"][-2:]: i["light"] for i in (await answer.json())["items"]}
+
+    assert asyncio.run(lights(ADMIN, logs=real_log(1, 2, 3))) == {"12": "red", "14": "grey"}
+    assert asyncio.run(lights(ADMIN, logs=real_log())) == {"12": "green", "14": "grey"}
+    # Who is not surely an administrator sees no state.
+    unknown = {k: v for k, v in ADMIN.items() if k != "X-Remote-User-Groups"}
+    assert set(asyncio.run(lights(unknown, logs=real_log())).values()) == {""}
+    # A dongle with two networks shows the worst one.
+    assert max("green", "grey", "red", "yellow", key=radio.LEVELS.index) == "red"
+
+
+def test_never_only_the_colour():
+    css, script = ((APP / "ui" / n).read_text("utf-8") for n in ("extra.css", "radio.js"))
+    marks = re.findall(r'\.light\.(\w+)::before\{content:"(.)"', css)
+    assert {m[0] for m in marks} == set(radio.LEVELS) and len({m[1] for m in marks}) == 4
+    for lang in pages.TEXTS:
+        assert len({pages.TEXTS[lang][f"light_{x}"] for x in radio.LEVELS}) == 4
+        assert len({radio_page.TEXTS[lang][f"l_{x}"] for x in radio.LEVELS}) == 4
+    italian = radio_page.TEXTS["it"]
+    assert [italian[f"l_{x}"] for x in ("red", "yellow", "green", "grey")] == [
+        "C'è un problema", "Da controllare", "Tutto bene", "Dati insufficienti"]
+    assert "light(s.level, t(" in script and 'class: "alarm"' in script
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_page_says_name_and_time():
+    # The page's own function: a text also has a method called "at", as the times do.
+    said = re.search(r"  const said = .*?\n.*?;\n", (APP / "ui/radio.js").read_text("utf-8"))[0]
+    program = f"""const t = (key, ...values) => [key, ...values].join("|");
+const moment = v => "T" + v, duration = v => "D" + v;
+{said}
+console.log([["w", "PRESA", {{at: "7:39"}}], ["w", "", 3], ["w", {{for: 0}}]].map(said).join(" "))"""
+    done = subprocess.run(["node", "-e", program], capture_output=True, text=True, timeout=30)
+    assert done.stdout.strip() == "w|PRESA|T7:39 w|some_device||3 w|D0".replace("||", "|"), done.stderr
+
+
+def test_contrast_in_both_themes():
+    model, extra = ((APP / "ui" / n).read_text("utf-8") for n in ("model.css", "extra.css"))
+
+    def light_of(colour):
+        parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = (p / 12.92 if p <= 0.03928 else ((p + 0.055) / 1.055) ** 2.4 for p in parts)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    def contrast(a, b):
+        high, low = sorted((light_of(a), light_of(b)), reverse=True)
+        return (high + 0.05) / (low + 0.05)
+
+    ink = re.findall(r"--ink:(#\w{6})", model)[:2]
+    for theme, card in enumerate(("#ffffff", "#142232")):
+        colours = dict(re.findall(r"--([\w-]+):(#\w{6})", re.findall(r":root\{([^}]*--red:[^}]*)\}", extra)[theme]))
+        for level in radio.LEVELS:
+            assert contrast(colours[level], colours[f"{level}-bg"]) >= 4.5, (theme, level)
+            assert contrast(ink[theme], colours[f"{level}-bg"]) >= 7, (theme, level)
+            assert contrast(colours[level], card) >= 4.5, (theme, level)
+        for bar in ("red-bar", "yellow-bar"):
+            assert contrast(colours[bar], card) >= 3, (theme, bar)
+
+
 # --------------------------------------------------------------------------------- page
 
 
@@ -953,7 +1251,8 @@ def test_texts():
     whys = set(re.findall(r'"(no_\w+|denied|format|empty|which_log|few|zha|nobody|write_channel|not_yet|version2|wait)"',
                           (APP / "analysis.py").read_text("utf-8")))
     needed = {f"why_{w}" for w in whys} | set(re.findall(r'\bt\("(\w+[^_])"', script))
-    needed |= set(re.findall(r'"([pasnr]_\w+)"', python))
+    needed |= set(re.findall(r'"([pasnrwd]_\w+)"', python))
+    needed |= {f"l_{x}" for x in radio.LEVELS} | {"in_hour", "older"}
     needed |= {f"c_{c}" for c in re.findall(r'cause\("(\w+)"', python)}
     needed |= {f"since_{w}" for w in ("restart", "firmware", "log", "home", "undated")} | {"advice", "later"}
     needed |= {f"k_{k}{e}" for k, _ in radio.KINDS for e in ("", "_code")}

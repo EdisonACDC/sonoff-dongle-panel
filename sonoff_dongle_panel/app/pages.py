@@ -12,6 +12,8 @@ TEXTS = {
     "it": {
         "radio": "Analisi radio",
         "radio_text": "Cerca cosa disturba la rete Zigbee, senza fermarla.",
+        "light_red": "Rete Zigbee: c'è un problema", "light_yellow": "Rete Zigbee: da controllare",
+        "light_green": "Rete Zigbee: tutto bene", "light_grey": "Rete Zigbee: dati insufficienti",
         "manage_note": "Riavvio e aggiornamenti si trovano anche in Home Assistant.",
         "unsupported_smlight": "Versione non supportata",
         "unsupported_smlight_text": "Questa console non è una versione 3.4 riconosciuta,"
@@ -126,6 +128,8 @@ TEXTS = {
     "en": {
         "radio": "Radio analysis",
         "radio_text": "Finds what disturbs the Zigbee network, without stopping it.",
+        "light_red": "Zigbee network: there is a problem", "light_yellow": "Zigbee network: to check",
+        "light_green": "Zigbee network: all well", "light_grey": "Zigbee network: not enough data",
         "manage_note": "Restart and updates are also in Home Assistant.",
         "unsupported_smlight": "Version not supported",
         "unsupported_smlight_text": "This console is not a recognised 3.4 version, so it is"
@@ -237,6 +241,8 @@ TEXTS = {
     "de": {
         "radio": "Funkanalyse",
         "radio_text": "Findet, was das Zigbee-Netz stört, ohne es anzuhalten.",
+        "light_red": "Zigbee-Netz: es gibt ein Problem", "light_yellow": "Zigbee-Netz: zu prüfen",
+        "light_green": "Zigbee-Netz: alles in Ordnung", "light_grey": "Zigbee-Netz: zu wenig Daten",
         "manage_note": "Neustart und Updates findest du auch in Home Assistant.",
         "unsupported_smlight": "Version nicht unterstützt",
         "unsupported_smlight_text": "Diese Konsole ist keine erkannte Version 3.4 und wird"
@@ -465,8 +471,9 @@ def list_items(
     ingress_path: str,
     dongles: list[tuple[Dongle, bool | None]],
     photos: dict[str, str],
+    lights: dict[str, str] | None = None,
 ) -> list[dict]:
-    """Data for list.js: (dongle, reachable or not checked yet)."""
+    """Data for list.js: (dongle, reachable or not checked yet) and colour of its network."""
     states = {True: "online", False: "off", None: "wait"}
     items = []
     for dongle, online in dongles:
@@ -480,6 +487,8 @@ def list_items(
                 "name": dongle.name,
                 "ip": dongle.ip,
                 "state": states[online],
+                "light": (lights or {}).get(dongle.id, ""),
+                "radio": f"{ingress_path}/radio",
                 "photo": f"{ingress_path}/images/{photo}" if photo else "",
                 "open": f"{ingress_path}/d/{dongle.id}/",
                 "manage": dongle.brand.manage,
@@ -626,6 +635,7 @@ def list_page(lang: str, ingress_path: str, items: list[dict], donated: bool = F
 <span class="state" data-part="state"></span></div>
 <dl><dt data-part="name-label">{text["name"]}</dt><dd data-part="name"></dd>
 <dt data-part="ip-label"></dt><dd data-part="ip"></dd></dl>
+<a class="net" data-part="net"><span class="light" data-part="light"></span></a>
 <p class="note" data-part="note"></p>
 <div class="act"><a class="btn" data-part="open">{text["open"]}</a>
 <a class="btn alt" data-part="manage" target="_top">{text["manage"]}</a></div>

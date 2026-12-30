@@ -44,3 +44,15 @@
 .steps textarea:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 @media(max-width:700px){.donate{flex-direction:column;align-items:stretch;padding:16px}.donate .btn{flex:1 1 160px}}
 @media(max-width:480px){.steps>li{padding:16px}.steps>li::before{left:16px;top:16px}.steps h2{display:flex;align-items:center;min-height:32px;padding-left:44px}}
+/* The state of the Zigbee networks. Ink on its background: at least 4.5:1, checked by a test. */
+:root{--red:#9c1c1c;--red-bg:#fde3e1;--red-bar:#c62f2f;--yellow:#6a4900;--yellow-bg:#fff0c4;--yellow-bar:#b07b00;--green:#0f673b;--green-bg:#dcf5e7;--grey:#43556a;--grey-bg:#e6ecf2;--grey-bar:#75879b}
+@media(prefers-color-scheme:dark){:root{--red:#ffb4ad;--red-bg:#541b1b;--red-bar:#ff7066;--yellow:#ffd76e;--yellow-bg:#433300;--yellow-bar:#e8b730;--green:#6fe0a4;--green-bg:#123b2a;--grey:#c6d3e0;--grey-bg:#2a3a4c;--grey-bar:#8fa3b8}}
+.light{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.light::before{flex:none;display:grid;place-items:center;width:1.35em;height:1.35em;border-radius:50%;font-size:.95em;font-weight:800;line-height:1}
+.light.red{color:var(--red)}.light.yellow{color:var(--yellow)}.light.green{color:var(--green)}.light.grey{color:var(--grey)}
+.light.red::before{content:"×";color:var(--red-bg);background:var(--red)}
+.light.yellow::before{content:"!";color:var(--yellow-bg);background:var(--yellow)}
+.light.green::before{content:"✓";color:var(--green-bg);background:var(--green)}
+.light.grey::before{content:"?";color:var(--grey-bg);background:var(--grey)}
+.net{display:flex;align-items:center;min-height:44px;text-decoration:none}
+.net:focus-visible{outline:3px solid var(--a);outline-offset:2px}

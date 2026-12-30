@@ -424,7 +424,7 @@ class Panel:
         lang = pages.language(request.headers.get("Accept-Language", ""))
         return request.headers["X-Ingress-Path"], lang
 
-    async def _items(self, ingress_path: str, patience: float | None) -> list[dict]:
+    async def _items(self, request: web.Request, patience: float | None) -> list[dict]:
         """Data for the list. Slow checks go on alone and are shown when ready."""
         dongles = self.registry.listed()
         checks = [asyncio.create_task(self._check(d)) for d in dongles]
@@ -438,18 +438,21 @@ class Panel:
             model: f"{path.name}?v={path.stat().st_mtime_ns:x}"
             for model, path in self._photos.items()
         }
-        return pages.list_items(ingress_path, list(zip(dongles, states)), photos)
+        # The state of the networks is only for administrators, as in the radio analysis.
+        lights = self.analysis.lights() if self.analysis and self.analysis.is_admin(request) else {}
+        return pages.list_items(
+            request.headers["X-Ingress-Path"], list(zip(dongles, states)), photos, lights
+        )
 
     async def handle_home(self, request: web.Request) -> web.Response:
         """List of the dongles. It appears at once, then keeps itself updated."""
         ingress_path, lang = self._context(request)
-        items = await self._items(ingress_path, 0.7)
+        items = await self._items(request, 0.7)
         donated = self.keeper.key is not None
         return self._html(pages.list_page(lang, ingress_path, items, donated))
 
     async def handle_list(self, request: web.Request) -> web.Response:
-        ingress_path, _ = self._context(request)
-        items = await self._items(ingress_path, None)
+        items = await self._items(request, None)
         return web.json_response(
             {"items": items, "donated": self.keeper.key is not None},
             headers={"Cache-Control": "no-store"},

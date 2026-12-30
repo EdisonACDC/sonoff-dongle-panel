@@ -121,6 +121,9 @@ dell'app.
 **Analisi radio**, sopra l'elenco, cerca cosa può disturbare la rete Zigbee. Non ferma Zigbee e
 non cambia niente. Alle antenne SMLIGHT chiede solo il nome del chip. Funziona con Zigbee2MQTT, con ZHA o con entrambi.
 
+- **Stato a colori**: in cima un riquadro per ogni rete, rosso, giallo, verde o grigio, con cosa succede e
+  cosa fare. Lo stesso colore è su ogni antenna dell'elenco. Per saperlo l'app rilegge gli errori ogni
+  15 minuti.
 - **Cosa posso analizzare qui** dice cosa è disponibile nel tuo Home Assistant e perché manca il resto.
 - **Reti Wi-Fi a 2,4 GHz**: 5 misure con la scheda Wi-Fi di Home Assistant, anche se non è collegata.
   Senza scheda puoi scrivere canale e larghezza a mano.
@@ -141,7 +144,8 @@ con SLZB-06, SLZB-MR3 e SONOFF Dongle-M. Con gli altri tipi di chip la pagina se
   annunciati in rete. L'app gli chiede questo elenco con il comando
   `zeroconf/subscribe_discovery`. Così non serve l'accesso diretto alla rete
   (`host_network`). Per l'analisi radio legge anche, da Zigbee2MQTT e ZHA, canale, chip,
-  firmware, dispositivi ed errori, e il nome e il canale delle reti Thread (non le chiavi). Il permesso tecnicamente consente molto di più, ma l'app
+  firmware, dispositivi ed errori, e il nome e il canale delle reti Thread (non le chiavi),
+  e se ZHA funziona e quali dispositivi non sono raggiungibili. Il permesso tecnicamente consente molto di più, ma l'app
   non fa altre richieste. Il token resta nell'app: non viene inviato al browser o
   all'antenna, né scritto nei log.
 - **Perché serve `hassio_role: manager`:** è il ruolo più basso con cui il Supervisor lascia
@@ -324,6 +328,9 @@ restarted.
 **Radio analysis**, above the list, looks for what may disturb the Zigbee network. It does not stop
 Zigbee or change anything. It asks SMLIGHT dongles only for the name of their chip. It works with Zigbee2MQTT, with ZHA or with both.
 
+- **State in colours**: at the top a box for each network, red, yellow, green or grey, with what happens
+  and what to do. The same colour is on each dongle of the list. To know it, the app reads the errors
+  again every 15 minutes.
 - **What I can analyse here** tells what is available in your Home Assistant and why the rest is missing.
 - **2.4 GHz Wi-Fi networks**: 5 measures with Home Assistant's Wi-Fi card, even if it is not connected.
   Without a card you can enter channel and width by hand.
@@ -345,7 +352,8 @@ untested.
   announced on the network. The app asks for that list using the
   `zeroconf/subscribe_discovery` command, which avoids direct network access
   (`host_network`). For the radio analysis it also reads channel, chip, firmware, devices and
-  errors from Zigbee2MQTT and ZHA, and the name and channel of Thread networks (not the keys). The permission technically allows much more, but the app makes
+  errors from Zigbee2MQTT and ZHA, the name and channel of Thread networks (not the keys), and
+  whether ZHA works and which devices are unreachable. The permission technically allows much more, but the app makes
   no other request. The token stays in the app: it is never sent to the browser or
   the dongle, nor written to the logs.
 - **Why `hassio_role: manager` is needed:** it is the lowest role with which the Supervisor lets an
@@ -430,7 +438,8 @@ andere Apps zu verwalten, aber diese App **liest nur**, nach einer festen Liste:
 | `/addons/<zigbee2mqtt>/logs` | Die Zigbee-Fehler zählen |
 
 Über `homeassistant_api` liest sie außerdem Kanal, Chip, Firmware, Geräte und Fehler von Zigbee2MQTT und
-ZHA sowie Namen und Kanal der Thread-Netze (nicht die Schlüssel). Alle anderen Adressen sind gesperrt, und ein Test prüft das. Die Seite ist nur für Administratoren
+ZHA sowie Namen und Kanal der Thread-Netze (nicht die Schlüssel), den Zustand von ZHA und die nicht
+erreichbaren Geräte. Für den Zustand in Farben liest sie die Fehler alle 15 Minuten neu. Alle anderen Adressen sind gesperrt, und ein Test prüft das. Die Seite ist nur für Administratoren
 und kann keine Adressen übergeben. Passwörter und der Zigbee-Netzwerkschlüssel werden sofort nach dem
 Lesen verworfen. Netze, MAC-Adressen und Protokolle verlassen Home Assistant nicht. Ohne die
 Berechtigung funktioniert der Rest der App weiterhin.
