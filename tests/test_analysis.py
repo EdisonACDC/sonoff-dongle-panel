@@ -1133,6 +1133,32 @@ def test_zha_not_working(monkeypatch, state, level):
     assert seen(monkeypatch, topics={}, apps=(), mqtt=False, zha=entry)["radios"][0]["system"] == ""
 
 
+IGNORED = {"domain": "zha", "source": "ignore", "state": "not_loaded", "disabled_by": None}
+DISABLED = {"domain": "zha", "source": "user", "state": "not_loaded", "disabled_by": "user"}
+BROKEN = {"domain": "zha", "source": "user", "state": "not_loaded", "disabled_by": None}
+
+
+@pytest.mark.parametrize("entries", [[IGNORED], [DISABLED], [IGNORED, DISABLED]])
+def test_zha_not_wanted_is_not_a_network(monkeypatch, entries):
+    asked = {"config_entries/get": entries}
+    both, without = (seen(monkeypatch, logs=real_log(), zha=z) for z in (asked, {}))
+    assert [r["system"] for r in both["radios"]] == ["Zigbee2MQTT"]  # no box, no choice
+    assert both["radios"][0]["status"]["level"] == "green"
+    # Everything is as if ZHA were not there, also the rows of what can be analysed.
+    assert both == without and "zha" not in json.dumps(both).lower()
+    alone = seen(monkeypatch, topics={}, apps=(), mqtt=False, zha=asked)
+    assert [r["system"] for r in alone["radios"]] == [""]
+    assert alone["radios"][0]["status"]["level"] == "grey"
+
+
+@pytest.mark.parametrize("entries", [[BROKEN], [IGNORED, BROKEN], [DISABLED, BROKEN]])
+def test_zha_configured_but_broken_stays_red(monkeypatch, entries):
+    view = seen(monkeypatch, logs=real_log(), zha={"config_entries/get": entries})
+    assert [(r["system"], r["status"]["level"]) for r in view["radios"]] == [
+        ("Zigbee2MQTT", "green"), ("ZHA", "red")]
+    assert "zha_errors" in json.dumps(view)
+
+
 def test_zha_colours(monkeypatch):
     def entry(first, last, count):
         return {"name": "zigpy", "message": ["[0x1A2B:1:0x0006]: TXStatus.NWK_NO_ROUTE"], "level": "WARNING",

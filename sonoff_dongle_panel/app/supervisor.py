@@ -406,8 +406,10 @@ class Reader:
 
     @staticmethod
     def _zha(settings, devices, logs, integrations) -> dict | None:
+        # Ignored (a discovery the user did not want) or disabled: not a network, never loaded.
         states = [_text(e.get("state")) for e in map(_dict, _list(integrations))
-                  if e.get("domain") == "zha" and not e.get("disabled_by")]
+                  if e.get("domain") == "zha" and e.get("source") != "ignore"
+                  and not e.get("disabled_by")]
         works = isinstance(settings, dict)
         if not works and not states:
             return None

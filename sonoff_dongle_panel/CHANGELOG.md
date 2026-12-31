@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.2
+
+**Italiano**
+
+- **Analisi radio, falso allarme corretto:** una ZHA ignorata o disattivata in Home Assistant non è una rete e non viene più mostrata come "scollegata". Una ZHA configurata ma non caricata resta in rosso
+
+**English**
+
+- **Radio analysis, false alarm fixed:** a ZHA ignored or disabled in Home Assistant is not a network and is no longer shown as "disconnected". A ZHA that is set up but not loaded stays red
+
+**Deutsch**
+
+- **Funkanalyse, Fehlalarm behoben:** Ein in Home Assistant ignoriertes oder deaktiviertes ZHA ist kein Netz und wird nicht mehr als "getrennt" angezeigt. Ein eingerichtetes, aber nicht geladenes ZHA bleibt rot
+
 ## 1.5.1
 
 **Italiano**
