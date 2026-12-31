@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.7.1
+
+**Italiano**
+
+- **Fai una donazione**, nell'elenco e nel messaggio, ora apre la pagina della donazione, con la riga da incollare su Ko-fi
+- **I 3 giorni senza messaggio**, una volta sola, partono anche quando apri Ko-fi da quella pagina
+
+**English**
+
+- **Make a donation**, in the list and in the message, now opens the donation page, with the line to paste on Ko-fi
+- **The 3 days without the message**, only once, also start when you open Ko-fi from that page
+
+**Deutsch**
+
+- **Jetzt spenden**, in der Liste und im Hinweis, öffnet jetzt die Spendenseite mit der Zeile für Ko-fi
+- **Die 3 Tage ohne Hinweis**, einmalig, beginnen auch, wenn du Ko-fi von dieser Seite öffnest
+
 ## 1.7.0
 
 **Italiano**

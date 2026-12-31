@@ -12,7 +12,7 @@
   Le console funzionano sempre.
 - Lo stesso invito compare come messaggio un'ora dopo il primo avvio, poi ogni 2 minuti mentre l'app è
   aperta. **Più tardi** lo chiude. Aspetta se stai scrivendo o durante aggiornamenti e backup.
-- **Per spegnerlo:** premi **Ho già donato**, scegli i componenti, dona il totale indicato incollando nel messaggio di
+- **Per spegnerlo:** premi **Fai una donazione**, scegli i componenti, dona il totale indicato incollando nel messaggio di
   Ko-fi la riga già pronta, poi incolla nell'app il codice che ricevi. Hai pagato senza la riga? Invia l'email già pronta.
 - Compatibile con SONOFF Dongle-M e con SMLIGHT SLZB con SLZB-OS 3.4 (la 3.5 non è ancora
   supportata). SONOFF Dongle-MP10: non ancora verificata.
@@ -48,7 +48,7 @@
   The consoles always work.
 - The same invitation appears as a message one hour after the first start, then every 2 minutes while
   the app is open. **Later** closes it. It waits while you type and during updates and backups.
-- **To turn it off:** press **I already donated**, choose the components, donate the total shown pasting the prepared
+- **To turn it off:** press **Make a donation**, choose the components, donate the total shown pasting the prepared
   line into the message on Ko-fi, then paste the code you receive into the app. Paid without the line? Send the prepared e-mail.
 - Compatible with SONOFF Dongle-M and with SMLIGHT SLZB with SLZB-OS 3.4 (3.5 is not supported
   yet). SONOFF Dongle-MP10: not verified yet.

@@ -544,7 +544,7 @@ def test_message_is_in_the_list_and_above_the_console():
             assert " open" not in box.split(">")[0]  # it is popup.js that shows it
             for key in ("donate", "donate_text", "donate_button", "donated", "later"):
                 assert html.escape(text[key]) in box
-            assert f'href="{pages.KOFI}" target="_blank"' in box
+            assert 'id="popup-donate"' in box and pages.KOFI not in box  # first the page with the line
             assert '"every": 120' in page
     page = pages.list_page("it", INGRESS, [], True)
     assert 'id="donate" hidden' in page and f'id="donated" href="{INGRESS}/donation">' in page

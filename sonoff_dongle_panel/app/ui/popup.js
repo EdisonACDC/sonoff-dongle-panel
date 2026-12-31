@@ -82,12 +82,10 @@
   });
   box.querySelectorAll("[data-close]").forEach(button =>
     button.addEventListener("click", () => box.close()));
-  // The link opens its new window first.
-  document.getElementById("popup-donate").addEventListener("click", () =>
-    setTimeout(() => box.close()));
-  document.getElementById("popup-done").addEventListener("click", () => {
+  // Both open the same page: the line for Ko-fi is there.
+  for (const id of ["popup-donate", "popup-done"]) document.getElementById(id).addEventListener("click", event => {
     const frame = document.createElement("iframe");
-    frame.title = document.getElementById("popup-done").textContent;
+    frame.title = event.currentTarget.textContent;
     frame.allow = "clipboard-write";
     frame.src = page;
     frame.addEventListener("load", () => {

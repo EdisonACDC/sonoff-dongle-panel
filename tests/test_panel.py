@@ -161,9 +161,9 @@ def test_name_and_donation():
         assert "<h1>Remote Dongle Mirror</h1>" in page and "<title>Remote Dongle Mirror</title>" in page
         assert html.escape(text["tagline"]) in page and html.escape(text["unofficial"]) in page
         # One box above the list and one message, each with one link.
-        assert page.count(pages.KOFI) == 2 and page.count('class="card donate"') == 1
+        assert pages.KOFI not in page and page.count('class="card donate"') == 1
         assert page.index(html.escape(text["donate_text"])) < page.index('id="list"')
-        assert f'<a class="btn" href="{pages.KOFI}" target="_blank"' in page
+        assert page.count(f'href="{INGRESS}/donation"') == 3  # to donate, already donated, and at the bottom
         assert "window.open" not in page
 
 

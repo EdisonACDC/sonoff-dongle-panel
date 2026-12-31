@@ -29,19 +29,28 @@ def test_the_line_is_copied_and_kofi_opens(folders):  # noqa: F811
     kept, asked = keeper(folders, Clock()), []
 
     async def page(request):
-        return web.Response(text=pages.donation_page(request.query["lang"], "", kept), content_type="text/html")
+        return web.Response(text=pages.donation_page(request.query.get("lang", "it"), "", kept, "inside" in request.query), content_type="text/html")
+
+    async def dongles(request):
+        return web.Response(text=pages.list_page("it", "", []), content_type="text/html")
+
+    async def status(request):
+        return web.json_response({"wait": 0, "busy": False})
 
     async def frame(request):
         return web.Response(text=FRAME % f"/donation?lang={request.query['lang']}", content_type="text/html")
 
     async def post(request):
         asked.append(request.path)
-        return web.json_response({"waiting": False})
+        kept.start_wait()
+        return web.json_response({"waiting": kept.waiting})
 
     async def run():
         server = web.Application()
         server.router.add_get("/donation", page)
         server.router.add_get("/frame", frame)
+        server.router.add_get("/", dongles)
+        server.router.add_get("/donation/status", status)
         server.router.add_post("/{any:.*}", post)
         runner = web.AppRunner(server)
         await runner.setup()
@@ -102,6 +111,9 @@ def test_the_line_is_copied_and_kofi_opens(folders):  # noqa: F811
                         for tab in others:
                             async with http.get(f"{tools}/json/close/{tab['id']}"):
                                 pass
+                        async with asyncio.timeout(10):  # really gone, or the next check would count them again
+                            while len(await tabs()) > 1:
+                                await asyncio.sleep(0.03)
                         await ask("Page.bringToFront")
                         return others
 
@@ -127,7 +139,10 @@ def test_the_line_is_copied_and_kofi_opens(folders):  # noqa: F811
                                 await js(f"(w=>{{w.focus();return w.navigator.clipboard.writeText('before')}})({view}.defaultView)" if works else "1")
                                 await click(view, button)
                                 await until(f"{said}==={json.dumps(pages.TEXTS[lang]['line_copied' if works else 'line_manual'])}")
+                                if button == "copy-line" and module is None and lang == "it" and inside:
+                                    assert not asked  # copying is not donating
                                 if button == "kofi":
+                                    await until(f"{view}.getElementById('offer').hidden&&!{view}.getElementById('waiting').hidden")
                                     async with asyncio.timeout(10):
                                         while not (opened := await close_others()):
                                             await asyncio.sleep(0.05)
@@ -142,7 +157,7 @@ def test_the_line_is_copied_and_kofi_opens(folders):  # noqa: F811
                         if PICTURES:
                             shot = await ask("Page.captureScreenshot")
                             Path(PICTURES, f"line-{lang}-{width}.png").write_bytes(base64.b64decode(shot["data"]))
-                    assert not asked  # this line is not sent anywhere by the app
+                    assert asked == ["/donation/wait"]  # only once, and the line is not sent anywhere by the app
 
                     # The e-mail, kept for who already paid, is copied as before.
                     await ask("Page.navigate", url=f"{home}/donation?lang=en")
@@ -151,6 +166,21 @@ def test_the_line_is_copied_and_kofi_opens(folders):  # noqa: F811
                     await until(f"document.getElementById('copied').textContent==={json.dumps(pages.TEXTS['en']['mail_copied'])}")
                     assert f"Instance code: {CODE}" in await js("navigator.clipboard.readText()")
                     assert await js("document.getElementById('mail').hidden") and asked == ["/donation/wait"]
+
+                    # The buttons of the list and of the message open this page, not Ko-fi.
+                    for name in ("popup-donate", "popup-done"):
+                        await ask("Page.navigate", url=f"{home}/?{name}")
+                        await until(f"location.search==='?{name}'&&!!document.getElementById('popup')&&document.readyState==='complete'")
+                        await js("localStorage.clear();document.getElementById('popup').open||document.getElementById('popup').showModal()")
+                        await click("document", name)
+                        await until("!!document.querySelector('#popup-page iframe')?.contentDocument?.getElementById('line')")
+                        assert await js("document.querySelector('#popup-page iframe').contentDocument.getElementById('line').value") == f"{CODE} messaggio"
+                        assert await js("document.getElementById('popup').open&&document.getElementById('popup-ask').hidden")
+                        assert not await close_others()
+                    await js("document.getElementById('popup').close()")
+                    await js("document.querySelector('#donate .btn').click()")
+                    await until("location.pathname==='/donation'&&!!document.getElementById('line')")
+                    assert not await close_others()
 
                     # Something is already active: nothing to pay until something is chosen.
                     kept.enter(sign({**GOOD, "mod": ["radio"]}))

@@ -93,7 +93,7 @@ TEXTS = {
         "mail_subject_label": "Oggetto",
         "mail_subject": "Remote Dongle Mirror: donazione {code}",
         "mail_body": "Codice istanza: {code}\n{parts}\nTotale: {total}\nIl mio nome: \nEmail usata su Ko-fi: ",
-        "wait_offer": "Dopo il clic il messaggio della donazione resta spento per 3 giorni, una volta sola, mentre aspetti il codice.",
+        "wait_offer": "Quando apri Ko-fi o prepari l'email, il messaggio della donazione resta spento per 3 giorni, una volta sola, mentre aspetti il codice.",
         "waiting": "Il messaggio della donazione è spento per 3 giorni, mentre aspetti il codice.",
         "step2": "Incolla il codice ricevuto",
         "key_label": "Incolla tutto il codice, da DP2 fino alla fine.",
@@ -229,7 +229,7 @@ TEXTS = {
         "mail_subject_label": "Subject",
         "mail_subject": "Remote Dongle Mirror: donation {code}",
         "mail_body": "Instance code: {code}\n{parts}\nTotal: {total}\nMy name: \nE-mail used on Ko-fi: ",
-        "wait_offer": "After the click the donation message stays off for 3 days, only once, while you wait for the code.",
+        "wait_offer": "When you open Ko-fi or prepare the e-mail, the donation message stays off for 3 days, only once, while you wait for the code.",
         "waiting": "The donation message is off for 3 days, while you wait for the code.",
         "step2": "Paste the code you received",
         "key_label": "Paste the whole code, from DP2 to the end.",
@@ -365,7 +365,7 @@ TEXTS = {
         "mail_subject_label": "Betreff",
         "mail_subject": "Remote Dongle Mirror: Spende {code}",
         "mail_body": "Instanzcode: {code}\n{parts}\nSumme: {total}\nMein Name: \nE-Mail bei Ko-fi: ",
-        "wait_offer": "Nach dem Klick bleibt der Spendenhinweis einmalig 3 Tage aus, während du auf den Code wartest.",
+        "wait_offer": "Wenn du Ko-fi öffnest oder die E-Mail vorbereitest, bleibt der Spendenhinweis einmalig 3 Tage aus, während du auf den Code wartest.",
         "waiting": "Der Spendenhinweis ist 3 Tage aus, während du auf den Code wartest.",
         "step2": "Erhaltenen Code einfügen",
         "key_label": "Füge den ganzen Code ein, von DP2 bis zum Ende.",
@@ -577,8 +577,7 @@ def popup(lang: str, ingress_path: str) -> str:
     )
     return f"""<dialog id="popup" class="card" aria-labelledby="popup-title">
 <div id="popup-ask"><h2 id="popup-title">{text["donate"]}</h2><p>{text["donate_text"]}</p>
-<div class="act"><a class="btn" id="popup-donate" href="{KOFI}" target="_blank"
- rel="noopener noreferrer">{text["donate_button"]}</a>
+<div class="act"><button class="btn" type="button" id="popup-donate">{text["donate_button"]}</button>
 <button class="btn alt" type="button" id="popup-done">{text["donated"]}</button>
 <button class="btn alt" type="button" data-close autofocus>{text["later"]}</button></div></div>
 <div id="popup-page" hidden><button class="btn alt" type="button" data-close>{text["close"]}</button></div>
@@ -653,10 +652,11 @@ document.getElementById("form")?.addEventListener("submit",async event=>{event.p
 if(busy)return;busy=true;note.hidden=true;try{const r=await send("",document.getElementById("key").value);
 const error=r.status===413?"invalid":r.ok?(await r.json()).error:"no_answer";
 if(!error){parent.panelRefresh?.();return location.reload()}say(error)}catch{say("no_answer")}finally{busy=false}});
-// Asking for the key gives some days of silence, once.
-async function wait(){try{const r=await send("/wait","");if(!r.ok||!(await r.json()).waiting)return;
+// Donating or asking for the key gives some days of silence, once: while it is still offered.
+async function wait(){if(document.getElementById("offer").hidden)return;try{const r=await send("/wait","");if(!r.ok||!(await r.json()).waiting)return;
 document.getElementById("offer").hidden=true;document.getElementById("waiting").hidden=false}catch{}}
-for(const id of ["gmail","write","copy"])document.getElementById(id)?.addEventListener("click",wait);
+for(const id of ["kofi","gmail","write","copy"])document.getElementById(id)?.addEventListener("click",event=>{
+if(event.currentTarget.getAttribute("aria-disabled")!=="true")wait()});
 // The old way first: it also works without https and inside the phone app.
 async function copy(field,said,texts,button,after){
 const select=()=>{field.hidden=false;field.focus();field.select();field.setSelectionRange(0,field.value.length)};
@@ -736,6 +736,8 @@ def donation_page(
             f'<button class="btn alt" type="button" id="copy-line">{text["line_copy"]}</button>'
             '<p id="line-copied" class="note" role="status"></p></div>'
             f'<div class="act"><a class="btn" id="kofi" {link_to("kofi")} {outside}>{text["donate_button"]}</a></div>'
+            f'<p id="offer" class="note"{hidden[keeper.can_wait]}>{text["wait_offer"]}</p>'
+            f'<p id="waiting" role="status"{hidden[keeper.waiting and not keeper.key]}>{text["waiting"]}</p>'
             + (f'<p class="note">{text["replaces"]}</p>' if keeper.key else "") +
             f'</li><li class="card"><h2>{text["step1"]}</h2>'
             f'<p>{text["step1_text"]}</p>'
@@ -748,8 +750,7 @@ def donation_page(
             f'<textarea id="mail" rows="9" readonly hidden aria-label="{text["mail_copy"]}">'
             f'{html.escape(now["plain"])}</textarea><p id="copied" class="note" role="status"></p>'
             f'<p class="note">{text["mail_help"]}</p>'
-            f'<p id="offer" class="note"{hidden[keeper.can_wait]}>{text["wait_offer"]}</p>'
-            f'<p id="waiting" role="status"{hidden[keeper.waiting and not keeper.key]}>{text["waiting"]}</p></li>'
+            '</li>'
             f'<li class="card"><h2>{text["step2"]}</h2>'
             f'<form id="form"><label for="key">{text["key_label"]}</label>'
             '<textarea id="key" rows="4" maxlength="4096" required spellcheck="false"'
@@ -803,8 +804,7 @@ def list_page(
 </div></li></template>
 <main><header><h1>{NAME}</h1><p>{text["tagline"]}</p></header>
 <section class="card donate" id="donate"{" hidden" if donated else ""}><div><h2>{text["donate"]}</h2>
-<p>{text["donate_text"]}</p></div><div class="act"><a class="btn" href="{KOFI}" target="_blank"
- rel="noopener noreferrer">{text["donate_button"]}</a>
+<p>{text["donate_text"]}</p></div><div class="act"><a class="btn" href="{ingress_path}/donation">{text["donate_button"]}</a>
 <a class="btn alt" href="{ingress_path}/donation">{text["donated"]}</a></div></section>
 <div class="found"><div><h2>{text["list"]}</h2><p id="count" role="status"></p></div></div>
 <ul class="list" id="list"></ul>
