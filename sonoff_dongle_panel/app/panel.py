@@ -315,7 +315,9 @@ class Panel:
         self.keeper = keeper
         self.smlight = smlight.Mirror()
         self.analysis = (
-            analysis.Analysis(reader, self.registry, self.smlight.chips, folder) if reader else None
+            analysis.Analysis(reader, self.registry, self.smlight.chips, folder,
+                              lambda: keeper.has("radio"), lambda: keeper.key is not None)
+            if reader else None
         )
         self.router = router.Router(keeper, reader, folder, session)
         self.smlight.on_end = self._note_end
@@ -476,7 +478,8 @@ class Panel:
         # The state of the networks is only for administrators, as in the radio analysis.
         lights = self.analysis.lights() if self.analysis and self.analysis.is_admin(request) else {}
         return pages.list_items(
-            request.headers["X-Ingress-Path"], list(zip(dongles, states)), photos, lights
+            request.headers["X-Ingress-Path"], list(zip(dongles, states)), photos, lights,
+            self.keeper.has("radio"),
         )
 
     async def handle_home(self, request: web.Request) -> web.Response:
@@ -486,9 +489,9 @@ class Panel:
         donated = self.keeper.key is not None
         boxes = ""
         if self.analysis and self.analysis.is_admin(request):
-            boxes = radio_page.box(lang, ingress_path, self.analysis.last()) + "\n"
+            boxes = radio_page.box(lang, ingress_path, self.analysis.last(), donated) + "\n"
         if self.router.is_admin(request):
-            boxes += router_page.box(lang, ingress_path, await self.router.state(1))
+            boxes += router_page.box(lang, ingress_path, await self.router.state(1), donated)
         return self._html(pages.list_page(lang, ingress_path, items, donated, boxes))
 
     async def handle_list(self, request: web.Request) -> web.Response:
@@ -524,7 +527,8 @@ class Panel:
     async def handle_donation(self, request: web.Request) -> web.Response:
         ingress_path, lang = self._context(request)
         inside = "inside" in request.query  # shown by the message, above a console
-        return self._html(pages.donation_page(lang, ingress_path, self.keeper, inside))
+        chosen = request.query.getall("add", [])  # from the boxes with a lock
+        return self._html(pages.donation_page(lang, ingress_path, self.keeper, inside, chosen))
 
     async def handle_donation_status(self, request: web.Request) -> web.Response:
         return web.json_response(

@@ -558,16 +558,29 @@ BOX_SCRIPT = pages._read("analysis.js")
 ICON = pages._read("analysis.svg")
 
 
-def box(lang: str, ingress_path: str, last: dict) -> str:
-    """Under the dongles: the last result already saved. It looks like the box in router_page.py."""
+def box(lang: str, ingress_path: str, last: dict, donated: bool = True) -> str:
+    """Under the dongles: the last result already saved, or a lock. It looks like the box in router_page.py."""
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
+    lock, unlock = pages.locked_part(lang, ingress_path, "radio", donated)
+    shown = {True: "", False: " hidden"}
     data = {"last": last, "lang": lang, "none": TEXTS[lang]["box_none"], "finished": TEXTS[lang]["finished"],
             "levels": {level: TEXTS[lang]["l_" + level] for level in radio.LEVELS}}
     return f"""<section class="card" id="analysis" aria-labelledby="analysis-name"><div class="icon" aria-hidden="true">{ICON}</div>
 <div class="about"><h2 id="analysis-name">{text["title"]}</h2><p>{text["box_what"]}</p></div><div class="now">
-<div class="part"><p data-last></p><div class="act"><a class="btn" href="{html.escape(ingress_path)}/radio">{text["box_open"]}</a></div></div></div></section>
+<div class="part" data-part="locked"{shown[last["locked"]]}>{lock}<div class="act">{unlock}</div></div>
+<div class="part" data-part="open"{shown[not last["locked"]]}><p data-last></p><div class="act"><a class="btn" href="{html.escape(ingress_path)}/radio">{text["box_open"]}</a></div></div></div></section>
 <script>const ANALYSIS={pages.script_json(data)};
 {BOX_SCRIPT}</script>"""
+
+
+def locked(lang: str, ingress_path: str, donated: bool) -> str:
+    """Instead of the page, without the donation code."""
+    text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
+    lock, unlock = pages.locked_part(lang, ingress_path, "radio", donated)
+    return pages._document(lang, TEXTS[lang]["title"], f"""<main class="one locked"><section class="card"><div class="body">
+<div class="icon" aria-hidden="true">{ICON}</div><h1>{text["title"]}</h1><p>{text["box_what"]}</p>{lock}
+<div class="act">{unlock}<a class="btn alt" href="{html.escape(ingress_path)}/">← {html.escape(pages.TEXTS[lang]["back"])}</a></div>
+</div></section></main>""")
 
 
 def page(lang: str, ingress_path: str) -> str:

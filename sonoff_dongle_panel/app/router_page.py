@@ -8,17 +8,15 @@ import supervisor
 NAME = "Remote Router Mirror"
 TEXTS = {
     "it": {
-        "unlock": "Sblocca con una donazione",
+        "how": "Come funziona",
         "unlocked": "È sbloccata.",
         "e_gone": "L'app non è più installata.",
-        "locked": "Si sblocca con una donazione",
         "what": "La pagina del tuo modem o router dentro Home Assistant, anche da remoto.",
         "point_safe": "In un browser isolato, che raggiunge solo il modem.",
         "point_phone": "Dal computer e dal telefono, solo per gli amministratori.",
         "point_forget": "Password e cronologia cancellate a ogni chiusura.",
         "tried": "Sperimentale. Modem provato dal vero: solo FRITZ!Box 7590 AX.",
         "pc": "Esempio su computer", "phone": "Esempio su telefono",
-        "donate": "Fai una donazione", "donated": "Ho già donato",
         "same": "Il codice che ricevi sblocca l'app e spegne anche il messaggio delle donazioni.",
         "install": "Installa Remote Router Mirror",
         "size": "È un'app separata. Scarica circa 200 MB, ne occupa circa 730 e ci mette qualche minuto.",
@@ -44,17 +42,15 @@ TEXTS = {
         "e_failed": "Installazione non riuscita. Controlla internet e spazio, poi riprova. I dettagli sono nel registro del Supervisor.",
     },
     "en": {
-        "unlock": "Unlock with a donation",
+        "how": "How it works",
         "unlocked": "It is unlocked.",
         "e_gone": "The app is no longer installed.",
-        "locked": "Unlocks with a donation",
         "what": "Your modem or router's page inside Home Assistant, also remotely.",
         "point_safe": "In an isolated browser, that only reaches the modem.",
         "point_phone": "On a computer and on a phone, only for administrators.",
         "point_forget": "Passwords and history deleted every time it closes.",
         "tried": "Experimental. Modem tried on real hardware: only FRITZ!Box 7590 AX.",
         "pc": "Example on a computer", "phone": "Example on a phone",
-        "donate": "Make a donation", "donated": "I already donated",
         "same": "The code you receive unlocks the app and also turns off the message about donations.",
         "install": "Install Remote Router Mirror",
         "size": "It is a separate app. It downloads about 200 MB, takes about 730 and needs a few minutes.",
@@ -80,17 +76,15 @@ TEXTS = {
         "e_failed": "The installation did not work. Check internet and space, then try again. Details are in the log of the Supervisor.",
     },
     "de": {
-        "unlock": "Mit einer Spende freischalten",
+        "how": "So funktioniert es",
         "unlocked": "Sie ist freigeschaltet.",
         "e_gone": "Die App ist nicht mehr installiert.",
-        "locked": "Wird mit einer Spende freigeschaltet",
         "what": "Die Seite deines Modems oder Routers in Home Assistant, auch aus der Ferne.",
         "point_safe": "In einem isolierten Browser, der nur das Modem erreicht.",
         "point_phone": "Am Computer und auf dem Handy, nur für Administratoren.",
         "point_forget": "Passwörter und Verlauf werden bei jedem Schließen gelöscht.",
         "tried": "Experimentell. Wirklich getestetes Modem: nur FRITZ!Box 7590 AX.",
         "pc": "Beispiel am Computer", "phone": "Beispiel auf dem Handy",
-        "donate": "Jetzt spenden", "donated": "Ich habe schon gespendet",
         "same": "Der Code, den du erhältst, schaltet die App frei und auch die Spendennachricht ab.",
         "install": "Remote Router Mirror installieren",
         "size": "Es ist eine eigene App. Sie lädt etwa 200 MB, belegt etwa 730 und braucht einige Minuten.",
@@ -120,7 +114,7 @@ SCRIPT = pages._read("router.js")
 ICON = pages._read("router.svg")
 
 
-def box(lang: str, ingress_path: str, state: dict) -> str:
+def box(lang: str, ingress_path: str, state: dict, donated: bool = True) -> str:
     """Under the dongles. All the states are in it: router.js shows the right one and keeps it updated."""
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
 
@@ -130,9 +124,10 @@ def box(lang: str, ingress_path: str, state: dict) -> str:
     def button(name: str, more: str = "") -> str:
         return f'<div class="act"><button class="btn{more}" type="button" data-do="{name}">{text[name]}</button></div>'
 
+    lock, unlock = pages.locked_part(lang, ingress_path, "router", donated)
     parts = (
-        part("locked", f'<p>🔒 {text["locked"]}</p><div class="act"><a class="btn" href="{html.escape(ingress_path)}/router">'
-                       f'{text["unlock"]}</a></div>')
+        part("locked", f'{lock}<div class="act">{unlock}<a class="btn alt" href="{html.escape(ingress_path)}/router">'
+                       f'{text["how"]}</a></div>')
         + part("missing", f'<p>{text["unlocked"]} {text["size"]}</p>{button("install")}')
         + part("installing", f'<p role="status">{text["installing"]}</p><progress></progress><p data-time></p>')
         + part("starting", f'<p role="status">{text["starting"]}</p><progress></progress>')
@@ -152,19 +147,18 @@ def box(lang: str, ingress_path: str, state: dict) -> str:
 {SCRIPT}</script>"""
 
 
-def page(lang: str, ingress_path: str) -> str:
+def page(lang: str, ingress_path: str, donated: bool = True) -> str:
     """What the app does and how to unlock it."""
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
     base = html.escape(ingress_path)
     points = "".join(f"<li>{text['point_' + p]}</li>" for p in ("safe", "phone", "forget"))
     pictures = "".join(f'<img src="{base}/images/router-{lang}-{kind}.webp" alt="{text[kind]}">'
                        for kind in ("pc", "phone"))
-    body = (f'<h1>🔒 {NAME}</h1><p><b>{text["locked"]}</b></p><p>{text["what"]}</p><ul>{points}</ul>'
+    lock, unlock = pages.locked_part(lang, ingress_path, "router", donated)
+    body = (f'<h1>{NAME}</h1>{lock}<p>{text["what"]}</p><ul>{points}</ul>'
             f'<p class="note">{text["tried"]}</p><div class="examples">{pictures}</div>'
             f'<p>⚠ {text["risk"]} {text["offline"]}</p><p class="note">{text["size"]}</p>'
-            f'<div class="act"><a class="btn" href="{pages.KOFI}" target="_blank" rel="noopener noreferrer">'
-            f'{text["donate"]}</a><a class="btn alt" href="{base}/donation">{text["donated"]}</a></div>'
-            f'<p class="note">{text["same"]}</p><div class="act"><a class="btn alt" href="{base}/">'
+            f'<p class="note">{text["same"]}</p><div class="act">{unlock}<a class="btn alt" href="{base}/">'
             f'← {html.escape(pages.TEXTS[lang]["back"])}</a></div>')
     return pages._document(lang, NAME, f'<main class="one router"><section class="card"><div class="body">{body}'
                                        "</div></section></main>")

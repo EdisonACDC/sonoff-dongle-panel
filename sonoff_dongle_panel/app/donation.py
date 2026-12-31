@@ -1,10 +1,12 @@
-"""When to show the message about donations, and the key that turns it off.
+"""When to show the message about donations, and the key that turns it off and opens the components.
 
-It never limits this app: it unlocks the separate one, see router.py. Keys are checked here, offline: nothing is sent.
+The consoles never depend on it. The components are the radio analysis (analysis.py) and the separate app
+(router.py). Keys are checked here, offline: nothing is sent.
 
 A key is "DP2.<payload>.<signature>", in base64url without "=". The signature is
 Ed25519 over the ASCII bytes of "DP2.<payload>". It is valid for one instance of the
-app, recognised by a random code.
+app, recognised by a random code. "mod" lists the components it opens; the keys given
+before it existed do not have it, and open everything, forever.
 """
 
 import base64
@@ -37,6 +39,9 @@ PUBLIC_KEY = "lRFyF99IXhZGLmNE8G2MfwEDrm55d9siUnYILFjZM7g"
 # IDs of the keys that are no longer valid. The first one was only a test.
 REVOKED: frozenset[str] = frozenset({"e909a55baf"})
 
+MODULES = ("radio", "router")  # what a key may open, besides turning the message off
+EUROS = 5  # for the message, and for each component
+
 DAY = 86400
 WAIT_DAYS = 3  # silence for who has written and is waiting for the key, only once
 SAVE_SECONDS = 3600  # how often the time seen is written, to spare the disk
@@ -56,7 +61,7 @@ INVISIBLE = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff"))
 
 
 class InvalidKey(Exception):
-    """The reason is one of: unavailable, invalid, revoked, other."""
+    """The reason is one of: unavailable, invalid, revoked, other, less."""
 
 
 @dataclass(frozen=True)
@@ -65,6 +70,12 @@ class Key:
     name: str
     issued: date
     instance: str
+    modules: frozenset[str] = frozenset(MODULES)
+    everything: bool = True  # given before the components: also what does not exist yet
+
+    def covers(self, other: "Key") -> bool:
+        """Whether nothing is lost by replacing the other one with this."""
+        return self.everything or (not other.everything and self.modules >= other.modules)
 
 
 def _check_character(random_part: str) -> str:
@@ -126,6 +137,9 @@ def verify(key: str) -> Key:
             raise ValueError
         if not isinstance(key_id, str) or not isinstance(name, str):
             raise ValueError
+        modules = data.get("mod", [])
+        if not isinstance(modules, list) or not all(isinstance(m, str) for m in modules):
+            raise ValueError
     except (InvalidSignature, ValueError, KeyError, TypeError, RecursionError):
         raise InvalidKey("invalid") from None
     # Control characters could disguise the name on the page.
@@ -134,7 +148,9 @@ def verify(key: str) -> Key:
         raise InvalidKey("invalid")
     if key_id in REVOKED:
         raise InvalidKey("revoked")
-    return Key(key_id, name[:200], issued, instance)
+    if "mod" not in data:
+        return Key(key_id, name[:200], issued, instance)
+    return Key(key_id, name[:200], issued, instance, frozenset(modules) & set(MODULES), False)
 
 
 def _time(value) -> float | None:
@@ -207,7 +223,7 @@ class Keeper:
     def _choose(self, codes: list[str], keys: list[str]) -> None:
         """Pick code and key, always the same ones whatever the order of the files.
 
-        If the codes differ, the one with a valid key wins.
+        If the codes differ, the one with a valid key wins. Of two keys, the one that opens more.
         """
         good = []
         for key in keys:
@@ -219,7 +235,8 @@ class Keeper:
                 self._key = self._key or key  # a later version may accept it
                 if str(err) == "revoked":
                     self.problem = "revoked"
-        good.sort(key=lambda pair: (pair[0].instance, pair[0].issued, pair[0].id))
+        good.sort(key=lambda pair: (pair[0].instance, not pair[0].everything, -len(pair[0].modules),
+                                    -pair[0].issued.toordinal(), pair[0].id))
         for found, key in good:
             if found.instance in codes:
                 self.key, self._key, self.code = found, key, found.instance
@@ -294,6 +311,10 @@ class Keeper:
             until = max(until, self._wait + WAIT_DAYS * DAY)
         return max(0.0, until - self._seen)
 
+    def has(self, module: str) -> bool:
+        """Whether this component is open."""
+        return self.key is not None and module in self.key.modules
+
     @property
     def kept(self) -> str:
         """The key as it is written, only for router.py."""
@@ -313,9 +334,13 @@ class Keeper:
         found = verify(key)
         if found.instance != self.code:
             raise InvalidKey("other")
+        if self.key and not found.covers(self.key):
+            if found.modules >= self.key.modules:
+                return self.key  # the same components: the old key, that opens everything, stays
+            raise InvalidKey("less")
         self.key, self._key, self.problem = found, clean(key), ""
         self._save()
-        LOG.info("Key accepted: the message about donations is off")
+        LOG.info("Key accepted: %s", ", ".join(sorted(found.modules)) or "only the message about donations")
         return found
 
     def start_wait(self) -> bool:

@@ -21,6 +21,7 @@ from test_donation import public_key as fake_key  # noqa: F401  used by every te
 from test_panel import free_port, needs_nginx, serve, until
 
 import donation
+import pages
 import panel
 import router
 import router_page
@@ -177,23 +178,29 @@ def test_what_a_page_sends_does_not_matter(tmp_path):
 # ------------------------------------------------------------------------ who may
 
 
-@pytest.mark.parametrize("key", ["", "false", "other"])
+ONLY_RADIO, ONLY_ROUTER, BOTH, NOTHING = (sign({**GOOD, "mod": m}) for m in (["radio"], ["router"], ["radio", "router"], []))
+
+
+@pytest.mark.parametrize("key", ["", "false", "other", "type"])
 def test_without_a_good_code_nothing_is_installed(tmp_path, key):
     """No code, a false one, the one of another Home Assistant."""
     store = Store()
-    bad = {"": "", "false": KEY[:-4] + "AAAA", "other": sign({**GOOD, "inst": OTHER})}[key]
+    bad = {"": "", "false": KEY[:-4] + "AAAA", "other": sign({**GOOD, "inst": OTHER}), "type": sign({**GOOD, "mod": "router"})}[key]
 
     async def job(ask):
         if bad:
             _, answer = await ask("/donation", "POST", {**ADMIN, "X-Panel-Donation": "1"}, data=bad)
-            assert answer["error"] == {"false": "invalid", "other": "other"}[key]
+            assert answer["error"] == {"false": "invalid", "other": "other", "type": "invalid"}[key]
         assert await ask.box() == ("locked", "")
         for what in ("install", "start"):
             assert (await ask("/router/" + what, "POST", WRITE))[0] == 403
         _, home = await ask("/")
         assert "Sblocca con una donazione" in home and f'href="{WAY}/router"' in home
+        assert f'href="{WAY}/donation?add=router"' in home and f'href="{WAY}/donation?add=radio"' in home
+        assert home.count("🔒 <b>Donazione di 5 €</b>") == 2
+        assert (await ask("/radio"))[0] == (await ask("/radio/data"))[0] == 403
         status, text = await ask("/router")
-        assert status == 200 and "https://ko-fi.com/edisonacdc" in text and "Ho già donato" in text
+        assert status == 200 and f'href="{WAY}/donation?add=router"' in text and "Donazione di 5 €" in text
         names = re.findall(rf'src="{WAY}(/images/[^"]+)"', text)
         assert names == ["/images/router-it-pc.webp", "/images/router-it-phone.webp"]
         for name in names:
@@ -201,6 +208,31 @@ def test_without_a_good_code_nothing_is_installed(tmp_path, key):
                 assert answer.status == 200 and (await answer.read())[8:12] == b"WEBP"
 
     scenario(store, tmp_path, job, key="")
+    assert store.writes == []
+
+
+@pytest.mark.parametrize("key, radio, router_open", [
+    (NOTHING, False, False), (ONLY_RADIO, True, False), (ONLY_ROUTER, False, True), (BOTH, True, True), (KEY, True, True)])
+def test_each_code_opens_only_its_components(tmp_path, key, radio, router_open):
+    """The server decides, whatever the page shows. Twice: as it is entered, and already there after an update."""
+    store = Store()
+
+    async def job(ask):
+        found = (await ask("/list"))[1]
+        assert found["donated"] is True and found["analysis"]["locked"] is not radio
+        assert (found["router"]["state"] == "locked") is not router_open
+        for path in ("/radio", "/radio/data"):
+            assert (await ask(path))[0] == (200 if radio else 403)
+        for path in ("/radio/start", "/radio/manual"):
+            status, _ = await ask(path, "POST", {**ADMIN, "X-Panel-Radio": "1"}, json={"channels": {}, "networks": []})
+            assert status == (200 if radio else 403)
+        assert (await ask("/router"))[0] == (302 if router_open else 200)
+        if not router_open:
+            for what in ("install", "start"):
+                assert (await ask("/router/" + what, "POST", WRITE))[0] == 403
+
+    scenario(store, tmp_path, job, key=key)
+    scenario(store, tmp_path, job, key="")  # the same folder: the code is read again
     assert store.writes == []
 
 
@@ -382,8 +414,8 @@ def test_the_registry_is_asked_only_after_a_failure(tmp_path, monkeypatch):
 # ------------------------------------------------------------- the code for the other app
 
 
-@pytest.mark.parametrize("key", ["good", ""])
-def test_the_code_only_for_the_other_app(tmp_path, monkeypatch, key):
+@pytest.mark.parametrize("key, given", [(KEY, KEY), ("", ""), (ONLY_ROUTER, ONLY_ROUTER), (BOTH, BOTH), (ONLY_RADIO, ""), (NOTHING, "")])
+def test_the_code_only_for_the_other_app(tmp_path, monkeypatch, key, given):
     where = {"127.0.0.9": router.HOST}
 
     async def job(ask):
@@ -397,14 +429,14 @@ def test_the_code_only_for_the_other_app(tmp_path, monkeypatch, key):
 
         monkeypatch.setattr(loop, "getaddrinfo", names)
         peer = {"X-Panel-Peer": "127.0.0.9"}
-        good = {"instance": ask.app.keeper.code, "key": key and KEY}
+        good = {"instance": ask.app.keeper.code, "key": given}  # 0.3.0 would accept any code
         assert await ask("/unlock", headers=peer) == (200, good)
         for headers in ({}, {"X-Panel-Peer": "127.0.0.8"}, {"X-Panel-Peer": ""}, ADMIN):
             assert (await ask("/unlock", headers=headers))[0] == 403
         where.clear()  # not installed
         assert (await ask("/unlock", headers=peer))[0] == 403
 
-    scenario(Store(), tmp_path, job, key=key and KEY)
+    scenario(Store(), tmp_path, job, key=key)
 
 
 @needs_nginx
@@ -440,9 +472,9 @@ def test_texts_in_every_language():
               "en": ("Unlock with a donation", "Install Remote Router Mirror", "Start and open", "Open the modem"),
               "de": ("Mit einer Spende freischalten", "Remote Router Mirror installieren", "Starten und öffnen", "Modem öffnen")}
     for lang, text in router_page.TEXTS.items():
-        assert (text["unlock"], text["install"], text["start"], text["open"]) == wanted[lang]
+        assert (pages.TEXTS[lang]["unlock"], text["install"], text["start"], text["open"]) == wanted[lang]
         assert "FRITZ!Box 7590 AX" in text["tried"]
-        gone = r"gratis|gratuit|kostenlos|\bfree\b|euro"
+        gone = r"gratis|gratuit|kostenlos|\bfree\b"
         assert not re.search(gone, json.dumps(text, ensure_ascii=False), re.I)
         for kind in ("pc", "phone"):
             assert (APP / "images" / f"router-{lang}-{kind}.webp").stat().st_size > 5000
@@ -532,7 +564,7 @@ class Browser:
     BUTTONS = "[...d.querySelectorAll('#router .btn')].filter(b=>b.offsetParent).map(b=>b.textContent.trim())"
 
     async def button(self, wanted, seconds=12):
-        await self.until(f"JSON.stringify({self.BUTTONS})==={json.dumps(json.dumps(wanted, ensure_ascii=False))}", seconds)
+        await self.until(f"JSON.stringify({self.BUTTONS})==={json.dumps(json.dumps(wanted, ensure_ascii=False, separators=(",", ":")))}", seconds)
 
     async def press(self, text):
         await self.run(f"[...d.querySelectorAll('.btn')].find(b=>b.offsetParent&&b.textContent.trim()==={json.dumps(text)}).click(),1")
@@ -566,7 +598,8 @@ def seen(store, folder, job, key=KEY):
 def test_button_without_donation_then_by_itself(tmp_path):
     """State 1, and the change to 2 without loading the page again: the code is entered above the list."""
     async def job(b):
-        await b.button(["Sblocca con una donazione"])
+        await b.button(["Sblocca con una donazione", "Come funziona"])
+        assert await b.run("d.querySelector('#analysis').innerText.includes('🔒')")
         assert await b.run("d.querySelector('#router').innerText.includes('🔒')")
         await b.run("(d.defaultView.same=1)")
         await b.run("(d.querySelector('#popup').showModal(),d.querySelector('#popup-done').click(),1)")
@@ -575,8 +608,43 @@ def test_button_without_donation_then_by_itself(tmp_path):
         await b.run(f"(k=>{{k.value={json.dumps(KEY)};k.form.requestSubmit();return 1}})({inner})")
         await b.button(["Installa Remote Router Mirror"], 3)  # sooner than the next reading of the list
         assert await b.run("d.defaultView.same===1")
+        # The other box too, and nobody says any more what is added the first time.
+        assert await b.run("d.querySelector('#analysis').innerText.includes('Nessuna analisi fatta.')")
+        assert not await b.run("d.querySelector('#analysis').innerText.includes('🔒')")
 
     seen(Store(), tmp_path, job, key="")
+
+
+@needs_chrome
+def test_page_of_the_donation_follows_the_ticks(tmp_path):
+    async def job(b):
+        await b.until("Boolean(d.querySelector('#router a.btn'))")
+        await b.run("(d.querySelector('#router a.btn').click(),1)")
+        await b.until("Boolean(d.querySelector('#total'))")
+        total, mail = "d.querySelector('#total').textContent", "d.querySelector('#mail').value"
+        assert await b.run(total) == "10 €" and "Componenti: router\n" in await b.run(mail)
+        assert await b.run("d.querySelector('[value=router]').checked&&d.querySelector('[value=message]').disabled")
+        await b.run("(d.querySelector('[value=radio]').click(),1)")
+        assert await b.run(total) == "15 €" and "Componenti: radio, router\nTotale: 15 €" in await b.run(mail)
+        assert "Componenti%3A%20radio%2C%20router" in await b.run("d.querySelector('#gmail').href")
+        assert "Componenti%3A%20radio%2C%20router" in await b.run("d.querySelector('#write').href")
+
+    seen(Store(), tmp_path, job, key="")
+
+
+@needs_chrome
+def test_page_of_the_donation_with_something_already_active(tmp_path):
+    async def job(b):
+        await b.until("Boolean(d.querySelector('#router a.btn'))")
+        await b.run("(d.querySelector('#router a.btn').click(),1)")
+        await b.until("Boolean(d.querySelector('#total'))")
+        total = "d.querySelector('#total').textContent"
+        assert await b.run(total) == "5 €"
+        await b.run("(d.querySelector('[value=router]').click(),1)")
+        assert await b.run(total) == "0 €"
+        assert await b.run("!d.querySelector('#gmail').href&&!d.querySelector('#kofi').href&&d.querySelector('#copy').disabled&&!d.querySelector('#none').hidden")
+
+    seen(Store(), tmp_path, job, key=ONLY_RADIO)
 
 
 @needs_chrome

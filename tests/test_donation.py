@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import html
+import itertools
 import json
 import re
 from datetime import date
@@ -215,7 +216,7 @@ def test_key_of_another_instance(folders):
     kept = keeper(folders, clock)
     assert kept.key is None and kept.problem == "other" and kept.code == OTHER
     page = pages.donation_page("it", INGRESS, kept)
-    assert "Questo codice è per un altro Home Assistant. Chiedi il tuo con il passo 1." in page
+    assert "Questo codice è per un altro Home Assistant. Chiedi il tuo con il passo 2." in page
     kept.enter(sign({**GOOD, "inst": OTHER}))
     assert kept.silence is None and not kept.problem
 
@@ -294,11 +295,11 @@ def test_mail(folders):
     kept = keeper(folders, Clock())
     expected = {
         "it": ("Remote Dongle Mirror: donazione " + CODE,
-               ["Codice istanza: " + CODE, "Il mio nome: ", "Email usata su Ko-fi: "]),
+               ["Codice istanza: " + CODE, "Componenti: messaggio", "Totale: 5 €", "Il mio nome: ", "Email usata su Ko-fi: "]),
         "en": ("Remote Dongle Mirror: donation " + CODE,
-               ["Instance code: " + CODE, "My name: ", "E-mail used on Ko-fi: "]),
+               ["Instance code: " + CODE, "Componenti: messaggio", "Total: €5", "My name: ", "E-mail used on Ko-fi: "]),
         "de": ("Remote Dongle Mirror: Spende " + CODE,
-               ["Instanzcode: " + CODE, "Mein Name: ", "E-Mail bei Ko-fi: "]),
+               ["Instanzcode: " + CODE, "Componenti: messaggio", "Summe: 5 €", "Mein Name: ", "E-Mail bei Ko-fi: "]),
     }
     for lang, (subject, lines) in expected.items():
         page = pages.donation_page(lang, INGRESS, kept)
@@ -328,7 +329,139 @@ def test_mail(folders):
             "view": ["cm"], "fs": ["1"], "to": ["keys+test@example.org"],
             "su": [subject], "body": ["\r\n".join(lines)],
         }
-        assert page.count("mail.google.com") == 1
+        assert page.split("<script>")[0].count("mail.google.com") == 1
+
+
+NEW = {"radio": ["radio"], "router": ["router"], "both": ["radio", "router"], "nothing": []}
+
+
+def test_components_of_a_key():
+    everything = donation.verify(sign(GOOD))
+    assert everything.everything and everything.modules == {"radio", "router"}  # of before: no "mod"
+    for modules in NEW.values():
+        key = donation.verify(sign({**GOOD, "mod": modules}))
+        assert key.modules == set(modules) and not key.everything
+    assert donation.verify(sign({**GOOD, "mod": ["router", "of a later version", "Radio", "router"]})).modules == {"router"}
+    for bad in (None, "radio", "", {"radio": True}, {}, True, 0, 1, ["radio", 1], [None], [["radio"]]):
+        assert reason(sign({**GOOD, "mod": bad})) == "invalid", bad
+    # Changed by hand: "router" added, or "mod" taken away to look like a key of before.
+    head, _, signature = sign({**GOOD, "mod": ["radio"]}).split(".")
+    for payload in ({**GOOD, "mod": ["radio", "router"]}, GOOD):
+        assert reason(f"{head}.{b64(json.dumps(payload).encode())}.{signature}") == "invalid"
+
+
+def test_what_each_key_opens(folders, monkeypatch):
+    kept = keeper(folders, Clock())
+    assert not kept.has("radio") and not kept.has("router")
+    for bad in (sign({**GOOD, "mod": "radio"}), sign({**GOOD, "mod": ["radio"], "inst": OTHER}), KEY_OF_A_THIEF):
+        with pytest.raises(donation.InvalidKey):
+            kept.enter(bad)
+    monkeypatch.setattr(donation, "REVOKED", frozenset({"T-9"}))
+    with pytest.raises(donation.InvalidKey, match="revoked"):
+        kept.enter(sign({**GOOD, "id": "T-9", "mod": ["radio"]}))
+    assert kept.key is None and kept.silence is not None
+    for modules in NEW.values():
+        for folder in folders:
+            (folder / donation.FILE_NAME).unlink()
+        kept = keeper(folders, Clock())
+        kept.enter(sign({**GOOD, "mod": modules}))
+        for one in (kept, keeper(folders, Clock())):  # also after a restart
+            assert one.silence is None  # every good key turns the message off
+            assert [m for m in donation.MODULES if one.has(m)] == modules
+
+
+KEY_OF_A_THIEF = sign({**GOOD, "mod": ["radio", "router"]}, Ed25519PrivateKey.generate())
+
+
+def test_a_worse_key_never_takes_the_place_of_the_good_one(folders):
+    names = [None, *NEW]  # None: a key of before
+    keys = {n: sign(GOOD if n is None else {**GOOD, "id": f"T-{n}", "mod": NEW[n]}) for n in names}
+    better = {None: [], "nothing": ["radio", "router", "both", None], "radio": ["both", None], "router": ["both", None], "both": [None]}
+    for first_one, second in itertools.product(names, names):
+        for folder in folders:
+            (folder / donation.FILE_NAME).unlink(missing_ok=True)
+        kept = keeper(folders, Clock())
+        kept.enter(keys[first_one])
+        if second in better[first_one] or second == first_one:
+            kept.enter(keys[second])
+            assert kept.kept == keys[second]
+        elif (first_one, second) == (None, "both"):
+            kept.enter(keys[second])  # the same components: no error, but the key that opens everything stays
+            assert kept.kept == keys[None]
+        else:
+            with pytest.raises(donation.InvalidKey, match="less"):
+                kept.enter(keys[second])
+            assert kept.kept == keys[first_one]
+        for bad in ("", "DP2.a.b", KEY_OF_A_THIEF, sign({**GOOD, "inst": OTHER}), sign({**GOOD, "mod": 5})):
+            before = kept.kept
+            with pytest.raises(donation.InvalidKey):
+                kept.enter(bad)
+            assert kept.kept == before == clean_of(folders)
+    # The two files differ, because one could not be written: the one that opens more is taken.
+    for one, two in (folders, folders[::-1]):
+        for less, more in (("radio", "both"), ("nothing", "router"), ("both", None)):
+            write(one, CODE, keys[less])
+            write(two, CODE, keys[more])
+            assert keeper(folders, Clock()).kept == keys[more]
+
+
+def clean_of(folders):
+    found = {stored(f)["license"] for f in folders}
+    assert len(found) == 1
+    return found.pop()
+
+
+def mails_of(page):
+    return json.loads(re.search(r"mails=(\{.*\}),note=", page)[1])
+
+
+def test_choosing_the_components(folders):
+    """What is ticked, the total and the e-mail, for who has nothing, something or everything."""
+    def ticked(page):
+        return re.findall(r'<input type="checkbox" value="(\w+)"[^>]* checked', page)
+
+    def active(page):
+        return re.findall(r'value="(\w+)"[^>]*>(?:(?!</label>).)*<b>✓', page, re.S)
+
+    kept = keeper(folders, Clock())
+    for chosen, total in (((), 5), (("radio",), 10), (("router",), 10), (("radio", "router"), 15), (("evil", "<b>"), 5)):
+        page = pages.donation_page("it", INGRESS, kept, False, chosen)
+        right = [m for m in donation.MODULES if m in chosen]
+        assert ticked(page) == ["message", *right] and active(page) == []
+        assert f'<b id="total">{total} €</b>' in page and "<b>&lt;" not in page
+        line = "Componenti: " + (", ".join(right) or "messaggio")
+        assert mails_of(page)[",".join(right)]["plain"].count(line + f"\nTotale: {total} €\n") == 1
+        assert line in re.search(r'<textarea id="mail".*?</textarea>', page, re.S)[0]
+    assert set(mails_of(page)) == {"", "radio", "router", "radio,router"}
+    for lang in pages.TEXTS:  # read by a program: the same in every language
+        assert "\nComponenti: radio, router\n" in mails_of(pages.donation_page(lang, INGRESS, kept))["radio,router"]["plain"]
+
+    kept.enter(sign({**GOOD, "mod": ["radio"]}))
+    page = pages.donation_page("it", INGRESS, kept, False, ["radio"])  # it is already active
+    assert active(page) == ["message", "radio"] and '<b id="total">0 €</b>' in page
+    assert "Grazie!" in page and 'id="key"' in page and "mailto:" not in page.split("<script>")[0]
+    page = pages.donation_page("it", INGRESS, kept, False, ["router"])
+    # Only the new one is paid, but the new code must have them all.
+    assert '<b id="total">5 €</b>' in page and "Componenti: radio, router\nTotale: 5 €" in page
+    assert set(mails_of(page)) == {"", "router"} and "sostituisce quello di adesso" in page
+    kept.enter(sign({**GOOD, "mod": ["radio", "router"]}))
+    page = pages.donation_page("it", INGRESS, kept)
+    assert page.count("<b>Attivo</b>") == 3 and "<form" not in page and pages.KOFI not in page
+
+
+def test_nothing_of_before_is_promised():
+    repo = panel.Path(panel.__file__).parents[2]
+    texts = [json.dumps(pages.TEXTS, ensure_ascii=False), (repo / "README.md").read_text("utf-8"),
+             (repo / "sonoff_dongle_panel/DOCS.md").read_text("utf-8")]
+    for text in texts:
+        assert not re.search(r"lo scegli tu:|L'importo lo scegli tu|choose the amount|Betrag bestimmst du|Non puoi donare|cannot donate"
+                             r"|nicht spenden\?", text)
+        assert "ko-fi.com/edisonacdc" in text or text is texts[0]
+    log = (repo / "sonoff_dongle_panel/CHANGELOG.md").read_text("utf-8").split("## 1.5.3")[0]
+    for words in ("Analisi radio ora richiede una donazione di 5 €", "Radio analysis now needs a donation of €5",
+                  "Funkanalyse braucht jetzt eine Spende von 5 €", "Chi ha già un codice conserva tutto, per sempre",
+                  "Who already has a code keeps everything, forever", "Wer schon einen Code hat, behält alles, für immer"):
+        assert words in log
 
 
 def test_mail_says_nothing_about_the_house(folders):
@@ -345,7 +478,7 @@ def test_page_in_every_language(folders):
     kept = keeper(folders, clock)
     for lang, text in pages.TEXTS.items():
         page = pages.donation_page(lang, INGRESS, kept)
-        for key in ("step1", "step1_text", "step2", "activate", "cannot", "wait_offer"):
+        for key in ("step1", "step1_text", "pick", "amount", "step2", "activate", "wait_offer", "m_radio_text", "m_router_text"):
             assert html.escape(text[key]) in page
         assert f'href="{INGRESS}/"' in page  # back to the list, but not above a console
         assert f'href="{INGRESS}/"' not in pages.donation_page(lang, INGRESS, kept, True)
@@ -458,10 +591,13 @@ def test_from_the_browser(tmp_path, caplog):
             assert await post("/donation", "DP2.a.b") == (200, {"error": "invalid"})
             assert await post("/donation", sign({**GOOD, "inst": OTHER})) == (200, {"error": "other"})
             assert 'id="donate">' in (await house.get("/"))[1]
+            assert '<b id="total">10 €</b>' in (await house.get("/donation?add=router"))[1]
             assert await post("/donation", sign(GOOD)) == (200, {"error": ""})
             assert (await status())["wait"] is None
             assert 'id="donate" hidden' in (await house.get("/"))[1]
-            for path in ("/donation", "/donation?inside"):
+            # A component less is refused, and the parameter of the boxes arrives through nginx.
+            assert await post("/donation", sign({**GOOD, "mod": ["radio"]})) == (200, {"error": "less"})
+            for path in ("/donation", "/donation?inside", "/donation?add=router"):
                 assert "Grazie! Il messaggio della donazione" in (await house.get(path))[1]
             await echo(ws)
 

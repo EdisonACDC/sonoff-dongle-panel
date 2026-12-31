@@ -182,8 +182,8 @@ def quick(monkeypatch):
 
 
 @contextlib.asynccontextmanager
-async def running(instance, folder=None):
-    """The real app (without nginx) on a simulated instance."""
+async def running(instance, folder=None, donated=True):
+    """The real app (without nginx) on a simulated instance. donated: the code includes the analysis."""
     fake = web.Application()
     fake.router.add_get("/core/websocket", instance.home)
     fake.router.add_route("*", "/{path:.*}", instance.http)
@@ -195,6 +195,9 @@ async def running(instance, folder=None):
 
         class Keeper:
             key = None
+
+            def has(self, module):
+                return donated and module == "radio"
 
             def close(self):
                 pass
@@ -1763,12 +1766,46 @@ def test_box_in_the_list(lang):
         assert f">{html.escape(word)}</" in box
     said = json.loads(re.search(r"const ANALYSIS=(.*);", box)[1])
     assert (said["finished"], said["none"]) == BOX_WORDS[lang][3:]
-    assert said["last"] == {"finished": 0.0, "level": ""}
+    assert said["last"] == {"locked": False, "finished": 0.0, "level": ""}
     assert said["levels"] == {x: radio_page.TEXTS[lang][f"l_{x}"] for x in radio.LEVELS}
-    assert radio_page.ICON in box and "🔒" not in box  # free: no code
+    assert radio_page.ICON in box and 'data-part="locked" hidden' in box and 'data-part="open">' in box
     assert not re.search(r"innerHTML|fetch\(|setInterval", radio_page.BOX_SCRIPT)
     css = (APP / "ui/extra.css").read_text("utf-8")  # one look for both: no rule only for this box
     assert "#router,#analysis" in css and "#analysis" not in css.replace(":is(#router,#analysis)", "")
+
+
+def test_without_the_donation_only_the_colour(monkeypatch):
+    """The page, its data and its commands are refused by the server, not only hidden."""
+    monkeypatch.setattr(analysis, "clock", lambda: NOW)
+
+    async def scenario():
+        instance = Instance(topics=bridge(), logs=real_log(1, 2, 3), dongles=[service("SLZB-06", ("192.168.1.12",), "S1")])
+        async with running(instance, donated=False) as (app, session, url):
+            app.analysis.start()
+            await until(lambda: not app.analysis._step)
+            for method, path in (("GET", "/radio"), ("GET", "/radio/data"), ("POST", "/radio/start"), ("POST", "/radio/manual")):
+                async with session.request(method, url + path, headers=WRITE, json=None if method == "GET" else {}) as answer:
+                    text = await answer.text()
+                    assert answer.status == 403, path
+                    assert "Luce 3" not in text and "Zigbee2MQTT" not in text and "const TEXT" not in text
+                    if path == "/radio":
+                        assert "Donazione di 5 €" in text or "Donation of €5" in text
+                        assert f'href="{INGRESS}/donation?add=radio"' in text
+            assert instance.scans == 0 and app.analysis.last() == {"locked": True}
+            async with session.get(url + "/list", headers=ADMIN) as answer:
+                found = await answer.json()
+            assert found["analysis"] == {"locked": True}
+            one, = found["items"]
+            assert one["light"] == "red" and one["radio"] == f"{INGRESS}/donation?add=radio"
+            assert "Luce 3" not in json.dumps(found)
+            async with session.get(url + "/", headers={**ADMIN, "Accept-Language": "it"}) as answer:
+                home = await answer.text()
+            box = home[home.index('id="analysis"'):home.index('id="router"')]
+            assert '<div class="part" data-part="locked">' in box and '<div class="part" data-part="open" hidden>' in box
+            assert "🔒 <b>Donazione di 5 €</b>" in box and "Sblocca con una donazione" in box
+            assert f'href="{INGRESS}/donation?add=radio"' in box
+
+    asyncio.run(scenario())
 
 
 def test_box_shows_the_saved_result_and_starts_nothing(monkeypatch, tmp_path):
@@ -1798,8 +1835,8 @@ def test_box_shows_the_saved_result_and_starts_nothing(monkeypatch, tmp_path):
                     assert answer.status == 403 or "analysis" not in await answer.json()
             return last
 
-    assert asyncio.run(scenario(bad)) == {"finished": 0.0, "level": ""}  # opening the list is not an analysis
-    done = {"finished": radio.epoch(NOW), "level": "red"}
+    assert asyncio.run(scenario(bad)) == {"locked": False, "finished": 0.0, "level": ""}  # opening the list is not an analysis
+    done = {"locked": False, "finished": radio.epoch(NOW), "level": "red"}
     assert asyncio.run(scenario(bad, start=True)) == done
     # Restarted, and now all is well: until a new analysis it shows the saved one, with its date.
     monkeypatch.setattr(analysis, "clock", lambda: NOW + timedelta(days=3))

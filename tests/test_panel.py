@@ -147,8 +147,8 @@ def test_name_and_donation():
         # The README says once per language how the app was called before.
         assert text.count("Zigbee Dongle Panel") == (2 if path.name == "README.md" else 0), path
         assert "Antenne Zigbee" not in text
-        # No price, no trial, and no word that says it costs nothing.
-        gone = r"euro|gratis|gratuit|kostenlos|\bfree\b|ko-fi\.com/s/|\btrial|10 giorni|Testphase|speriment"
+        # No trial, and no word that says it costs nothing.
+        gone = r"gratis|gratuit|kostenlos|\bfree\b|ko-fi\.com/s/|\btrial|10 giorni|Testphase|speriment"
         # Only Remote Router Mirror is experimental, and it is said.
         rest = "\n".join(r for r in text.splitlines() if "modem" not in r.lower())
         assert not re.search(gone, rest, re.I), path

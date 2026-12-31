@@ -38,6 +38,17 @@
 .steps>li::before{content:counter(step);position:absolute;left:20px;top:18px;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-weight:700;color:var(--brand-ink);background:var(--brand)}
 .steps h2{font-size:18px}
 .steps #copied:empty{display:none}
+/* The components: what each needs, or that it is active. */
+.parts{display:grid;margin:0;padding:0;list-style:none}
+ul.parts{padding:4px 20px}
+.piece{display:grid;grid-template-columns:24px 1fr auto;gap:12px;align-items:center;min-height:52px;padding:10px 0;border-top:1px solid var(--line)}
+.piece:first-child{border-top:0}
+label.piece{cursor:pointer}label.piece:has(:disabled){cursor:default}
+.piece input{width:22px;height:22px;margin:0;accent-color:var(--brand)}
+.piece input:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.piece small{display:block;color:var(--soft)}
+.piece b{white-space:nowrap}
+.locked .icon svg{display:block;width:64px;height:64px}
 .steps form{display:grid;gap:12px;margin:0}
 .steps textarea{width:100%;padding:10px;font:14px/1.4 ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:10px;resize:vertical;overflow-wrap:anywhere}
 .steps textarea:focus-visible{outline:3px solid var(--a);outline-offset:2px}

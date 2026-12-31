@@ -10,7 +10,8 @@
 ## Italiano
 
 > **Donazione consigliata.** Se Remote Dongle Mirror ti è utile, ti consiglio di sostenere il
-> progetto con una donazione. L'importo lo scegli tu: <https://ko-fi.com/edisonacdc>
+> progetto con una [donazione di 5 €](#donazioni): <https://ko-fi.com/edisonacdc>. Spegne il messaggio che la ricorda. L'**Analisi radio** e
+> **Remote Router Mirror** si sbloccano con altri 5 € ciascuna. Le console funzionano sempre.
 
 Raccoglie in un'unica pagina di Home Assistant le tue antenne Zigbee di rete e apre
 la loro console web originale. Vedi i [modelli compatibili](#modelli-compatibili).
@@ -118,6 +119,9 @@ dell'app.
 
 ### Analisi radio
 
+> **Dalla versione 1.6.0 richiede una [donazione](#donazioni) di 5 €.** Chi aveva già un codice la conserva, per sempre. Il
+> colore della rete accanto a ogni antenna resta visibile senza donazione.
+
 **Analisi radio**, nel riquadro sotto le antenne, cerca cosa può disturbare la rete Zigbee. Non ferma Zigbee e
 non cambia niente. Alle antenne SMLIGHT chiede solo il nome del chip. Funziona con Zigbee2MQTT, con ZHA o con entrambi.
 
@@ -143,8 +147,8 @@ con SLZB-06, SLZB-MR3 e SONOFF Dongle-M. Con gli altri tipi di chip la pagina se
 
 **La pagina del tuo modem o router dentro Home Assistant, anche da remoto.**
 
-> **Serve una donazione, prima di installarla.** L'app scarica circa 200 MB e ne occupa circa 730, ma senza codice
-> si apre bloccata. Dona su <https://ko-fi.com/edisonacdc>, chiedi il codice con **Ho già donato** e poi installala.
+> **Serve una donazione di 5 €, prima di installarla.** L'app scarica circa 200 MB e ne occupa circa 730, ma senza codice
+> si apre bloccata. Dona, chiedi il codice e poi installala: vedi [Donazioni](#donazioni).
 
 <img src="sonoff_dongle_panel/app/images/router-it-pc.webp" width="560" alt="Esempio su computer, con un modem inventato"> <img src="sonoff_dongle_panel/app/images/router-it-phone.webp" width="208" alt="Esempio su telefono, con un modem inventato">
 
@@ -160,8 +164,8 @@ con SLZB-06, SLZB-MR3 e SONOFF Dongle-M. Con gli altri tipi di chip la pagina se
 
 **Come si installa.** Il riquadro è sotto le antenne, solo per gli amministratori:
 
-1. Senza codice mostra un lucchetto e **Sblocca con una donazione**. Lì trovi **Ho già donato**, con due passi. Lo
-   stesso codice spegne anche il messaggio delle donazioni. Chi ne ha già uno la trova subito sbloccata.
+1. Senza codice mostra un lucchetto e **Sblocca con una donazione**, che apre la pagina con questa app già scelta. **Come
+   funziona** la spiega prima. Chi aveva già un codice prima della 1.6.0 la trova sbloccata.
 2. Con il codice diventa **Installa Remote Router Mirror**: leggi l'avviso e conferma. L'app viene installata, avviata
    e aperta, e vedi l'avanzamento.
 3. Poi è **Apri il modem**. Dopo un riavvio di Home Assistant l'app è spenta: **Avvia e apri** la accende e la apre.
@@ -201,14 +205,16 @@ internet in casa, dopo riavvii e aggiornamenti e se togli Remote Dongle Mirror.
   Queste chiamate sono tutte in [supervisor.py](sonoff_dongle_panel/app/supervisor.py). Ogni altro
   indirizzo è bloccato, e un test lo controlla. La pagina non può passare indirizzi. Senza il
   permesso il resto dell'app funziona lo stesso.
-- **Analisi radio:** solo per gli amministratori. In `/data` l'app salva per 7 giorni solo ora, rete,
+- **Analisi radio:** solo per gli amministratori e con il codice della donazione. Senza, l'app rifiuta pagina e dati e
+  mostra solo il colore delle reti. In `/data` l'app salva per 7 giorni solo ora, rete,
   dispositivo e tipo di ogni errore. Salva anche il punto raggiunto nel registro, il chip delle antenne,
   quanto trasmette ogni dispositivo e l'ultima analisi: data, nomi, canali e segnale delle reti Wi-Fi vicine
   (senza MAC) e i canali scritti a mano. Questi dati finiscono anche nei backup di Home Assistant. Il resto rimane in memoria. Password e chiave di rete Zigbee vengono scartate appena lette. Reti,
   MAC e registri non escono da Home Assistant.
 - **`app_config`:** l'app può scrivere nella propria cartella di configurazione, solo per codice istanza,
   codice ricevuto e orari del messaggio. Non vede quelle delle altre app.
-- **Codice della donazione:** l'app lo dà solo a Remote Router Mirror, nella rete interna di Home Assistant, per sbloccarla.
+- **Codice della donazione:** l'app lo dà solo a Remote Router Mirror, nella rete interna di Home Assistant, per sbloccarla, e
+  solo se la comprende.
 - **Se l'installazione di Remote Router Mirror non riesce,** l'app chiede a `ghcr.io` se la sua immagine si può scaricare,
   per dirti il motivo. Non invia dati tuoi.
 - **Nessuna telemetria:** l'app non invia dati a chi l'ha creata.
@@ -227,32 +233,38 @@ internet in casa, dopo riavvii e aggiornamenti e se togli Remote Dongle Mirror.
   Assistant, compreso quello di Nabu Casa. Lo stesso vale per la console SMLIGHT, che
   usa `updates.smlight.tech`, `raw.githubusercontent.com` e `ipwho.is`.
 
-### Donazione consigliata
+### Donazioni
 
-Se Remote Dongle Mirror ti è utile, ti consiglio di sostenere il
-progetto con una donazione. L'importo lo scegli tu: <https://ko-fi.com/edisonacdc>
+Una donazione di 5 € per ogni componente, su <https://ko-fi.com/edisonacdc>:
 
-Tutte le funzioni di Remote Dongle Mirror sono disponibili con o senza donazione. La donazione sblocca in più l'app
-separata [Remote Router Mirror](#remote-router-mirror-facoltativa).
+| Componente | Donazione |
+|---|---|
+| Remote Dongle Mirror: spegne il messaggio della donazione | 5 € |
+| [Analisi radio](#analisi-radio) | altri 5 € |
+| [Remote Router Mirror](#remote-router-mirror-facoltativa) | altri 5 € |
+| Tutto | 15 € |
+
+Elenco delle antenne, console e colore delle reti funzionano sempre, anche senza donazione. **I codici ricevuti prima della
+versione 1.6.0 aprono tutto, per sempre:** non serve reinserirli.
 
 **Il messaggio.** Un'ora dopo il primo avvio compare un messaggio con questo invito, nell'elenco e
 sopra la console. Finché una pagina dell'app è aperta, torna ogni 2 minuti. **Più tardi** o il tasto
 Esc lo chiudono subito. Non ricarica e non interrompe la console, e aspetta se stai scrivendo o se
 sono in corso un aggiornamento firmware, un backup o un ripristino fatti dall'app.
 
-**Come si spegne.** Premi **Ho già donato**:
+**Come si fa.** Premi **Ho già donato** o **Sblocca con una donazione**:
 
-1. **Invia l'email** già pronta, con Gmail, un'altra app di posta o **Copia il testo**. Contiene
-   solo il codice istanza: nome ed email usata su Ko-fi li aggiungi tu. L'app non invia niente da
+1. **Scegli e dona:** spunta i componenti. La pagina mostra il totale e quelli già attivi. Su Ko-fi l'importo lo scrivi tu.
+2. **Invia l'email** già pronta, con Gmail, un'altra app di posta o **Copia il testo**. Contiene
+   solo codice istanza, componenti e totale: nome ed email usata su Ko-fi li aggiungi tu. L'app non invia niente da
    sola. Dopo il clic il messaggio resta spento per 3 giorni, una volta sola.
-2. **Incolla il codice ricevuto** e premi **Attiva**. Il messaggio non compare più.
+3. **Incolla il codice ricevuto** e premi **Attiva**.
 
-Non puoi donare? Scrivimi lo stesso: ti mando il codice.
-
+- Per aggiungere un componente più avanti ripeti i passi: il codice nuovo contiene anche quelli già attivi e
+  sostituisce il precedente. Un codice non valido, o con meno componenti, non toglie quello attivo.
 - Il codice ricevuto vale per un solo Home Assistant, riconosciuto da un codice istanza casuale come
   `0123-4567-89AS`, che non contiene dati della casa o della rete. Si controlla nell'app, senza
   inviare dati.
-- Le chiavi `DP2` inserite nelle versioni 0.5 e 0.6 restano valide: il messaggio è già spento.
 - Codice istanza e codice ricevuto sono salvati nei dati dell'app e nella sua cartella di
   configurazione, e finiscono nei backup di Home Assistant. Restano anche se reinstalli l'app, a meno
   che tu elimini quella cartella.
@@ -263,7 +275,8 @@ Non puoi donare? Scrivimi lo stesso: ti mando il codice.
 ## English
 
 > **Recommended donation.** If Remote Dongle Mirror is useful to you, I recommend supporting
-> the project with a donation. You choose the amount: <https://ko-fi.com/edisonacdc>
+> the project with a [donation of €5](#donations): <https://ko-fi.com/edisonacdc>. It turns off the message about it. The **Radio analysis** and
+> **Remote Router Mirror** unlock with €5 more each. The consoles always work.
 
 Brings your network Zigbee dongles together on one Home Assistant page and opens the
 their original web console. See the [compatible models](#compatible-models).
@@ -370,6 +383,9 @@ restarted.
 
 ### Radio analysis
 
+> **From version 1.6.0 it needs a [donation](#donations) of €5.** Who already had a code keeps it, forever. The colour of the
+> network next to each dongle stays visible without a donation.
+
 **Radio analysis**, in the box under the dongles, looks for what may disturb the Zigbee network. It does not stop
 Zigbee or change anything. It asks SMLIGHT dongles only for the name of their chip. It works with Zigbee2MQTT, with ZHA or with both.
 
@@ -396,8 +412,8 @@ untested.
 
 **Your modem or router's page inside Home Assistant, also remotely.**
 
-> **A donation is required, before installing it.** The app downloads about 200 MB and takes about 730, but without the
-> code it opens locked. Donate at <https://ko-fi.com/edisonacdc>, ask for the code with **I already donated**, then install it.
+> **A donation of €5 is required, before installing it.** The app downloads about 200 MB and takes about 730, but without the
+> code it opens locked. Donate, ask for the code, then install it: see [Donations](#donations).
 
 <img src="sonoff_dongle_panel/app/images/router-en-pc.webp" width="560" alt="Example on a computer, with an invented modem"> <img src="sonoff_dongle_panel/app/images/router-en-phone.webp" width="208" alt="Example on a phone, with an invented modem">
 
@@ -413,8 +429,8 @@ untested.
 
 **How to install it.** The box is under the dongles, only for administrators:
 
-1. Without the code it shows a lock and **Unlock with a donation**. There you find **I already donated**, with two steps.
-   The same code also turns off the message about donations. Who already has one finds it unlocked.
+1. Without the code it shows a lock and **Unlock with a donation**, which opens the page with this app already chosen. **How
+   it works** explains it first. Who already had a code before 1.6.0 finds it unlocked.
 2. With the code it becomes **Install Remote Router Mirror**: read the warning and confirm. The app is installed, started
    and opened, and you see the progress.
 3. Then it is **Open the modem**. After a restart of Home Assistant the app is off: **Start and open** does both.
@@ -454,14 +470,16 @@ internet at home, after restarts and updates, and if you remove Remote Dongle Mi
   These calls are all in [supervisor.py](sonoff_dongle_panel/app/supervisor.py). Every other address
   is blocked, and a test checks it. The page cannot pass addresses. Without the permission the
   rest of the app still works.
-- **Radio analysis:** administrators only. In `/data` the app saves for 7 days only the time, network, device
+- **Radio analysis:** administrators only, and with the donation code. Without it, the app refuses page and data and
+  only shows the colour of the networks. In `/data` the app saves for 7 days only the time, network, device
   and kind of each error. It also saves the point reached in the log, the chip of the dongles, how much each
   device transmits and the last analysis: date, names, channels and signal of the nearby Wi-Fi networks
   (without MAC addresses) and the channels entered by hand. This data is also in Home Assistant's backups. The rest stays in memory. Passwords and the Zigbee network key are dropped as soon as they are read. Networks, MAC
   addresses and logs never leave Home Assistant.
 - **`app_config`:** the app can write to its own configuration folder, only for the instance code, the
   code you received and the times of the message. It cannot see those of other apps.
-- **Donation code:** the app gives it only to Remote Router Mirror, on Home Assistant's internal network, to unlock it.
+- **Donation code:** the app gives it only to Remote Router Mirror, on Home Assistant's internal network, to unlock it,
+  and only if it includes it.
 - **If installing Remote Router Mirror does not work,** the app asks `ghcr.io` whether its image can be downloaded, to tell
   you why. It sends none of your data.
 - **No telemetry:** the app sends no data to its author.
@@ -480,38 +498,66 @@ internet at home, after restarts and updates, and if you remove Remote Dongle Mi
   Assistant, including a Nabu Casa one. The same applies to the SMLIGHT console, which
   uses `updates.smlight.tech`, `raw.githubusercontent.com` and `ipwho.is`.
 
-### Recommended donation
+### Donations
 
-If Remote Dongle Mirror is useful to you, I recommend supporting
-the project with a donation. You choose the amount: <https://ko-fi.com/edisonacdc>
+A donation of €5 for each component, at <https://ko-fi.com/edisonacdc>:
 
-All the features of Remote Dongle Mirror are available with or without a donation. The donation also unlocks the
-separate app [Remote Router Mirror](#remote-router-mirror-optional).
+| Component | Donation |
+|---|---|
+| Remote Dongle Mirror: turns off the message about donations | €5 |
+| [Radio analysis](#radio-analysis) | €5 more |
+| [Remote Router Mirror](#remote-router-mirror-optional) | €5 more |
+| Everything | €15 |
+
+The list of the dongles, the consoles and the colour of the networks always work, also without a donation. **The codes
+received before version 1.6.0 open everything, forever:** you do not need to enter them again.
 
 **The message.** One hour after the first start a message with this invitation appears, in the list
 and above the console. While a page of the app is open, it comes back every 2 minutes. **Later** or
 the Esc key close it at once. It does not reload or interrupt the console, and it waits if you are
 typing or if a firmware update, a backup or a restore made through the app is running.
 
-**How to turn it off.** Press **I already donated**:
+**How to do it.** Press **I already donated** or **Unlock with a donation**:
 
-1. **Send the e-mail** that is already prepared, with Gmail, another mail app or **Copy the text**. It
-   only contains the instance code: you add your name and the e-mail used on Ko-fi. The app sends
+1. **Choose and donate:** tick the components. The page shows the total and those already active. On Ko-fi you write the amount.
+2. **Send the e-mail** that is already prepared, with Gmail, another mail app or **Copy the text**. It
+   only contains instance code, components and total: you add your name and the e-mail used on Ko-fi. The app sends
    nothing by itself. After the click the message stays off for 3 days, only once.
-2. **Paste the code you received** and press **Activate**. The message no longer appears.
+3. **Paste the code you received** and press **Activate**.
 
-You cannot donate? Write to me anyway: I will send you the code.
-
+- To add a component later, repeat the steps: the new code also contains those already active and replaces the previous
+  one. An invalid code, or one with fewer components, does not remove the active one.
 - The code you receive is valid for one Home Assistant only, recognised by a random instance code such
   as `0123-4567-89AS`, which contains no data about your home or network. It is checked inside the
   app, without sending data.
-- `DP2` keys entered in versions 0.5 and 0.6 are still valid: the message is already off.
 - The instance code and the code you received are stored in the app's data and in its configuration
   folder, and are included in Home Assistant backups. They also stay if you reinstall the app, unless
   you delete that folder.
 - If you press **Gmail**, address, subject and text are passed to Google as soon as it opens.
 
+## Deutsch: Spenden
+
+Eine Spende von 5 € für jede Komponente, auf <https://ko-fi.com/edisonacdc>:
+
+| Komponente | Spende |
+|---|---|
+| Remote Dongle Mirror: schaltet den Spendenhinweis aus | 5 € |
+| Funkanalyse | weitere 5 € |
+| Remote Router Mirror | weitere 5 € |
+| Alles | 15 € |
+
+Die Liste der Dongles, die Konsolen und die Farbe der Netze funktionieren immer, auch ohne Spende. **Codes aus der Zeit vor
+Version 1.6.0 schalten alles frei, für immer:** Du musst sie nicht neu eingeben.
+
+Drücke **Ich habe schon gespendet** oder **Mit einer Spende freischalten**, wähle die Komponenten, spende die angezeigte
+Summe, sende die vorbereitete E-Mail und füge den erhaltenen Code ein. Ein neuer Code enthält auch die schon aktiven
+Komponenten. Ein ungültiger Code oder einer mit weniger Komponenten entfernt den aktiven nicht. Die E-Mail enthält nur
+Instanzcode, Komponenten und Summe: Namen und E-Mail-Adresse ergänzt du selbst, und die App sendet nichts von selbst.
+
 ## Deutsch: Funkanalyse und Berechtigungen
+
+> **Ab Version 1.6.0 braucht die Funkanalyse eine Spende von 5 €.** Wer schon einen Code hatte, behält sie für immer. Die
+> Farbe des Netzes neben jedem Dongle bleibt ohne Spende sichtbar.
 
 Die **Funkanalyse** sucht, was das Zigbee-Netz stören kann. Sie hält Zigbee nicht an und
 ändert nichts. SMLIGHT-Dongles fragt sie nur nach dem Namen ihres Chips (`/ha_info`).
@@ -534,7 +580,7 @@ andere Apps zu verwalten, aber diese App **liest nur**, nach einer festen Liste,
 | `/addons/faa5c6cb_remote_router_mirror/start` | Sie starten |
 
 Diese drei gelten nur für Remote Router Mirror: Name und Adresse stehen im Code und keine Seite kann sie ändern. Der
-Spendencode wird im internen Netz von Home Assistant nur dieser App gegeben.
+Spendencode wird im internen Netz von Home Assistant nur dieser App gegeben, und nur, wenn er sie enthält.
 Klappt die Installation nicht, fragt die App bei `ghcr.io` nach, ob sich das Image laden lässt, um dir den Grund zu nennen.
 Deine Daten sendet sie nicht.
 
@@ -555,9 +601,8 @@ Berechtigung funktioniert der Rest der App weiterhin.
 
 **Die Seite deines Modems oder Routers in Home Assistant, auch aus der Ferne.**
 
-> **Eine Spende ist nötig, vor der Installation.** Die App lädt etwa 200 MB und belegt etwa 730, öffnet sich ohne Code
-> aber gesperrt. Spende auf <https://ko-fi.com/edisonacdc>, fordere den Code mit **Ich habe schon gespendet** an und
-> installiere sie dann.
+> **Eine Spende von 5 € ist nötig, vor der Installation.** Die App lädt etwa 200 MB und belegt etwa 730, öffnet sich ohne Code
+> aber gesperrt. Spende, fordere den Code an und installiere sie dann: siehe [Spenden](#deutsch-spenden).
 
 <img src="sonoff_dongle_panel/app/images/router-de-pc.webp" width="560" alt="Beispiel am Computer, mit einem erfundenen Modem"> <img src="sonoff_dongle_panel/app/images/router-de-phone.webp" width="208" alt="Beispiel auf dem Handy, mit einem erfundenen Modem">
 
@@ -574,8 +619,8 @@ Berechtigung funktioniert der Rest der App weiterhin.
 
 **So wird sie installiert.** Das Feld ist unter den Dongles, nur für Administratoren:
 
-1. Ohne Code zeigt sie ein Schloss und **Mit einer Spende freischalten**. Dort findest du **Ich habe schon gespendet**,
-   mit zwei Schritten. Derselbe Code schaltet auch die Spendennachricht ab. Wer schon einen hat, findet sie freigeschaltet.
+1. Ohne Code zeigt sie ein Schloss und **Mit einer Spende freischalten**: Das öffnet die Seite mit dieser App schon
+   ausgewählt. **So funktioniert es** erklärt sie vorher. Wer schon vor 1.6.0 einen Code hatte, findet sie freigeschaltet.
 2. Mit dem Code heißt sie **Remote Router Mirror installieren**: Lies die Warnung und bestätige. Die App wird installiert,
    gestartet und geöffnet, und du siehst den Fortschritt.
 3. Danach heißt sie **Modem öffnen**. Nach einem Neustart von Home Assistant ist die App aus: **Starten und öffnen** macht beides.

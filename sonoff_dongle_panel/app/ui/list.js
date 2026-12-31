@@ -76,6 +76,7 @@
     if (analysis) window.panelAnalysis?.(analysis);
     if (router) working = Boolean(window.panelRouter?.(router));
     document.getElementById("donate").hidden = donated;
+    document.querySelectorAll("[data-first]").forEach(node => { node.hidden = donated; });
     document.getElementById("donated").hidden = !donated;
     const cards = new Map([...list.children].map(card => [card.dataset.id, card]));
     items.forEach((item, position) => {

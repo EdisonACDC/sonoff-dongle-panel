@@ -63,8 +63,13 @@ class Reading:
 
 class Analysis:
     def __init__(self, reader: supervisor.Reader, registry: Registry, read_chips,
-                 folder: Path | None = None) -> None:
-        """read_chips(dongle) returns the radios of an SMLIGHT dongle: smlight.Mirror.chips."""
+                 folder: Path | None = None, unlocked=lambda: True, donated=lambda: True) -> None:
+        """read_chips(dongle) returns the radios of an SMLIGHT dongle: smlight.Mirror.chips.
+
+        unlocked(): whether the donation code includes the analysis. Without it only the colours are given.
+        donated(): whether there is a code, also without the analysis.
+        """
+        self._unlocked, self._donated = unlocked, donated
         self._reader, self._registry, self._read_chips = reader, registry, read_chips
         self._store = history.Store(folder)
         self._chips = self._store.chips  # dongle id -> chip and firmware of its radios
@@ -107,7 +112,8 @@ class Analysis:
         return "system-admin" in groups.split(",")
 
     def _admins_only(self, request: web.Request, writes: bool = False) -> None:
-        if not self.is_admin(request):
+        """Page, data and commands: only administrators, and only with the donation code."""
+        if not self.is_admin(request) or not self._unlocked():
             raise web.HTTPForbidden
         site = request.headers.get("Sec-Fetch-Site", "same-origin")
         if writes and (request.headers.get("X-Panel-Radio") != "1" or site != "same-origin"):
@@ -122,6 +128,8 @@ class Analysis:
         }
         if not self.is_admin(request):
             page, status = pages.message_page(lang, "forbidden"), 403
+        elif not self._unlocked():
+            page, status = radio_page.locked(lang, request.headers["X-Ingress-Path"], self._donated()), 403
         else:
             self.refresh()
             page = radio_page.page(lang, request.headers["X-Ingress-Path"])
@@ -657,7 +665,9 @@ class Analysis:
 
     def last(self) -> dict:
         """The last complete analysis, as saved: for the list, that starts nothing."""
-        return {"finished": self._finished, "level": self._level}
+        if not self._unlocked():
+            return {"locked": True}
+        return {"locked": False, "finished": self._finished, "level": self._level}
 
     def lights(self) -> dict[str, str]:
         """The colour of each dongle in the list: the worst of its networks."""

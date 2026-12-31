@@ -1,6 +1,7 @@
 """The app's own pages, in Italian, English and German."""
 
 import html
+import itertools
 import json
 from pathlib import Path
 from urllib.parse import quote
@@ -52,9 +53,28 @@ TEXTS = {
         "unofficial": "Progetto non ufficiale, non affiliato a SONOFF o SMLIGHT.",
         "donate": "Donazione consigliata",
         "donate_text": "Se Remote Dongle Mirror ti è utile, ti consiglio di sostenere il progetto"
-        " con una donazione. L'importo lo scegli tu.",
+        " con una donazione di 5 €, che spegne questo messaggio.",
+        "price": "{n} €",
+        "gift": "Donazione di {price}",
+        "first": "La prima volta si aggiungono {price} per Remote Dongle Mirror.",
+        "unlock": "Sblocca con una donazione",
+        "pick": "Scegli e dona",
+        "pick_text": "Una donazione di {price} per ogni componente. Le console funzionano sempre.",
+        "m_message": "Messaggio della donazione spento",
+        "m_message_text": "Compreso in ogni codice.",
+        "m_radio": "Analisi radio",
+        "m_radio_text": "Cerca cosa può disturbare la rete Zigbee.",
+        "m_router": "Remote Router Mirror",
+        "m_router_text": "La pagina del modem in Home Assistant. Provata dal vero solo su FRITZ!Box 7590 AX.",
+        "active": "Attivo",
+        "total": "Totale",
+        "amount": "Su Ko-fi l'importo lo scrivi tu: indica il totale qui sopra.",
+        "choose_one": "Scegli almeno un componente.",
+        "replaces": "Il nuovo codice contiene anche i componenti già attivi e sostituisce quello di adesso.",
+        "key_less": "Questo codice comprende meno componenti di quello già attivo. Ho tenuto quello attivo.",
         "donate_button": "Fai una donazione",
         "donated": "Ho già donato",
+        "gift_page": "Donazione e codice",
         "later": "Più tardi",
         "close": "Chiudi",
         "step1": "Invia l'email",
@@ -68,7 +88,7 @@ TEXTS = {
         "mail_to": "A",
         "mail_subject_label": "Oggetto",
         "mail_subject": "Remote Dongle Mirror: donazione {code}",
-        "mail_body": "Codice istanza: {code}\nIl mio nome: \nEmail usata su Ko-fi: ",
+        "mail_body": "Codice istanza: {code}\n{parts}\nTotale: {total}\nIl mio nome: \nEmail usata su Ko-fi: ",
         "wait_offer": "Dopo il clic il messaggio della donazione resta spento per 3 giorni, una volta sola, mentre aspetti il codice.",
         "waiting": "Il messaggio della donazione è spento per 3 giorni, mentre aspetti il codice.",
         "step2": "Incolla il codice ricevuto",
@@ -76,12 +96,11 @@ TEXTS = {
         "activate": "Attiva",
         "key_offline": "Il codice si controlla nell'app, senza inviare dati.",
         "key_invalid": "Codice non valido. Copialo tutto, da DP2 fino alla fine.",
-        "key_other": "Questo codice è per un altro Home Assistant. Chiedi il tuo con il passo 1.",
+        "key_other": "Questo codice è per un altro Home Assistant. Chiedi il tuo con il passo 2.",
         "key_revoked": "Questo codice è stato annullato. Se pensi sia un errore, scrivimi.",
         "key_unavailable": "Questa versione non può verificare i codici. Aggiorna l'app.",
         "thanks": "Grazie! Il messaggio della donazione è spento.",
         "instance": "Codice istanza: {code}",
-        "cannot": "Non puoi donare? Scrivimi lo stesso: ti mando il codice.",
         "unsaved": "L'app non riesce a salvare i suoi dati, quindi il messaggio della donazione non compare. Prova a riavviarla.",
         "searching": "Sto cercando le antenne",
         "offline": "L'antenna non risponde",
@@ -165,9 +184,28 @@ TEXTS = {
         "unofficial": "Unofficial project, not affiliated with SONOFF or SMLIGHT.",
         "donate": "Recommended donation",
         "donate_text": "If Remote Dongle Mirror is useful to you, I recommend supporting the project"
-        " with a donation. You choose the amount.",
+        " with a donation of €5, which turns this message off.",
+        "price": "€{n}",
+        "gift": "Donation of {price}",
+        "first": "The first time, {price} is added for Remote Dongle Mirror.",
+        "unlock": "Unlock with a donation",
+        "pick": "Choose and donate",
+        "pick_text": "A donation of {price} for each component. The consoles always work.",
+        "m_message": "Donation message turned off",
+        "m_message_text": "Included in every code.",
+        "m_radio": "Radio analysis",
+        "m_radio_text": "Looks for what may disturb the Zigbee network.",
+        "m_router": "Remote Router Mirror",
+        "m_router_text": "The modem's page in Home Assistant. Tried on real hardware only with FRITZ!Box 7590 AX.",
+        "active": "Active",
+        "total": "Total",
+        "amount": "On Ko-fi you write the amount yourself: enter the total above.",
+        "choose_one": "Choose at least one component.",
+        "replaces": "The new code also contains the components already active and replaces the current one.",
+        "key_less": "This code includes fewer components than the active one. I kept the active one.",
         "donate_button": "Make a donation",
         "donated": "I already donated",
+        "gift_page": "Donation and code",
         "later": "Later",
         "close": "Close",
         "step1": "Send the e-mail",
@@ -181,7 +219,7 @@ TEXTS = {
         "mail_to": "To",
         "mail_subject_label": "Subject",
         "mail_subject": "Remote Dongle Mirror: donation {code}",
-        "mail_body": "Instance code: {code}\nMy name: \nE-mail used on Ko-fi: ",
+        "mail_body": "Instance code: {code}\n{parts}\nTotal: {total}\nMy name: \nE-mail used on Ko-fi: ",
         "wait_offer": "After the click the donation message stays off for 3 days, only once, while you wait for the code.",
         "waiting": "The donation message is off for 3 days, while you wait for the code.",
         "step2": "Paste the code you received",
@@ -189,12 +227,11 @@ TEXTS = {
         "activate": "Activate",
         "key_offline": "The code is checked inside the app, without sending data.",
         "key_invalid": "The code is not valid. Copy all of it, from DP2 to the end.",
-        "key_other": "This code is for another Home Assistant. Ask for yours with step 1.",
+        "key_other": "This code is for another Home Assistant. Ask for yours with step 2.",
         "key_revoked": "This code has been revoked. If you think it is a mistake, write to me.",
         "key_unavailable": "This version cannot check codes. Update the app.",
         "thanks": "Thank you! The donation message is off.",
         "instance": "Instance code: {code}",
-        "cannot": "You cannot donate? Write to me anyway: I will send you the code.",
         "unsaved": "The app cannot save its data, so the donation message does not appear. Try restarting it.",
         "searching": "Looking for dongles",
         "offline": "The dongle is not responding",
@@ -278,9 +315,28 @@ TEXTS = {
         "unofficial": "Inoffizielles Projekt, nicht mit SONOFF oder SMLIGHT verbunden.",
         "donate": "Empfohlene Spende",
         "donate_text": "Wenn Remote Dongle Mirror dir nützt, empfehle ich dir, das Projekt mit einer"
-        " Spende zu unterstützen. Den Betrag bestimmst du.",
+        " Spende von 5 € zu unterstützen. Sie schaltet diesen Hinweis aus.",
+        "price": "{n} €",
+        "gift": "Spende von {price}",
+        "first": "Beim ersten Mal kommen {price} für Remote Dongle Mirror dazu.",
+        "unlock": "Mit einer Spende freischalten",
+        "pick": "Auswählen und spenden",
+        "pick_text": "Eine Spende von {price} für jede Komponente. Die Konsolen funktionieren immer.",
+        "m_message": "Spendenhinweis ausgeschaltet",
+        "m_message_text": "In jedem Code enthalten.",
+        "m_radio": "Funkanalyse",
+        "m_radio_text": "Sucht, was das Zigbee-Netz stören kann.",
+        "m_router": "Remote Router Mirror",
+        "m_router_text": "Die Seite des Modems in Home Assistant. Wirklich getestet nur mit der FRITZ!Box 7590 AX.",
+        "active": "Aktiv",
+        "total": "Summe",
+        "amount": "Bei Ko-fi gibst du den Betrag selbst ein: Nimm die Summe von oben.",
+        "choose_one": "Wähle mindestens eine Komponente.",
+        "replaces": "Der neue Code enthält auch die schon aktiven Komponenten und ersetzt den jetzigen.",
+        "key_less": "Dieser Code enthält weniger Komponenten als der aktive. Ich habe den aktiven behalten.",
         "donate_button": "Jetzt spenden",
         "donated": "Ich habe schon gespendet",
+        "gift_page": "Spende und Code",
         "later": "Später",
         "close": "Schließen",
         "step1": "E-Mail senden",
@@ -294,7 +350,7 @@ TEXTS = {
         "mail_to": "An",
         "mail_subject_label": "Betreff",
         "mail_subject": "Remote Dongle Mirror: Spende {code}",
-        "mail_body": "Instanzcode: {code}\nMein Name: \nE-Mail bei Ko-fi: ",
+        "mail_body": "Instanzcode: {code}\n{parts}\nSumme: {total}\nMein Name: \nE-Mail bei Ko-fi: ",
         "wait_offer": "Nach dem Klick bleibt der Spendenhinweis einmalig 3 Tage aus, während du auf den Code wartest.",
         "waiting": "Der Spendenhinweis ist 3 Tage aus, während du auf den Code wartest.",
         "step2": "Erhaltenen Code einfügen",
@@ -302,12 +358,11 @@ TEXTS = {
         "activate": "Aktivieren",
         "key_offline": "Der Code wird in der App geprüft, ohne Daten zu senden.",
         "key_invalid": "Der Code ist ungültig. Kopiere ihn ganz, von DP2 bis zum Ende.",
-        "key_other": "Dieser Code gehört zu einem anderen Home Assistant. Fordere deinen mit Schritt 1 an.",
+        "key_other": "Dieser Code gehört zu einem anderen Home Assistant. Fordere deinen mit Schritt 2 an.",
         "key_revoked": "Dieser Code wurde widerrufen. Falls das ein Irrtum ist, schreib mir.",
         "key_unavailable": "Diese Version kann keine Codes prüfen. Aktualisiere die App.",
         "thanks": "Danke! Der Spendenhinweis ist aus.",
         "instance": "Instanzcode: {code}",
-        "cannot": "Du kannst nicht spenden? Schreib mir trotzdem: Ich schicke dir den Code.",
         "unsaved": "Die App kann ihre Daten nicht speichern, deshalb erscheint der Spendenhinweis nicht. Starte sie neu.",
         "searching": "Dongles werden gesucht",
         "offline": "Der Dongle antwortet nicht",
@@ -466,8 +521,12 @@ def list_items(
     dongles: list[tuple[Dongle, bool | None]],
     photos: dict[str, str],
     lights: dict[str, str] | None = None,
+    analysis: bool = True,
 ) -> list[dict]:
-    """Data for list.js: (dongle, reachable or not checked yet) and colour of its network."""
+    """Data for list.js: (dongle, reachable or not checked yet) and colour of its network.
+
+    analysis: whether the colour leads to the radio analysis, or to how to unlock it.
+    """
     states = {True: "online", False: "off", None: "wait"}
     items = []
     for dongle, online in dongles:
@@ -482,7 +541,7 @@ def list_items(
                 "ip": dongle.ip,
                 "state": states[online],
                 "light": (lights or {}).get(dongle.id, ""),
-                "radio": f"{ingress_path}/radio",
+                "radio": f"{ingress_path}/radio" if analysis else unlock_url(ingress_path, "radio"),
                 "photo": f"{ingress_path}/images/{photo}" if photo else "",
                 "open": f"{ingress_path}/d/{dongle.id}/",
                 "manage": dongle.brand.manage,
@@ -512,14 +571,33 @@ def popup(lang: str, ingress_path: str) -> str:
 {POPUP_SCRIPT}</script>"""
 
 
-def donation_mail(lang: str, code: str) -> tuple[str, str, str]:
+def euros(lang: str, amount: int) -> str:
+    return TEXTS[lang]["price"].replace("{n}", str(amount))
+
+
+def unlock_url(ingress_path: str, module: str) -> str:
+    """The donation page with this component already chosen."""
+    return f"{ingress_path}/donation?add={module}"
+
+
+def locked_part(lang: str, ingress_path: str, module: str, donated: bool) -> tuple[str, str]:
+    """What a box says without the donation, and its button. donated: the message is already off."""
+    text = {key: html.escape(value.replace("{price}", euros(lang, donation.EUROS)))
+            for key, value in TEXTS[lang].items() if key in ("gift", "first", "unlock")}
+    return (f'<p>🔒 <b>{text["gift"]}</b><span data-first{" hidden" if donated else ""}>. {text["first"]}</span></p>',
+            f'<a class="btn" href="{html.escape(unlock_url(ingress_path, module))}">{text["unlock"]}</a>')
+
+
+def donation_mail(lang: str, code: str, modules=(), total: int = donation.EUROS) -> tuple[str, str, str]:
     """The e-mail that asks for the key: as a link, for Gmail in the browser, and as text.
 
-    The instance code is the only data in it. The user sends it: the app never does.
+    In it: the instance code, all the components the new key must have and what is donated now. The line of
+    the components is the same in every language, because a program reads it. The user sends it: the app never does.
     """
     text = TEXTS[lang]
     subject = text["mail_subject"].replace("{code}", code)
-    body = text["mail_body"].replace("{code}", code)
+    parts = "Componenti: " + (", ".join(m for m in donation.MODULES if m in modules) or "messaggio")
+    body = text["mail_body"].replace("{code}", code).replace("{parts}", parts).replace("{total}", euros(lang, total))
     # RFC 6068: spaces as %20, new lines as %0D%0A. Gmail reads them the same way.
     address = quote(EMAIL, safe="@")
     subject_part = quote(subject, safe="")
@@ -533,7 +611,18 @@ def donation_mail(lang: str, code: str) -> tuple[str, str, str]:
     return link, gmail, plain
 
 
-DONATION_SCRIPT = """<script>const url=%s,errors=%s,copyTexts=%s,note=document.getElementById("error");
+DONATION_SCRIPT = """<script>const url=%s,errors=%s,copyTexts=%s,mails=%s,note=document.getElementById("error");
+// The e-mail and the total of what is ticked: all the possible ones are already in the page.
+function pick(){const chosen=[...document.querySelectorAll("[data-module]:checked")].map(b=>b.value).join(",");
+const mail=mails[chosen];if(!mail)return;document.getElementById("total").textContent=mail.total;
+for(const [id,address] of [["kofi",mail.kofi],["gmail",mail.gmail],["write",mail.link]]){
+const button=document.getElementById(id);if(address){button.href=address;button.removeAttribute("aria-disabled")}
+else{button.removeAttribute("href");button.setAttribute("aria-disabled","true")}}
+document.getElementById("mail").value=mail.plain;document.getElementById("copy").disabled=!mail.link;
+document.getElementById("none").hidden=Boolean(mail.link);
+document.getElementById("mail").hidden=true;document.getElementById("copied").textContent=""}
+document.getElementById("parts")?.addEventListener("change",pick);
+if(document.getElementById("parts"))pick();
 let busy=false;const send=(path,body)=>fetch(url+path,{method:"POST",cache:"no-store",body,keepalive:true,
 headers:{"X-Panel-Donation":"1","Content-Type":"text/plain;charset=utf-8"}});
 function say(error){note.textContent=errors[error]||errors.no_answer;note.hidden=false}
@@ -557,40 +646,76 @@ said.textContent=copyTexts[done?0:1]})</script>"""
 
 
 def donation_page(
-    lang: str, ingress_path: str, keeper: donation.Keeper, inside: bool = False
+    lang: str, ingress_path: str, keeper: donation.Keeper, inside: bool = False, chosen=()
 ) -> str:
-    """How to turn the message off, in two steps. Nothing else depends on it."""
-    text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
+    """The components, what they need and what is already active; then the e-mail and the key.
+
+    chosen: the components asked by the box with a lock.
+    """
+    price = euros(lang, donation.EUROS)
+    text = {key: html.escape(value.replace("{price}", price)) for key, value in TEXTS[lang].items()}
     outside = 'target="_blank" rel="noopener noreferrer"'
+    hidden = {True: "", False: " hidden"}
+    missing = [m for m in donation.MODULES if not keeper.has(m)]
+    body, mails = "", {}
     if keeper.key:
         body = (
             f'<p class="card thanks">{text["thanks"]}</p>'
             f'<p class="note">{text["instance"].replace("{code}", html.escape(keeper.code))}</p>'
         )
-        if not inside:
-            body += (f'<div class="act"><a class="btn" href="{html.escape(ingress_path)}/">'
-                     "Remote Router Mirror</a></div>")
+    if keeper.key and not missing:
+        body += '<ul class="card parts">' + "".join(
+            f'<li class="piece"><span aria-hidden="true">✓</span><span>{text["m_" + m]}</span><b>{text["active"]}</b></li>'
+            for m in ("message", *donation.MODULES)) + "</ul>"
     elif not keeper.reliable:
         # The code could change: a key asked for now could stop working.
-        body = f'<p class="warn">{text["unsaved"]}</p>'
+        body += f'<p class="warn">{text["unsaved"]}</p>'
     else:
-        link, gmail, plain = donation_mail(lang, keeper.code)
-        hidden = {True: "", False: " hidden"}
+        has = [m for m in donation.MODULES if m not in missing]
+        for count in range(len(missing) + 1):
+            for some in itertools.combinations(missing, count):
+                total = donation.EUROS * (len(some) + (not keeper.key))
+                link, gmail, plain = donation_mail(lang, keeper.code, (*has, *some), total)
+                mails[",".join(some)] = {"total": euros(lang, total), "plain": plain,
+                                         **({"link": link, "gmail": gmail, "kofi": KOFI} if total else {})}
+        now = mails[",".join(m for m in missing if m in chosen)]
+
+        def piece(module: str) -> str:
+            active = keeper.key is not None if module == "message" else module not in missing
+            state = " checked" * (active or module == "message" or module in chosen)
+            state += " disabled" if active or module == "message" else " data-module"
+            return (
+                f'<label class="piece"><input type="checkbox" value="{module}" autocomplete="off"{state}>'
+                f'<span>{text["m_" + module]}<small>{text[f"m_{module}_text"]}</small></span>'
+                f'<b>{"✓ " + text["active"] if active else html.escape(price)}</b></label>'
+            )
+
+        def link_to(address: str) -> str:
+            return f'href="{html.escape(now[address])}"' if address in now else 'aria-disabled="true"'
+
+        off = " disabled" if "link" not in now else ""
         error = text["key_" + keeper.problem] if keeper.problem else ""
-        body = (
-            f'<ol class="steps"><li class="card"><h2>{text["step1"]}</h2>'
+        body += (
+            f'<ol class="steps"><li class="card"><h2>{text["pick"]}</h2><p>{text["pick_text"]}</p>'
+            f'<div class="parts" id="parts">{"".join(map(piece, ("message", *donation.MODULES)))}</div>'
+            f'<p role="status">{text["total"]}: <b id="total">{html.escape(now["total"])}</b></p>'
+            f'<p id="none" class="note"{hidden[bool(off)]}>{text["choose_one"]}</p>'
+            f'<div class="act"><a class="btn" id="kofi" {link_to("kofi")} {outside}>{text["donate_button"]}</a></div>'
+            f'<p class="note">{text["amount"]}</p>'
+            + (f'<p class="note">{text["replaces"]}</p>' if keeper.key else "") +
+            f'</li><li class="card"><h2>{text["step1"]}</h2>'
             f'<p>{text["step1_text"]}</p>'
             # New windows: the phone apps hand them over to the system, also from Ingress.
-            f'<div class="act"><a class="btn" id="gmail" href="{html.escape(gmail)}" {outside}>'
+            f'<div class="act"><a class="btn" id="gmail" {link_to("gmail")} {outside}>'
             f'{text["mail_gmail"]}</a>'
-            f'<a class="btn alt" id="write" href="{html.escape(link)}" {outside}>'
+            f'<a class="btn alt" id="write" {link_to("link")} {outside}>'
             f'{text["mail_open"]}</a>'
-            f'<button class="btn alt" type="button" id="copy">{text["mail_copy"]}</button></div>'
-            f'<textarea id="mail" rows="7" readonly hidden aria-label="{text["mail_copy"]}">'
-            f'{html.escape(plain)}</textarea><p id="copied" class="note" role="status"></p>'
+            f'<button class="btn alt" type="button" id="copy"{off}>{text["mail_copy"]}</button></div>'
+            f'<textarea id="mail" rows="9" readonly hidden aria-label="{text["mail_copy"]}">'
+            f'{html.escape(now["plain"])}</textarea><p id="copied" class="note" role="status"></p>'
             f'<p class="note">{text["mail_help"]}</p>'
             f'<p id="offer" class="note"{hidden[keeper.can_wait]}>{text["wait_offer"]}</p>'
-            f'<p id="waiting" role="status"{hidden[keeper.waiting]}>{text["waiting"]}</p></li>'
+            f'<p id="waiting" role="status"{hidden[keeper.waiting and not keeper.key]}>{text["waiting"]}</p></li>'
             f'<li class="card"><h2>{text["step2"]}</h2>'
             f'<form id="form"><label for="key">{text["key_label"]}</label>'
             '<textarea id="key" rows="4" maxlength="4096" required spellcheck="false"'
@@ -599,23 +724,22 @@ def donation_page(
             f'<p id="error" class="warn" role="alert"{hidden[bool(error)]}>{error}</p>'
             f'<button class="btn" type="submit">{text["activate"]}</button>'
             f'<p class="note">{text["key_offline"]}</p></form></li></ol>'
-            f'<p>{text["cannot"]}</p>'
         )
     if not inside:
         body += (
             f'<div class="act"><a class="btn alt" href="{html.escape(ingress_path)}/">'
             f'← {text["back"]}</a></div>'
         )
-    errors = {k: TEXTS[lang]["key_" + k] for k in ("invalid", "revoked", "unavailable", "other")}
+    errors = {k: TEXTS[lang]["key_" + k] for k in ("invalid", "revoked", "unavailable", "other", "less")}
     errors["no_answer"] = TEXTS[lang]["no_answer"]
     script = DONATION_SCRIPT % (
         script_json(f"{ingress_path}/donation"), script_json(errors),
-        script_json([TEXTS[lang]["mail_copied"], TEXTS[lang]["mail_manual"]]),
+        script_json([TEXTS[lang]["mail_copied"], TEXTS[lang]["mail_manual"]]), script_json(mails),
     )
     return _document(
         lang,
-        TEXTS[lang]["donated"],
-        f'<main class="one donation"><h1>{text["donated"]}</h1>{body}</main>{script}',
+        TEXTS[lang]["gift_page"],
+        f'<main class="one donation"><h1>{text["gift_page"]}</h1>{body}</main>{script}',
     )
 
 

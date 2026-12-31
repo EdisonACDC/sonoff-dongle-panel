@@ -47,7 +47,7 @@ class Router:
 
     @property
     def unlocked(self) -> bool:
-        return self._keeper.key is not None
+        return self._keeper.has("router")
 
     # ------------------------------------------------------------------------- state
 
@@ -187,7 +187,7 @@ class Router:
         if self.unlocked:
             raise web.HTTPFound(f"{base}/")
         lang = pages.language(request.headers.get("Accept-Language", ""))
-        return web.Response(text=router_page.page(lang, base), content_type="text/html", headers={
+        return web.Response(text=router_page.page(lang, base, self._keeper.key is not None), content_type="text/html", headers={
             **OK, "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"})
 
     async def handle_go(self, request: web.Request) -> web.Response:

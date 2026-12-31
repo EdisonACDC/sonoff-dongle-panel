@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.6.0
+
+**Italiano**
+
+- **L'Analisi radio ora richiede una donazione di 5 €.** Resta visibile a tutti il colore della rete accanto a ogni antenna
+- **Chi ha già un codice conserva tutto, per sempre:** Analisi radio e Remote Router Mirror restano aperte, senza reinserirlo
+- **Una donazione di 5 € per ogni componente:** Remote Dongle Mirror (spegne il messaggio), Analisi radio e Remote Router Mirror. Tutto: 15 €. Le console funzionano sempre
+- **Pagina della donazione:** scegli i componenti, vedi il totale e quelli già attivi. L'email pronta contiene codice istanza, componenti e totale
+- **Codici:** quello nuovo contiene tutti i tuoi componenti e sostituisce il precedente. Uno non valido, o con meno componenti, non toglie quello attivo
+
+**English**
+
+- **The Radio analysis now needs a donation of €5.** The colour of the network next to each dongle stays visible to everybody
+- **Who already has a code keeps everything, forever:** Radio analysis and Remote Router Mirror stay open, without entering it again
+- **A donation of €5 for each component:** Remote Dongle Mirror (turns off the message), Radio analysis and Remote Router Mirror. Everything: €15. The consoles always work
+- **Donation page:** choose the components, see the total and those already active. The prepared e-mail contains instance code, components and total
+- **Codes:** the new one contains all your components and replaces the previous one. An invalid one, or one with fewer components, does not remove the active one
+
+**Deutsch**
+
+- **Die Funkanalyse braucht jetzt eine Spende von 5 €.** Die Farbe des Netzes neben jedem Dongle bleibt für alle sichtbar
+- **Wer schon einen Code hat, behält alles, für immer:** Funkanalyse und Remote Router Mirror bleiben offen, ohne ihn neu einzugeben
+- **Eine Spende von 5 € für jede Komponente:** Remote Dongle Mirror (schaltet den Hinweis aus), Funkanalyse und Remote Router Mirror. Alles: 15 €. Die Konsolen funktionieren immer
+- **Spendenseite:** Wähle die Komponenten und sieh die Summe und was schon aktiv ist. Die vorbereitete E-Mail enthält Instanzcode, Komponenten und Summe
+- **Codes:** Der neue enthält alle deine Komponenten und ersetzt den vorherigen. Ein ungültiger oder einer mit weniger Komponenten entfernt den aktiven nicht
+
 ## 1.5.3
 
 **Italiano**
