@@ -5,8 +5,8 @@ The consoles never depend on it. The components are the radio analysis (analysis
 
 A key is "DP2.<payload>.<signature>", in base64url without "=". The signature is
 Ed25519 over the ASCII bytes of "DP2.<payload>". It is valid for one instance of the
-app, recognised by a random code. "mod" lists the components it opens; the keys given
-before it existed do not have it, and open everything, forever.
+app, recognised by a random code. "mod" lists the components it opens. The first
+keys do not have it: they were only tests, and are refused.
 """
 
 import base64
@@ -61,7 +61,11 @@ INVISIBLE = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff"))
 
 
 class InvalidKey(Exception):
-    """The reason is one of: unavailable, invalid, revoked, other, less."""
+    """The reason is one of: unavailable, invalid, revoked, test, other, less."""
+
+    def __init__(self, reason: str, instance: str = "") -> None:
+        super().__init__(reason)
+        self.instance = instance  # of a test key: its instance code must not change
 
 
 @dataclass(frozen=True)
@@ -70,12 +74,11 @@ class Key:
     name: str
     issued: date
     instance: str
-    modules: frozenset[str] = frozenset(MODULES)
-    everything: bool = True  # given before the components: also what does not exist yet
+    modules: frozenset[str]
 
     def covers(self, other: "Key") -> bool:
         """Whether nothing is lost by replacing the other one with this."""
-        return self.everything or (not other.everything and self.modules >= other.modules)
+        return self.modules >= other.modules
 
 
 def _check_character(random_part: str) -> str:
@@ -149,8 +152,8 @@ def verify(key: str) -> Key:
     if key_id in REVOKED:
         raise InvalidKey("revoked")
     if "mod" not in data:
-        return Key(key_id, name[:200], issued, instance)
-    return Key(key_id, name[:200], issued, instance, frozenset(modules) & set(MODULES), False)
+        raise InvalidKey("test", instance)
+    return Key(key_id, name[:200], issued, instance, frozenset(modules) & set(MODULES))
 
 
 def _time(value) -> float | None:
@@ -179,7 +182,7 @@ class Keeper:
         self._key = ""
         self.code = ""  # of this instance
         self.key: Key | None = None  # valid: the message is off
-        self.problem = ""  # why the key kept is not accepted: revoked or other
+        self.problem = ""  # why the key kept is not accepted: revoked, test or other
         self._hands_off = False  # the files exist but cannot be read: do not replace them
         self.reliable = True
         self._ticked = steady()
@@ -225,7 +228,7 @@ class Keeper:
 
         If the codes differ, the one with a valid key wins. Of two keys, the one that opens more.
         """
-        good = []
+        good, tests = [], set()
         for key in keys:
             if not clean(key).startswith("DP2."):
                 continue  # nothing, or a key of the old kind
@@ -233,10 +236,10 @@ class Keeper:
                 good.append((verify(key), key))
             except InvalidKey as err:
                 self._key = self._key or key  # a later version may accept it
-                if str(err) == "revoked":
-                    self.problem = "revoked"
-        good.sort(key=lambda pair: (pair[0].instance, not pair[0].everything, -len(pair[0].modules),
-                                    -pair[0].issued.toordinal(), pair[0].id))
+                if str(err) in ("revoked", "test"):
+                    self.problem = str(err)
+                tests.add(err.instance)
+        good.sort(key=lambda pair: (pair[0].instance, -len(pair[0].modules), -pair[0].issued.toordinal(), pair[0].id))
         for found, key in good:
             if found.instance in codes:
                 self.key, self._key, self.code = found, key, found.instance
@@ -244,7 +247,8 @@ class Keeper:
                 return
         if good:
             self._key, self.problem = good[0][1], "other"
-        self.code = codes[0] if codes else new_code()
+        # Until now a test key chose the code: it stays the same.
+        self.code = min(tests & set(codes), default=codes[0] if codes else "") or new_code()
 
     def _save(self) -> bool:
         if self._hands_off:
@@ -335,8 +339,6 @@ class Keeper:
         if found.instance != self.code:
             raise InvalidKey("other")
         if self.key and not found.covers(self.key):
-            if found.modules >= self.key.modules:
-                return self.key  # the same components: the old key, that opens everything, stays
             raise InvalidKey("less")
         self.key, self._key, self.problem = found, clean(key), ""
         self._save()

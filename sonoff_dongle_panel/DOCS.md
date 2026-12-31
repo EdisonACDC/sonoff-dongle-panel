@@ -8,8 +8,8 @@
 
 - **Donazione consigliata.** Se Remote Dongle Mirror ti è utile, ti consiglio di sostenere il
   progetto con una donazione di 5 €: <https://ko-fi.com/edisonacdc>. Spegne il messaggio che la ricorda.
-- **Analisi radio** e **Remote Router Mirror**: altri 5 € ciascuna, 15 € per tutto. I codici ricevuti prima della versione
-  1.6.0 aprono tutto, per sempre. Le console funzionano sempre.
+- **Analisi radio** e **Remote Router Mirror**: altri 5 € ciascuna, 15 € per tutto.
+  Le console funzionano sempre.
 - Lo stesso invito compare come messaggio un'ora dopo il primo avvio, poi ogni 2 minuti mentre l'app è
   aperta. **Più tardi** lo chiude. Aspetta se stai scrivendo o durante aggiornamenti e backup.
 - **Per spegnerlo:** premi **Ho già donato**, scegli i componenti, dona il totale indicato, invia l'email già
@@ -44,8 +44,8 @@
 
 - **Recommended donation.** If Remote Dongle Mirror is useful to you, I recommend supporting
   the project with a donation of €5: <https://ko-fi.com/edisonacdc>. It turns off the message about it.
-- **Radio analysis** and **Remote Router Mirror**: €5 more each, €15 for everything. The codes received before version
-  1.6.0 open everything, forever. The consoles always work.
+- **Radio analysis** and **Remote Router Mirror**: €5 more each, €15 for everything.
+  The consoles always work.
 - The same invitation appears as a message one hour after the first start, then every 2 minutes while
   the app is open. **Later** closes it. It waits while you type and during updates and backups.
 - **To turn it off:** press **I already donated**, choose the components, donate the total shown, send the prepared
@@ -80,7 +80,7 @@
 **Deutsch**
 
 - **Spenden**, auf <https://ko-fi.com/edisonacdc>: 5 € schalten den Spendenhinweis aus, je weitere 5 € die **Funkanalyse** und
-  **Remote Router Mirror** frei, 15 € alles. Codes aus der Zeit vor Version 1.6.0 schalten alles frei, für immer. Die
+  **Remote Router Mirror** frei, 15 € alles. Die
   Konsolen funktionieren immer.
 - **Funkanalyse**, unter den Dongles, **mit einer Spende von 5 €**: sucht, was das Zigbee-Netz stört, ohne es anzuhalten. Nur für
   Administratoren. Sie nutzt die Berechtigung `manager` nur, um WLAN-Netze und das Protokoll von

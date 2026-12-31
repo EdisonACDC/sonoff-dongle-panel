@@ -16,7 +16,7 @@ from pathlib import Path
 import aiohttp
 import pytest
 from aiohttp import web
-from test_donation import CODE, GOOD, OTHER, sign
+from test_donation import CODE, GOOD, OTHER, TRIAL, sign, stored, write
 from test_donation import public_key as fake_key  # noqa: F401  used by every test here
 from test_panel import free_port, needs_nginx, serve, until
 
@@ -181,16 +181,16 @@ def test_what_a_page_sends_does_not_matter(tmp_path):
 ONLY_RADIO, ONLY_ROUTER, BOTH, NOTHING = (sign({**GOOD, "mod": m}) for m in (["radio"], ["router"], ["radio", "router"], []))
 
 
-@pytest.mark.parametrize("key", ["", "false", "other", "type"])
+@pytest.mark.parametrize("key", ["", "false", "other", "type", "trial"])
 def test_without_a_good_code_nothing_is_installed(tmp_path, key):
     """No code, a false one, the one of another Home Assistant."""
     store = Store()
-    bad = {"": "", "false": KEY[:-4] + "AAAA", "other": sign({**GOOD, "inst": OTHER}), "type": sign({**GOOD, "mod": "router"})}[key]
+    bad = {"": "", "false": KEY[:-4] + "AAAA", "other": sign({**GOOD, "inst": OTHER}), "type": sign({**GOOD, "mod": "router"}), "trial": sign(TRIAL)}[key]
 
     async def job(ask):
         if bad:
             _, answer = await ask("/donation", "POST", {**ADMIN, "X-Panel-Donation": "1"}, data=bad)
-            assert answer["error"] == {"false": "invalid", "other": "other", "type": "invalid"}[key]
+            assert answer["error"] == {"false": "invalid", "other": "other", "type": "invalid", "trial": "test"}[key]
         assert await ask.box() == ("locked", "")
         for what in ("install", "start"):
             assert (await ask("/router/" + what, "POST", WRITE))[0] == 403
@@ -212,7 +212,7 @@ def test_without_a_good_code_nothing_is_installed(tmp_path, key):
 
 
 @pytest.mark.parametrize("key, radio, router_open", [
-    (NOTHING, False, False), (ONLY_RADIO, True, False), (ONLY_ROUTER, False, True), (BOTH, True, True), (KEY, True, True)])
+    (NOTHING, False, False), (ONLY_RADIO, True, False), (ONLY_ROUTER, False, True), (BOTH, True, True)])
 def test_each_code_opens_only_its_components(tmp_path, key, radio, router_open):
     """The server decides, whatever the page shows. Twice: as it is entered, and already there after an update."""
     store = Store()
@@ -234,6 +234,29 @@ def test_each_code_opens_only_its_components(tmp_path, key, radio, router_open):
     scenario(store, tmp_path, job, key=key)
     scenario(store, tmp_path, job, key="")  # the same folder: the code is read again
     assert store.writes == []
+
+
+def test_updated_with_a_trial_code_everything_is_closed(tmp_path):
+    """The version before had accepted it, and the other app is already installed."""
+    for name in ("data", "config"):
+        (tmp_path / name).mkdir()
+        write(tmp_path / name, CODE, sign(TRIAL))
+    store = Store(installed="stopped", known=True)
+
+    async def job(ask):
+        found = (await ask("/list"))[1]
+        assert found["donated"] is False and found["analysis"] == {"locked": True} and found["router"]["state"] == "locked"
+        assert (await ask("/radio"))[0] == (await ask("/radio/data"))[0] == 403
+        for what in ("install", "start"):
+            assert (await ask("/router/" + what, "POST", WRITE))[0] == 403
+        assert "Questo codice era di prova. Chiedi quello nuovo con il passo 1." in (await ask("/donation"))[1]
+        assert ask.app.keeper.code == CODE
+        # The new one, for the same instance code, opens everything at once.
+        assert (await ask("/donation", "POST", {**ADMIN, "X-Panel-Donation": "1"}, data=KEY))[1] == {"error": ""}
+        assert (await ask("/radio"))[0] == 200 and (await ask.box())[0] != "locked"
+
+    scenario(store, tmp_path, job, key="")
+    assert store.writes == [] and stored(tmp_path / "data")["instance"] == CODE
 
 
 def test_unlocked_as_soon_as_the_code_is_entered(tmp_path):
@@ -414,7 +437,7 @@ def test_the_registry_is_asked_only_after_a_failure(tmp_path, monkeypatch):
 # ------------------------------------------------------------- the code for the other app
 
 
-@pytest.mark.parametrize("key, given", [(KEY, KEY), ("", ""), (ONLY_ROUTER, ONLY_ROUTER), (BOTH, BOTH), (ONLY_RADIO, ""), (NOTHING, "")])
+@pytest.mark.parametrize("key, given", [("", ""), (ONLY_ROUTER, ONLY_ROUTER), (BOTH, BOTH), (ONLY_RADIO, ""), (NOTHING, "")])
 def test_the_code_only_for_the_other_app(tmp_path, monkeypatch, key, given):
     where = {"127.0.0.9": router.HOST}
 

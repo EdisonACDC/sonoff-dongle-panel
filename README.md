@@ -119,7 +119,7 @@ dell'app.
 
 ### Analisi radio
 
-> **Dalla versione 1.6.0 richiede una [donazione](#donazioni) di 5 €.** Chi aveva già un codice la conserva, per sempre. Il
+> **Dalla versione 1.6.0 richiede una [donazione](#donazioni) di 5 €.** Il
 > colore della rete accanto a ogni antenna resta visibile senza donazione.
 
 **Analisi radio**, nel riquadro sotto le antenne, cerca cosa può disturbare la rete Zigbee. Non ferma Zigbee e
@@ -165,7 +165,7 @@ con SLZB-06, SLZB-MR3 e SONOFF Dongle-M. Con gli altri tipi di chip la pagina se
 **Come si installa.** Il riquadro è sotto le antenne, solo per gli amministratori:
 
 1. Senza codice mostra un lucchetto e **Sblocca con una donazione**, che apre la pagina con questa app già scelta. **Come
-   funziona** la spiega prima. Chi aveva già un codice prima della 1.6.0 la trova sbloccata.
+   funziona** la spiega prima.
 2. Con il codice diventa **Installa Remote Router Mirror**: leggi l'avviso e conferma. L'app viene installata, avviata
    e aperta, e vedi l'avanzamento.
 3. Poi è **Apri il modem**. Dopo un riavvio di Home Assistant l'app è spenta: **Avvia e apri** la accende e la apre.
@@ -244,8 +244,7 @@ Una donazione di 5 € per ogni componente, su <https://ko-fi.com/edisonacdc>:
 | [Remote Router Mirror](#remote-router-mirror-facoltativa) | altri 5 € |
 | Tutto | 15 € |
 
-Elenco delle antenne, console e colore delle reti funzionano sempre, anche senza donazione. **I codici ricevuti prima della
-versione 1.6.0 aprono tutto, per sempre:** non serve reinserirli.
+Elenco delle antenne, console e colore delle reti funzionano sempre, anche senza donazione.
 
 **Il messaggio.** Un'ora dopo il primo avvio compare un messaggio con questo invito, nell'elenco e
 sopra la console. Finché una pagina dell'app è aperta, torna ogni 2 minuti. **Più tardi** o il tasto
@@ -383,7 +382,7 @@ restarted.
 
 ### Radio analysis
 
-> **From version 1.6.0 it needs a [donation](#donations) of €5.** Who already had a code keeps it, forever. The colour of the
+> **From version 1.6.0 it needs a [donation](#donations) of €5.** The colour of the
 > network next to each dongle stays visible without a donation.
 
 **Radio analysis**, in the box under the dongles, looks for what may disturb the Zigbee network. It does not stop
@@ -430,7 +429,7 @@ untested.
 **How to install it.** The box is under the dongles, only for administrators:
 
 1. Without the code it shows a lock and **Unlock with a donation**, which opens the page with this app already chosen. **How
-   it works** explains it first. Who already had a code before 1.6.0 finds it unlocked.
+   it works** explains it first.
 2. With the code it becomes **Install Remote Router Mirror**: read the warning and confirm. The app is installed, started
    and opened, and you see the progress.
 3. Then it is **Open the modem**. After a restart of Home Assistant the app is off: **Start and open** does both.
@@ -509,8 +508,7 @@ A donation of €5 for each component, at <https://ko-fi.com/edisonacdc>:
 | [Remote Router Mirror](#remote-router-mirror-optional) | €5 more |
 | Everything | €15 |
 
-The list of the dongles, the consoles and the colour of the networks always work, also without a donation. **The codes
-received before version 1.6.0 open everything, forever:** you do not need to enter them again.
+The list of the dongles, the consoles and the colour of the networks always work, also without a donation.
 
 **The message.** One hour after the first start a message with this invitation appears, in the list
 and above the console. While a page of the app is open, it comes back every 2 minutes. **Later** or
@@ -546,8 +544,7 @@ Eine Spende von 5 € für jede Komponente, auf <https://ko-fi.com/edisonacdc>:
 | Remote Router Mirror | weitere 5 € |
 | Alles | 15 € |
 
-Die Liste der Dongles, die Konsolen und die Farbe der Netze funktionieren immer, auch ohne Spende. **Codes aus der Zeit vor
-Version 1.6.0 schalten alles frei, für immer:** Du musst sie nicht neu eingeben.
+Die Liste der Dongles, die Konsolen und die Farbe der Netze funktionieren immer, auch ohne Spende.
 
 Drücke **Ich habe schon gespendet** oder **Mit einer Spende freischalten**, wähle die Komponenten, spende die angezeigte
 Summe, sende die vorbereitete E-Mail und füge den erhaltenen Code ein. Ein neuer Code enthält auch die schon aktiven
@@ -556,7 +553,7 @@ Instanzcode, Komponenten und Summe: Namen und E-Mail-Adresse ergänzt du selbst,
 
 ## Deutsch: Funkanalyse und Berechtigungen
 
-> **Ab Version 1.6.0 braucht die Funkanalyse eine Spende von 5 €.** Wer schon einen Code hatte, behält sie für immer. Die
+> **Ab Version 1.6.0 braucht die Funkanalyse eine Spende von 5 €.** Die
 > Farbe des Netzes neben jedem Dongle bleibt ohne Spende sichtbar.
 
 Die **Funkanalyse** sucht, was das Zigbee-Netz stören kann. Sie hält Zigbee nicht an und
@@ -620,7 +617,7 @@ Berechtigung funktioniert der Rest der App weiterhin.
 **So wird sie installiert.** Das Feld ist unter den Dongles, nur für Administratoren:
 
 1. Ohne Code zeigt sie ein Schloss und **Mit einer Spende freischalten**: Das öffnet die Seite mit dieser App schon
-   ausgewählt. **So funktioniert es** erklärt sie vorher. Wer schon vor 1.6.0 einen Code hatte, findet sie freigeschaltet.
+   ausgewählt. **So funktioniert es** erklärt sie vorher.
 2. Mit dem Code heißt sie **Remote Router Mirror installieren**: Lies die Warnung und bestätige. Die App wird installiert,
    gestartet und geöffnet, und du siehst den Fortschritt.
 3. Danach heißt sie **Modem öffnen**. Nach einem Neustart von Home Assistant ist die App aus: **Starten und öffnen** macht beides.

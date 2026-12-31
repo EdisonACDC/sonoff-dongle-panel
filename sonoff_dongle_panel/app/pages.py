@@ -98,6 +98,7 @@ TEXTS = {
         "key_invalid": "Codice non valido. Copialo tutto, da DP2 fino alla fine.",
         "key_other": "Questo codice è per un altro Home Assistant. Chiedi il tuo con il passo 2.",
         "key_revoked": "Questo codice è stato annullato. Se pensi sia un errore, scrivimi.",
+        "key_test": "Questo codice era di prova. Chiedi quello nuovo con il passo 1.",
         "key_unavailable": "Questa versione non può verificare i codici. Aggiorna l'app.",
         "thanks": "Grazie! Il messaggio della donazione è spento.",
         "instance": "Codice istanza: {code}",
@@ -229,6 +230,7 @@ TEXTS = {
         "key_invalid": "The code is not valid. Copy all of it, from DP2 to the end.",
         "key_other": "This code is for another Home Assistant. Ask for yours with step 2.",
         "key_revoked": "This code has been revoked. If you think it is a mistake, write to me.",
+        "key_test": "This was only a test code. Ask for the new one with step 1.",
         "key_unavailable": "This version cannot check codes. Update the app.",
         "thanks": "Thank you! The donation message is off.",
         "instance": "Instance code: {code}",
@@ -360,6 +362,7 @@ TEXTS = {
         "key_invalid": "Der Code ist ungültig. Kopiere ihn ganz, von DP2 bis zum Ende.",
         "key_other": "Dieser Code gehört zu einem anderen Home Assistant. Fordere deinen mit Schritt 2 an.",
         "key_revoked": "Dieser Code wurde widerrufen. Falls das ein Irrtum ist, schreib mir.",
+        "key_test": "Dieser Code war nur ein Testcode. Fordere den neuen mit Schritt 1 an.",
         "key_unavailable": "Diese Version kann keine Codes prüfen. Aktualisiere die App.",
         "thanks": "Danke! Der Spendenhinweis ist aus.",
         "instance": "Instanzcode: {code}",
@@ -730,7 +733,7 @@ def donation_page(
             f'<div class="act"><a class="btn alt" href="{html.escape(ingress_path)}/">'
             f'← {text["back"]}</a></div>'
         )
-    errors = {k: TEXTS[lang]["key_" + k] for k in ("invalid", "revoked", "unavailable", "other", "less")}
+    errors = {k: TEXTS[lang]["key_" + k] for k in ("invalid", "revoked", "unavailable", "other", "less", "test")}
     errors["no_answer"] = TEXTS[lang]["no_answer"]
     script = DONATION_SCRIPT % (
         script_json(f"{ingress_path}/donation"), script_json(errors),

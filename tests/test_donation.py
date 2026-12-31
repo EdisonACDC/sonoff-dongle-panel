@@ -23,7 +23,8 @@ DAY = donation.DAY
 NOW = donation.CLOCK_START + 100 * DAY
 PRIVATE = Ed25519PrivateKey.generate()
 CODE, OTHER = "0123-4567-89AS", "5EWG-BF94-D5B7"
-GOOD = {"v": 2, "id": "T-1", "name": "Ada", "iat": "2027-01-05", "inst": CODE}
+GOOD = {"v": 2, "id": "T-1", "name": "Ada", "iat": "2027-01-05", "inst": CODE, "mod": ["radio", "router"]}
+TRIAL = {k: v for k, v in GOOD.items() if k != "mod"}  # as the first keys
 ISSUED = date(2027, 1, 5)
 
 
@@ -83,7 +84,7 @@ def test_published_settings(monkeypatch):
 
 def test_good_keys():
     key = sign(GOOD)
-    assert donation.verify(key) == donation.Key("T-1", "Ada", ISSUED, CODE)
+    assert donation.verify(key) == donation.Key("T-1", "Ada", ISSUED, CODE, frozenset(donation.MODULES))
     broken = "\r\n ".join(key[i:i + 20] for i in range(0, len(key), 20))
     assert donation.verify(f"\ufeff {broken}\u200b\n").name == "Ada"
     raw = json.dumps({**GOOD, "name": "Zoë 李"}, ensure_ascii=False).encode()
@@ -102,7 +103,7 @@ def test_bad_keys(monkeypatch):
         f"{head}.{payload}.{signature[:-4]}", f"{head}.{payload}.é", key.lower(),
         sign(GOOD, Ed25519PrivateKey.generate()),
         sign(b"[]"), sign(b"{"), sign(b"\xff"), sign(b"[" * 2000),
-        *(sign({k: v for k, v in GOOD.items() if k != gone}) for gone in GOOD),
+        *(sign({k: v for k, v in GOOD.items() if k != gone}) for gone in TRIAL),
         *(sign({**GOOD, **change}) for change in (
             {"v": 1}, {"v": 2.0}, {"v": "2"}, {"inst": None}, {"inst": "0123-4567-89AB"},
             {"inst": CODE.lower()}, {"inst": CODE.replace("-", "")}, {"id": ""}, {"id": 7}, {"name": " "},
@@ -336,17 +337,19 @@ NEW = {"radio": ["radio"], "router": ["router"], "both": ["radio", "router"], "n
 
 
 def test_components_of_a_key():
-    everything = donation.verify(sign(GOOD))
-    assert everything.everything and everything.modules == {"radio", "router"}  # of before: no "mod"
+    for key in (TRIAL, {**TRIAL, "inst": OTHER}):
+        assert reason(sign(key)) == "test"
+    assert reason(sign({**TRIAL, "id": "e909a55baf"})) == "revoked"
+    assert reason(sign(TRIAL, Ed25519PrivateKey.generate())) == "invalid"
     for modules in NEW.values():
         key = donation.verify(sign({**GOOD, "mod": modules}))
-        assert key.modules == set(modules) and not key.everything
+        assert key.modules == set(modules)
     assert donation.verify(sign({**GOOD, "mod": ["router", "of a later version", "Radio", "router"]})).modules == {"router"}
     for bad in (None, "radio", "", {"radio": True}, {}, True, 0, 1, ["radio", 1], [None], [["radio"]]):
         assert reason(sign({**GOOD, "mod": bad})) == "invalid", bad
     # Changed by hand: "router" added, or "mod" taken away to look like a key of before.
     head, _, signature = sign({**GOOD, "mod": ["radio"]}).split(".")
-    for payload in ({**GOOD, "mod": ["radio", "router"]}, GOOD):
+    for payload in ({**GOOD, "mod": ["radio", "router"]}, TRIAL):
         assert reason(f"{head}.{b64(json.dumps(payload).encode())}.{signature}") == "invalid"
 
 
@@ -374,9 +377,9 @@ KEY_OF_A_THIEF = sign({**GOOD, "mod": ["radio", "router"]}, Ed25519PrivateKey.ge
 
 
 def test_a_worse_key_never_takes_the_place_of_the_good_one(folders):
-    names = [None, *NEW]  # None: a key of before
-    keys = {n: sign(GOOD if n is None else {**GOOD, "id": f"T-{n}", "mod": NEW[n]}) for n in names}
-    better = {None: [], "nothing": ["radio", "router", "both", None], "radio": ["both", None], "router": ["both", None], "both": [None]}
+    names = list(NEW)
+    keys = {n: sign({**GOOD, "id": f"T-{n}", "mod": NEW[n]}) for n in names}
+    better = {"nothing": ["radio", "router", "both"], "radio": ["both"], "router": ["both"], "both": []}
     for first_one, second in itertools.product(names, names):
         for folder in folders:
             (folder / donation.FILE_NAME).unlink(missing_ok=True)
@@ -385,21 +388,18 @@ def test_a_worse_key_never_takes_the_place_of_the_good_one(folders):
         if second in better[first_one] or second == first_one:
             kept.enter(keys[second])
             assert kept.kept == keys[second]
-        elif (first_one, second) == (None, "both"):
-            kept.enter(keys[second])  # the same components: no error, but the key that opens everything stays
-            assert kept.kept == keys[None]
         else:
             with pytest.raises(donation.InvalidKey, match="less"):
                 kept.enter(keys[second])
             assert kept.kept == keys[first_one]
-        for bad in ("", "DP2.a.b", KEY_OF_A_THIEF, sign({**GOOD, "inst": OTHER}), sign({**GOOD, "mod": 5})):
+        for bad in ("", "DP2.a.b", KEY_OF_A_THIEF, sign(TRIAL), sign({**GOOD, "inst": OTHER}), sign({**GOOD, "mod": 5})):
             before = kept.kept
             with pytest.raises(donation.InvalidKey):
                 kept.enter(bad)
             assert kept.kept == before == clean_of(folders)
     # The two files differ, because one could not be written: the one that opens more is taken.
     for one, two in (folders, folders[::-1]):
-        for less, more in (("radio", "both"), ("nothing", "router"), ("both", None)):
+        for less, more in (("radio", "both"), ("nothing", "router")):
             write(one, CODE, keys[less])
             write(two, CODE, keys[more])
             assert keeper(folders, Clock()).kept == keys[more]
@@ -409,6 +409,28 @@ def clean_of(folders):
     found = {stored(f)["license"] for f in folders}
     assert len(found) == 1
     return found.pop()
+
+
+@pytest.mark.parametrize("where", [(0, 1), (0,), (1,)])
+def test_updated_with_a_trial_key(folders, where):
+    """It opens nothing, the message is back and says what to do, and the instance code is the same."""
+    for n, folder in enumerate(folders):
+        # Also with another code in the other file: until now the one of the key was used.
+        write(folder, CODE if n in where else "0000-0000-000" + donation._check_character("0" * 11), sign(TRIAL) if n in where else "")
+    for _ in range(2):  # and after a restart
+        kept = keeper(folders, Clock())
+        assert kept.code == CODE and kept.key is None and kept.problem == "test" and kept.silence is not None
+        assert not any(map(kept.has, donation.MODULES))
+        for lang, words in (("it", "Questo codice era di prova. Chiedi quello nuovo con il passo 1."),
+                            ("en", "This was only a test code. Ask for the new one with step 1."),
+                            ("de", "Dieser Code war nur ein Testcode. Fordere den neuen mit Schritt 1 an.")):
+            page = pages.donation_page(lang, INGRESS, kept)
+            assert f'role="alert">{words}</p>' in page and CODE in page and page.count(words) == 2
+        with pytest.raises(donation.InvalidKey, match="test"):
+            kept.enter(sign(TRIAL))
+    kept.enter(sign(GOOD))
+    assert not kept.problem and kept.silence is None and all(map(kept.has, donation.MODULES))
+    assert keeper(folders, Clock()).kept == sign(GOOD)
 
 
 def mails_of(page):
@@ -459,9 +481,10 @@ def test_nothing_of_before_is_promised():
         assert "ko-fi.com/edisonacdc" in text or text is texts[0]
     log = (repo / "sonoff_dongle_panel/CHANGELOG.md").read_text("utf-8").split("## 1.5.3")[0]
     for words in ("Analisi radio ora richiede una donazione di 5 €", "Radio analysis now needs a donation of €5",
-                  "Funkanalyse braucht jetzt eine Spende von 5 €", "Chi ha già un codice conserva tutto, per sempre",
-                  "Who already has a code keeps everything, forever", "Wer schon einen Code hat, behält alles, für immer"):
+                  "Funkanalyse braucht jetzt eine Spende von 5 €"):
         assert words in log
+    for text in (*texts, log):
+        assert not re.search(r"per sempre|forever|für immer|già un codice|already ha[sd] a code|schon einen Code", text)
 
 
 def test_mail_says_nothing_about_the_house(folders):
@@ -589,6 +612,7 @@ def test_from_the_browser(tmp_path, caplog):
             assert (await status())["wait"] == 0
 
             assert await post("/donation", "DP2.a.b") == (200, {"error": "invalid"})
+            assert await post("/donation", sign(TRIAL)) == (200, {"error": "test"})
             assert await post("/donation", sign({**GOOD, "inst": OTHER})) == (200, {"error": "other"})
             assert 'id="donate">' in (await house.get("/"))[1]
             assert '<b id="total">10 €</b>' in (await house.get("/donation?add=router"))[1]
