@@ -471,6 +471,22 @@ def test_choosing_the_components(folders):
     assert page.count("<b>Attivo</b>") == 3 and "<form" not in page and pages.KOFI not in page
 
 
+def test_line_for_kofi(folders):
+    """Only what is paid now, the same in every language: Codici Donazioni reads it."""
+    lines = {"": "messaggio", "radio": "radio", "router": "router", "radio,router": "radio, router"}
+    kept = keeper(folders, Clock())
+    for lang in pages.TEXTS:
+        page = pages.donation_page(lang, INGRESS, kept, False, ["router"])
+        assert {k: m["line"] for k, m in mails_of(page).items()} == {k: f"{CODE} {v}" for k, v in lines.items()}
+        assert re.search(r'<input id="line" readonly [^>]*value="([^"]*)"', page)[1] == f"{CODE} router"
+        assert page.index('id="line"') < page.index('id="kofi"') < page.index('id="gmail"')
+        assert f'href="{pages.KOFI}" target="_blank"' in page  # the address alone, without the line
+    kept.enter(sign({**GOOD, "mod": ["radio"]}))
+    page = pages.donation_page("it", INGRESS, kept)
+    assert {k: m.get("line") for k, m in mails_of(page).items()} == {"": None, "router": f"{CODE} router"}
+    assert '<div id="paste" class="paste" hidden>' in page and pages.KOFI not in page.split("<script>")[0]
+
+
 def test_nothing_of_before_is_promised():
     repo = panel.Path(panel.__file__).parents[2]
     texts = [json.dumps(pages.TEXTS, ensure_ascii=False), (repo / "README.md").read_text("utf-8"),
@@ -501,8 +517,10 @@ def test_page_in_every_language(folders):
     kept = keeper(folders, clock)
     for lang, text in pages.TEXTS.items():
         page = pages.donation_page(lang, INGRESS, kept)
-        for key in ("step1", "step1_text", "pick", "amount", "step2", "activate", "wait_offer", "m_radio_text", "m_router_text"):
+        for key in ("step1", "step1_text", "pick", "step2", "activate", "wait_offer", "m_radio_text", "m_router_text"):
             assert html.escape(text[key]) in page
+        said = re.sub("<[^>]+>", "", re.search(r'<div id="paste"[^>]*>(<p>.*?</p>)', page)[1])
+        assert html.unescape(said) == text["amount"].replace("{total}", pages.euros(lang, 5))
         assert f'href="{INGRESS}/"' in page  # back to the list, but not above a console
         assert f'href="{INGRESS}/"' not in pages.donation_page(lang, INGRESS, kept, True)
     kept.start_wait()

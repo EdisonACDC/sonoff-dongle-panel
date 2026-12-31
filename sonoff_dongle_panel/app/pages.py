@@ -68,7 +68,11 @@ TEXTS = {
         "m_router_text": "La pagina del modem in Home Assistant. Provata dal vero solo su FRITZ!Box 7590 AX.",
         "active": "Attivo",
         "total": "Totale",
-        "amount": "Su Ko-fi l'importo lo scrivi tu: indica il totale qui sopra.",
+        "amount": "Su Ko-fi scrivi {total} e incolla questa riga nel messaggio. Rendi privato il messaggio.",
+        "line_label": "Riga da incollare su Ko-fi",
+        "line_copy": "Copia la riga",
+        "line_copied": "Riga copiata.",
+        "line_manual": "Copia non riuscita. La riga è selezionata: copiala a mano.",
         "choose_one": "Scegli almeno un componente.",
         "replaces": "Il nuovo codice contiene anche i componenti già attivi e sostituisce quello di adesso.",
         "key_less": "Questo codice comprende meno componenti di quello già attivo. Ho tenuto quello attivo.",
@@ -77,7 +81,7 @@ TEXTS = {
         "gift_page": "Donazione e codice",
         "later": "Più tardi",
         "close": "Chiudi",
-        "step1": "Invia l'email",
+        "step1": "Hai già pagato senza incollare la riga? Invia l'email.",
         "step1_text": "Oggetto e testo sono già pronti: aggiungi il tuo nome e l'email usata su Ko-fi, poi premi Invia. L'app non invia niente da sola.",
         "mail_gmail": "Gmail",
         "mail_open": "Altra app di posta",
@@ -200,7 +204,11 @@ TEXTS = {
         "m_router_text": "The modem's page in Home Assistant. Tried on real hardware only with FRITZ!Box 7590 AX.",
         "active": "Active",
         "total": "Total",
-        "amount": "On Ko-fi you write the amount yourself: enter the total above.",
+        "amount": "On Ko-fi enter {total} and paste this line into the message. Make the message private.",
+        "line_label": "Line to paste on Ko-fi",
+        "line_copy": "Copy the line",
+        "line_copied": "Line copied.",
+        "line_manual": "Could not copy. The line is selected: copy it by hand.",
         "choose_one": "Choose at least one component.",
         "replaces": "The new code also contains the components already active and replaces the current one.",
         "key_less": "This code includes fewer components than the active one. I kept the active one.",
@@ -209,7 +217,7 @@ TEXTS = {
         "gift_page": "Donation and code",
         "later": "Later",
         "close": "Close",
-        "step1": "Send the e-mail",
+        "step1": "Already paid without pasting the line? Send the e-mail.",
         "step1_text": "Subject and text are ready: add your name and the e-mail used on Ko-fi, then press Send. The app sends nothing by itself.",
         "mail_gmail": "Gmail",
         "mail_open": "Another mail app",
@@ -332,7 +340,11 @@ TEXTS = {
         "m_router_text": "Die Seite des Modems in Home Assistant. Wirklich getestet nur mit der FRITZ!Box 7590 AX.",
         "active": "Aktiv",
         "total": "Summe",
-        "amount": "Bei Ko-fi gibst du den Betrag selbst ein: Nimm die Summe von oben.",
+        "amount": "Gib bei Ko-fi {total} ein und füge diese Zeile in die Nachricht ein. Stelle die Nachricht auf privat.",
+        "line_label": "Zeile für Ko-fi",
+        "line_copy": "Zeile kopieren",
+        "line_copied": "Zeile kopiert.",
+        "line_manual": "Kopieren fehlgeschlagen. Die Zeile ist markiert: Kopiere sie von Hand.",
         "choose_one": "Wähle mindestens eine Komponente.",
         "replaces": "Der neue Code enthält auch die schon aktiven Komponenten und ersetzt den jetzigen.",
         "key_less": "Dieser Code enthält weniger Komponenten als der aktive. Ich habe den aktiven behalten.",
@@ -341,7 +353,7 @@ TEXTS = {
         "gift_page": "Spende und Code",
         "later": "Später",
         "close": "Schließen",
-        "step1": "E-Mail senden",
+        "step1": "Schon bezahlt, ohne die Zeile einzufügen? Sende die E-Mail.",
         "step1_text": "Betreff und Text sind fertig: Ergänze deinen Namen und die bei Ko-fi verwendete E-Mail-Adresse und tippe auf Senden. Die App sendet nichts von selbst.",
         "mail_gmail": "Gmail",
         "mail_open": "Andere Mail-App",
@@ -614,10 +626,18 @@ def donation_mail(lang: str, code: str, modules=(), total: int = donation.EUROS)
     return link, gmail, plain
 
 
-DONATION_SCRIPT = """<script>const url=%s,errors=%s,copyTexts=%s,mails=%s,note=document.getElementById("error");
+def donation_line(code: str, modules=()) -> str:
+    """What to paste into the message on Ko-fi: only what is paid now. A program reads it: the same in every language."""
+    return f"{code} " + (", ".join(m for m in donation.MODULES if m in modules) or "messaggio")
+
+
+DONATION_SCRIPT = """<script>const url=%s,errors=%s,copyTexts=%s,lineTexts=%s,mails=%s,note=document.getElementById("error");
 // The e-mail and the total of what is ticked: all the possible ones are already in the page.
 function pick(){const chosen=[...document.querySelectorAll("[data-module]:checked")].map(b=>b.value).join(",");
-const mail=mails[chosen];if(!mail)return;document.getElementById("total").textContent=mail.total;
+const mail=mails[chosen];if(!mail)return;
+for(const id of ["total","enter"])document.getElementById(id).textContent=mail.total;
+document.getElementById("line").value=mail.line||"";document.getElementById("paste").hidden=!mail.line;
+document.getElementById("line-copied").textContent="";
 for(const [id,address] of [["kofi",mail.kofi],["gmail",mail.gmail],["write",mail.link]]){
 const button=document.getElementById(id);if(address){button.href=address;button.removeAttribute("aria-disabled")}
 else{button.removeAttribute("href");button.setAttribute("aria-disabled","true")}}
@@ -638,14 +658,19 @@ async function wait(){try{const r=await send("/wait","");if(!r.ok||!(await r.jso
 document.getElementById("offer").hidden=true;document.getElementById("waiting").hidden=false}catch{}}
 for(const id of ["gmail","write","copy"])document.getElementById(id)?.addEventListener("click",wait);
 // The old way first: it also works without https and inside the phone app.
-document.getElementById("copy")?.addEventListener("click",async event=>{
-const mail=document.getElementById("mail"),said=document.getElementById("copied");
-const select=()=>{mail.hidden=false;mail.focus();mail.select();mail.setSelectionRange(0,mail.value.length)};
+async function copy(field,said,texts,button,after){
+const select=()=>{field.hidden=false;field.focus();field.select();field.setSelectionRange(0,field.value.length)};
 let done=false;said.textContent="";select();
 try{done=document.execCommand("copy")}catch{}
-if(!done)try{await navigator.clipboard.writeText(mail.value);done=true}catch{}
-if(done){mail.hidden=true;event.target.focus({preventScroll:true})}else select();
-said.textContent=copyTexts[done?0:1]})</script>"""
+if(!done)try{await navigator.clipboard.writeText(field.value);done=true}catch{}
+if(done){after?.();button.focus({preventScroll:true})}else select();
+said.textContent=texts[done?0:1]}
+const mail=document.getElementById("mail"),line=document.getElementById("line");
+document.getElementById("copy")?.addEventListener("click",event=>
+copy(mail,document.getElementById("copied"),copyTexts,event.currentTarget,()=>{mail.hidden=true}));
+// Ko-fi opens in any case: it is a link, and the line stays on the page.
+for(const id of ["kofi","copy-line"])document.getElementById(id)?.addEventListener("click",event=>{
+if(line.value)copy(line,document.getElementById("line-copied"),lineTexts,event.currentTarget)})</script>"""
 
 
 def donation_page(
@@ -680,7 +705,8 @@ def donation_page(
                 total = donation.EUROS * (len(some) + (not keeper.key))
                 link, gmail, plain = donation_mail(lang, keeper.code, (*has, *some), total)
                 mails[",".join(some)] = {"total": euros(lang, total), "plain": plain,
-                                         **({"link": link, "gmail": gmail, "kofi": KOFI} if total else {})}
+                                         **({"link": link, "gmail": gmail, "kofi": KOFI,
+                                             "line": donation_line(keeper.code, some)} if total else {})}
         now = mails[",".join(m for m in missing if m in chosen)]
 
         def piece(module: str) -> str:
@@ -703,8 +729,13 @@ def donation_page(
             f'<div class="parts" id="parts">{"".join(map(piece, ("message", *donation.MODULES)))}</div>'
             f'<p role="status">{text["total"]}: <b id="total">{html.escape(now["total"])}</b></p>'
             f'<p id="none" class="note"{hidden[bool(off)]}>{text["choose_one"]}</p>'
+            f'<div id="paste" class="paste"{hidden[not off]}>'
+            f'<p>{text["amount"].replace("{total}", f"""<b id="enter">{html.escape(now["total"])}</b>""")}</p>'
+            f'<input id="line" readonly aria-label="{text["line_label"]}" autocomplete="off"'
+            f' value="{html.escape(now.get("line", ""))}">'
+            f'<button class="btn alt" type="button" id="copy-line">{text["line_copy"]}</button>'
+            '<p id="line-copied" class="note" role="status"></p></div>'
             f'<div class="act"><a class="btn" id="kofi" {link_to("kofi")} {outside}>{text["donate_button"]}</a></div>'
-            f'<p class="note">{text["amount"]}</p>'
             + (f'<p class="note">{text["replaces"]}</p>' if keeper.key else "") +
             f'</li><li class="card"><h2>{text["step1"]}</h2>'
             f'<p>{text["step1_text"]}</p>'
@@ -737,7 +768,8 @@ def donation_page(
     errors["no_answer"] = TEXTS[lang]["no_answer"]
     script = DONATION_SCRIPT % (
         script_json(f"{ingress_path}/donation"), script_json(errors),
-        script_json([TEXTS[lang]["mail_copied"], TEXTS[lang]["mail_manual"]]), script_json(mails),
+        script_json([TEXTS[lang]["mail_copied"], TEXTS[lang]["mail_manual"]]),
+        script_json([TEXTS[lang]["line_copied"], TEXTS[lang]["line_manual"]]), script_json(mails),
     )
     return _document(
         lang,

@@ -253,8 +253,10 @@ sono in corso un aggiornamento firmware, un backup o un ripristino fatti dall'ap
 
 **Come si fa.** Premi **Ho già donato** o **Sblocca con una donazione**:
 
-1. **Scegli e dona:** spunta i componenti. La pagina mostra il totale e quelli già attivi. Su Ko-fi l'importo lo scrivi tu.
-2. **Invia l'email** già pronta, con Gmail, un'altra app di posta o **Copia il testo**. Contiene
+1. **Scegli e dona:** spunta i componenti. La pagina mostra il totale, quelli già attivi e una riga con codice istanza
+   e componenti. **Fai una donazione** copia la riga e apre Ko-fi: scrivi il totale, incolla la riga nel messaggio e rendilo
+   privato. Se la copia non riesce, la riga resta nella pagina.
+2. **Hai già pagato senza incollare la riga?** Invia l'email già pronta, con Gmail, un'altra app di posta o **Copia il testo**. Contiene
    solo codice istanza, componenti e totale: nome ed email usata su Ko-fi li aggiungi tu. L'app non invia niente da
    sola. Dopo il clic il messaggio resta spento per 3 giorni, una volta sola.
 3. **Incolla il codice ricevuto** e premi **Attiva**.
@@ -517,8 +519,10 @@ typing or if a firmware update, a backup or a restore made through the app is ru
 
 **How to do it.** Press **I already donated** or **Unlock with a donation**:
 
-1. **Choose and donate:** tick the components. The page shows the total and those already active. On Ko-fi you write the amount.
-2. **Send the e-mail** that is already prepared, with Gmail, another mail app or **Copy the text**. It
+1. **Choose and donate:** tick the components. The page shows the total, those already active and a line with the instance
+   code and the components. **Make a donation** copies the line and opens Ko-fi: enter the total, paste the line into the
+   message and make it private. If it cannot be copied, the line stays on the page.
+2. **Already paid without pasting the line?** Send the e-mail that is already prepared, with Gmail, another mail app or **Copy the text**. It
    only contains instance code, components and total: you add your name and the e-mail used on Ko-fi. The app sends
    nothing by itself. After the click the message stays off for 3 days, only once.
 3. **Paste the code you received** and press **Activate**.
@@ -547,7 +551,8 @@ Eine Spende von 5 € für jede Komponente, auf <https://ko-fi.com/edisonacdc>:
 Die Liste der Dongles, die Konsolen und die Farbe der Netze funktionieren immer, auch ohne Spende.
 
 Drücke **Ich habe schon gespendet** oder **Mit einer Spende freischalten**, wähle die Komponenten, spende die angezeigte
-Summe, sende die vorbereitete E-Mail und füge den erhaltenen Code ein. Ein neuer Code enthält auch die schon aktiven
+Summe und füge bei Ko-fi die vorbereitete Zeile in die Nachricht ein, die du auf privat stellst. **Jetzt spenden** kopiert sie. Füge
+dann den erhaltenen Code in die App ein. Schon ohne die Zeile bezahlt? Sende die vorbereitete E-Mail. Ein neuer Code enthält auch die schon aktiven
 Komponenten. Ein ungültiger Code oder einer mit weniger Komponenten entfernt den aktiven nicht. Die E-Mail enthält nur
 Instanzcode, Komponenten und Summe: Namen und E-Mail-Adresse ergänzt du selbst, und die App sendet nichts von selbst.
 

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.7.0
+
+**Italiano**
+
+- **Pagina della donazione:** c'è una riga da incollare nel messaggio di Ko-fi, con codice istanza e componenti scelti. **Fai una donazione** la copia e apre Ko-fi, **Copia la riga** la copia soltanto
+- **L'email** serve solo se hai già pagato senza incollare la riga
+
+**English**
+
+- **Donation page:** there is a line to paste into the message on Ko-fi, with the instance code and the chosen components. **Make a donation** copies it and opens Ko-fi, **Copy the line** only copies it
+- **The e-mail** is only needed if you already paid without pasting the line
+
+**Deutsch**
+
+- **Spendenseite:** Es gibt eine Zeile für die Nachricht bei Ko-fi, mit Instanzcode und gewählten Komponenten. **Jetzt spenden** kopiert sie und öffnet Ko-fi, **Zeile kopieren** kopiert sie nur
+- **Die E-Mail** brauchst du nur, wenn du schon bezahlt hast, ohne die Zeile einzufügen
+
 ## 1.6.0
 
 **Italiano**
