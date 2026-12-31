@@ -10,8 +10,6 @@ from discovery import Dongle
 
 TEXTS = {
     "it": {
-        "radio": "Analisi radio",
-        "radio_text": "Cerca cosa disturba la rete Zigbee, senza fermarla.",
         "light_red": "Rete Zigbee: c'è un problema", "light_yellow": "Rete Zigbee: da controllare",
         "light_green": "Rete Zigbee: tutto bene", "light_grey": "Rete Zigbee: dati insufficienti",
         "manage_note": "Riavvio e aggiornamenti si trovano anche in Home Assistant.",
@@ -126,8 +124,6 @@ TEXTS = {
         "retry": "Riprova",
     },
     "en": {
-        "radio": "Radio analysis",
-        "radio_text": "Finds what disturbs the Zigbee network, without stopping it.",
         "light_red": "Zigbee network: there is a problem", "light_yellow": "Zigbee network: to check",
         "light_green": "Zigbee network: all well", "light_grey": "Zigbee network: not enough data",
         "manage_note": "Restart and updates are also in Home Assistant.",
@@ -239,8 +235,6 @@ TEXTS = {
         "retry": "Retry",
     },
     "de": {
-        "radio": "Funkanalyse",
-        "radio_text": "Findet, was das Zigbee-Netz stört, ohne es anzuhalten.",
         "light_red": "Zigbee-Netz: es gibt ein Problem", "light_yellow": "Zigbee-Netz: zu prüfen",
         "light_green": "Zigbee-Netz: alles in Ordnung", "light_grey": "Zigbee-Netz: zu wenig Daten",
         "manage_note": "Neustart und Updates findest du auch in Home Assistant.",
@@ -626,9 +620,12 @@ def donation_page(
 
 
 def list_page(
-    lang: str, ingress_path: str, items: list[dict], donated: bool = False, router: str = ""
+    lang: str, ingress_path: str, items: list[dict], donated: bool = False, boxes: str = ""
 ) -> str:
-    """Home page, always shown first. list.js fills and updates it. router: see router_page.box."""
+    """Home page, always shown first. list.js fills and updates it.
+
+    boxes: under the dongles, see radio_page.box and router_page.box.
+    """
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
     pictures = "".join(
         f'<template id="drawing-{brand}">{picture}</template>'
@@ -650,14 +647,13 @@ def list_page(
 <p>{text["donate_text"]}</p></div><div class="act"><a class="btn" href="{KOFI}" target="_blank"
  rel="noopener noreferrer">{text["donate_button"]}</a>
 <a class="btn alt" href="{ingress_path}/donation">{text["donated"]}</a></div></section>
-<div class="found"><div><h2>{text["list"]}</h2><p id="count" role="status"></p></div>
-<div class="act"><a class="btn alt" href="{ingress_path}/radio" title="{text["radio_text"]}">{text["radio"]}</a></div></div>
+<div class="found"><div><h2>{text["list"]}</h2><p id="count" role="status"></p></div></div>
 <ul class="list" id="list"></ul>
 <section class="card sonoff" id="searching" hidden>
 <div class="pic" aria-hidden="true">{PICTURES["sonoff"]}</div>
 <div class="body"><h2>{text["searching"]}</h2><p class="note">{text["searching_text"]}</p>
 <ul class="note"><li>{text["check_power"]}</li><li>{text["check_network"]}</li></ul></div></section>
-{router}
+{boxes}
 <footer><span>{text["remote"]} {text["unofficial"]}</span>
 <a id="donated" href="{ingress_path}/donation"{"" if donated else " hidden"}>{text["donated"]}</a></footer></main>
 <script>const DATA={script_json({"items": items, "donated": donated})},TEXT={script_json(TEXTS[lang])},

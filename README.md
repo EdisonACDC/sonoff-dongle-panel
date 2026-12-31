@@ -118,7 +118,7 @@ dell'app.
 
 ### Analisi radio
 
-**Analisi radio**, sopra l'elenco, cerca cosa può disturbare la rete Zigbee. Non ferma Zigbee e
+**Analisi radio**, nel riquadro sotto le antenne, cerca cosa può disturbare la rete Zigbee. Non ferma Zigbee e
 non cambia niente. Alle antenne SMLIGHT chiede solo il nome del chip. Funziona con Zigbee2MQTT, con ZHA o con entrambi.
 
 - **Stato a colori**: in cima un riquadro per ogni rete, rosso, giallo, verde o grigio, con cosa succede e
@@ -370,7 +370,7 @@ restarted.
 
 ### Radio analysis
 
-**Radio analysis**, above the list, looks for what may disturb the Zigbee network. It does not stop
+**Radio analysis**, in the box under the dongles, looks for what may disturb the Zigbee network. It does not stop
 Zigbee or change anything. It asks SMLIGHT dongles only for the name of their chip. It works with Zigbee2MQTT, with ZHA or with both.
 
 - **State in colours**: at the top a box for each network, red, yellow, green or grey, with what happens

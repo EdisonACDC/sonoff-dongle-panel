@@ -3,11 +3,14 @@
 import html
 
 import pages
+import radio
 
 # {0}, {1}... are filled by radio.js, always as text.
 TEXTS = {
     "it": {
         "title": "Analisi radio",
+        "box_what": "Cerca cosa può disturbare la tua rete Zigbee. Legge soltanto, non cambia niente.",
+        "box_none": "Nessuna analisi fatta.", "box_open": "Apri l'analisi",
         "intro": "Cerca cosa può disturbare la tua rete Zigbee. Legge soltanto: non ferma Zigbee e"
         " non cambia niente. Alle antenne SMLIGHT chiede solo il nome del chip.",
         "start": "Avvia l'analisi", "again": "Ripeti l'analisi",
@@ -187,6 +190,8 @@ TEXTS = {
     },
     "en": {
         "title": "Radio analysis",
+        "box_what": "Looks for what may disturb your Zigbee network. It only reads, it changes nothing.",
+        "box_none": "No analysis done yet.", "box_open": "Open the analysis",
         "intro": "Looks for what may disturb your Zigbee network. It only reads: it does not stop Zigbee"
         " or change anything. It asks SMLIGHT dongles only for the name of their chip.",
         "start": "Start the analysis", "again": "Repeat the analysis",
@@ -366,6 +371,8 @@ TEXTS = {
     },
     "de": {
         "title": "Funkanalyse",
+        "box_what": "Sucht, was dein Zigbee-Netz stören kann. Sie liest nur und ändert nichts.",
+        "box_none": "Noch keine Analyse gemacht.", "box_open": "Analyse öffnen",
         "intro": "Sucht, was dein Zigbee-Netz stören kann. Sie liest nur: Zigbee wird nicht angehalten und"
         " nichts wird geändert. SMLIGHT-Dongles fragt sie nur nach dem Namen ihres Chips.",
         "start": "Analyse starten", "again": "Analyse wiederholen",
@@ -547,6 +554,20 @@ TEXTS = {
 
 STYLE = pages._read("radio.css")
 SCRIPT = pages._read("radio.js")
+BOX_SCRIPT = pages._read("analysis.js")
+ICON = pages._read("analysis.svg")
+
+
+def box(lang: str, ingress_path: str, last: dict) -> str:
+    """Under the dongles: the last result already saved. It looks like the box in router_page.py."""
+    text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
+    data = {"last": last, "lang": lang, "none": TEXTS[lang]["box_none"], "finished": TEXTS[lang]["finished"],
+            "levels": {level: TEXTS[lang]["l_" + level] for level in radio.LEVELS}}
+    return f"""<section class="card" id="analysis" aria-labelledby="analysis-name"><div class="icon" aria-hidden="true">{ICON}</div>
+<div class="about"><h2 id="analysis-name">{text["title"]}</h2><p>{text["box_what"]}</p></div><div class="now">
+<div class="part"><p data-last></p><div class="act"><a class="btn" href="{html.escape(ingress_path)}/radio">{text["box_open"]}</a></div></div></div></section>
+<script>const ANALYSIS={pages.script_json(data)};
+{BOX_SCRIPT}</script>"""
 
 
 def page(lang: str, ingress_path: str) -> str:
@@ -554,7 +575,7 @@ def page(lang: str, ingress_path: str) -> str:
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
     back = html.escape(pages.TEXTS[lang]["back"])
     body = f"""<style>{STYLE}</style><main class="radio">
-<header><a class="back" href="{html.escape(ingress_path)}/">← {back}</a><h1>{text["title"]}</h1>
+<header><a class="back" href="{html.escape(ingress_path)}/">← {back}</a><h1>{ICON.replace("<svg ", '<svg aria-hidden="true" ', 1)}<span>{text["title"]}</span></h1>
 <p>{text["intro"]}</p></header>
 <section id="state" class="states" aria-label="{text["state"]}"></section>
 <section class="card box go"><div class="act"><button class="btn" type="button" id="start">{text["start"]}</button></div>

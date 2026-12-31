@@ -72,7 +72,8 @@
 
   let working = false; // Remote Router Mirror is being installed or started
 
-  function render({ items, donated, router }) {
+  function render({ items, donated, router, analysis }) {
+    if (analysis) window.panelAnalysis?.(analysis);
     if (router) working = Boolean(window.panelRouter?.(router));
     document.getElementById("donate").hidden = donated;
     document.getElementById("donated").hidden = !donated;

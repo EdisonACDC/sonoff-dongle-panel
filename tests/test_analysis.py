@@ -3,6 +3,7 @@
 import ast
 import asyncio
 import contextlib
+import html
 import json
 import logging
 import re
@@ -1732,5 +1733,97 @@ def test_page(lang):
     assert page.count(f'href="{pages.KOFI}"') == 1 and "☕" in page
     assert not re.search(r"innerHTML|insertAdjacentHTML|document\.write|eval\(", page)
     assert page.count("</script>") == 1
-    home = pages.list_page(lang, INGRESS, [])
-    assert f'href="{INGRESS}/radio"' in home
+    assert radio_page.ICON.split(">", 1)[1] in page.split("<h1>")[1].split("</h1>")[0]
+
+
+BOX_WORDS = {
+    "it": ("Analisi radio", "Cerca cosa può disturbare la tua rete Zigbee. Legge soltanto, non cambia niente.",
+           "Apri l'analisi", "Ultima analisi: {0}", "Nessuna analisi fatta."),
+    "en": ("Radio analysis", "Looks for what may disturb your Zigbee network. It only reads, it changes nothing.",
+           "Open the analysis", "Last analysis: {0}", "No analysis done yet."),
+    "de": ("Funkanalyse", "Sucht, was dein Zigbee-Netz stören kann. Sie liest nur und ändert nichts.",
+           "Analyse öffnen", "Letzte Analyse: {0}", "Noch keine Analyse gemacht."),
+}
+
+
+@pytest.mark.parametrize("lang", list(pages.TEXTS))
+def test_box_in_the_list(lang):
+    """Under the dongles and above the other app, with the same look: no button at the top any more."""
+    async def scenario():
+        async with running(Instance()) as (_, session, url):
+            async with session.get(url + "/", headers={**ADMIN, "Accept-Language": lang}) as answer:
+                return await answer.text()
+
+    home = asyncio.run(scenario())
+    places = [home.index(x) for x in ('id="list"', 'id="searching"', 'id="analysis"', 'id="router"', "<footer>")]
+    assert places == sorted(places)
+    assert home.count(f'href="{INGRESS}/radio"') == 1 and home.index(f'href="{INGRESS}/radio"') > places[2]
+    box = home[places[2]:places[3]]
+    for word in BOX_WORDS[lang][:3]:
+        assert f">{html.escape(word)}</" in box
+    said = json.loads(re.search(r"const ANALYSIS=(.*);", box)[1])
+    assert (said["finished"], said["none"]) == BOX_WORDS[lang][3:]
+    assert said["last"] == {"finished": 0.0, "level": ""}
+    assert said["levels"] == {x: radio_page.TEXTS[lang][f"l_{x}"] for x in radio.LEVELS}
+    assert radio_page.ICON in box and "🔒" not in box  # free: no code
+    assert not re.search(r"innerHTML|fetch\(|setInterval", radio_page.BOX_SCRIPT)
+    css = (APP / "ui/extra.css").read_text("utf-8")  # one look for both: no rule only for this box
+    assert "#router,#analysis" in css and "#analysis" not in css.replace(":is(#router,#analysis)", "")
+
+
+def test_box_shows_the_saved_result_and_starts_nothing(monkeypatch, tmp_path):
+    monkeypatch.setattr(analysis, "clock", lambda: NOW)
+    bad = Instance(topics=bridge(), logs=real_log(1, 2, 3), points=[ap()], zha={"config_entries/get": []})
+
+    async def look(session, url, headers=ADMIN):
+        async with session.get(url + "/", headers=headers) as answer:
+            home = await answer.text()
+        async with session.get(url + "/list", headers=headers) as answer:
+            return home, (await answer.json()).get("analysis")
+
+    async def scenario(instance, start=False):
+        async with running(instance, tmp_path) as (app, session, url):
+            if start:
+                async with session.post(url + "/radio/start", headers=WRITE) as answer:
+                    assert answer.status == 200
+                await until(lambda: not app.analysis._step, 20)
+            instance.scans = 0
+            home, last = await look(session, url)
+            assert json.loads(re.search(r"const ANALYSIS=(.*);", home)[1])["last"] == last
+            await until(lambda: not app.analysis._step)
+            assert instance.scans == 0 and app.analysis.last() == last
+            for groups in ({}, {"X-Remote-User-Groups": ""}):  # not surely an administrator
+                other = {k: v for k, v in ADMIN.items() if k != "X-Remote-User-Groups"} | groups
+                async with session.get(url + "/list", headers=other) as answer:
+                    assert answer.status == 403 or "analysis" not in await answer.json()
+            return last
+
+    assert asyncio.run(scenario(bad)) == {"finished": 0.0, "level": ""}  # opening the list is not an analysis
+    done = {"finished": radio.epoch(NOW), "level": "red"}
+    assert asyncio.run(scenario(bad, start=True)) == done
+    # Restarted, and now all is well: until a new analysis it shows the saved one, with its date.
+    monkeypatch.setattr(analysis, "clock", lambda: NOW + timedelta(days=3))
+    assert asyncio.run(scenario(Instance(topics=bridge(), logs=real_log()))) == done
+    # The files of the versions before have no result: only the date. A wrong one is refused.
+    file = tmp_path / history.FILE_NAME
+    data = json.loads(file.read_text("utf-8"))
+    file.write_text(json.dumps({**data, "last": {**data["last"], "level": "<b>"}}), "utf-8")
+    assert history.Store(tmp_path).last == {}
+    del data["last"]["level"]
+    file.write_text(json.dumps(data), "utf-8")
+    assert asyncio.run(scenario(bad)) == {**done, "level": ""}
+
+
+def test_box_has_the_worst_network(monkeypatch):
+    monkeypatch.setattr(analysis, "clock", lambda: NOW)
+
+    async def scenario(entries):
+        instance = Instance(topics=bridge(), logs=real_log(), zha={"config_entries/get": entries})
+        async with running(instance) as (app, session, url):
+            async with session.post(url + "/radio/start", headers=WRITE):
+                await until(lambda: not app.analysis._step, 20)
+            return app.analysis.last()["level"], {r["status"]["level"] for r in app.analysis.view()["radios"]}
+
+    assert asyncio.run(scenario([])) == ("green", {"green"})
+    assert asyncio.run(scenario([IGNORED])) == ("green", {"green"})
+    assert asyncio.run(scenario([BROKEN])) == ("red", {"green", "red"})

@@ -19,7 +19,7 @@
 - Avvia l'app e apri **Remote Dongle Mirror** dalla barra laterale: vedi l'elenco
   delle antenne trovate.
 - **← Antenne**, sopra la console, chiude il collegamento e torna all'elenco.
-- **Analisi radio**, sopra l'elenco: cerca cosa disturba la rete Zigbee, senza fermarla. Solo per gli
+- **Analisi radio**, sotto le antenne: cerca cosa disturba la rete Zigbee, senza fermarla. Solo per gli
   amministratori. Usa il permesso `manager` solo per leggere reti Wi-Fi e registro di Zigbee2MQTT.
 - **Remote Router Mirror**, sotto le antenne: la pagina del tuo modem o router, con un'app separata e facoltativa. **Si
   sblocca con una donazione**, poi si installa da lì. Sperimentale, modem provato dal vero solo su FRITZ!Box 7590 AX.
@@ -53,7 +53,7 @@
 - Start the app and open **Remote Dongle Mirror** from the sidebar to see the dongles
   found.
 - **← Dongles**, above the console, closes the connection and returns to the list.
-- **Radio analysis**, above the list: looks for what disturbs the Zigbee network, without stopping it.
+- **Radio analysis**, under the dongles: looks for what disturbs the Zigbee network, without stopping it.
   Administrators only. It uses the `manager` permission only to read Wi-Fi networks and the log of
   Zigbee2MQTT.
 - **Remote Router Mirror**, under the dongles: your modem or router's page, with a separate, optional app. **It unlocks with a
@@ -75,7 +75,7 @@
 
 **Deutsch**
 
-- **Funkanalyse**, über der Liste: sucht, was das Zigbee-Netz stört, ohne es anzuhalten. Nur für
+- **Funkanalyse**, unter den Dongles: sucht, was das Zigbee-Netz stört, ohne es anzuhalten. Nur für
   Administratoren. Sie nutzt die Berechtigung `manager` nur, um WLAN-Netze und das Protokoll von
   Zigbee2MQTT zu lesen.
 - **Remote Router Mirror**, unter den Dongles: die Seite deines Modems oder Routers, mit einer eigenen, freiwilligen App.

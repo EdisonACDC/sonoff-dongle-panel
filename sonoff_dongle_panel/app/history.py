@@ -354,8 +354,11 @@ class Store:
             return value
 
         measured = number(data["measured"], 0, radio.MEASURES)
+        level = data.get("level", "")  # missing in the files before 1.5.3
+        if level not in ("", *radio.LEVELS):
+            raise ValueError
         return {
-            "finished": _time(data["finished"]), "why": str(data["why"])[:20], "measured": measured,
+            "finished": _time(data["finished"]), "level": level, "why": str(data["why"])[:20], "measured": measured,
             "asked": [str(d) for d in data["asked"]],
             "networks": [
                 {"name": str(n["name"])[:100], "channel": number(n["channel"], 1, 200), "width": None,

@@ -74,6 +74,7 @@ class Analysis:
         self._step, self._done = "", 0
         self._detected = float("-inf")
         self._finished = last.get("finished", 0.0)  # when the last complete analysis ended
+        self._level = last.get("level", "")  # its result: the worst of the networks
         self._home: dict | None = None
         self._home_why = "wait"
         self._cards: list[str] = []
@@ -233,13 +234,13 @@ class Analysis:
         self._step = "logs"
         await asyncio.gather(self._read_logs(), self._ask_chips())
         await self._scan()
-        self._finished = radio.epoch(clock())
+        self._finished, self._level = radio.epoch(clock()), self._worst()
         self._remember()
 
     def _remember(self) -> None:
         """Save the last analysis: it is still there after a restart."""
         self._store.last = {
-            "finished": self._finished, "why": self._scan_why, "measured": self._measured,
+            "finished": self._finished, "level": self._level, "why": self._scan_why, "measured": self._measured,
             "networks": self._found, "asked": sorted(self._asked),
             "channels": self._channels, "manual": self._networks,
         }
@@ -649,6 +650,14 @@ class Analysis:
             "hours": [{**h, "level": radio.hour_level(sum(h["kinds"].values()))}
                       for h in errors["hours"]],
         }
+
+    def _worst(self) -> str:
+        radios, now = self._radios(), clock()
+        return max((self._status(r, len(radios) == 1, now)["level"] for r in radios), key=radio.LEVELS.index)
+
+    def last(self) -> dict:
+        """The last complete analysis, as saved: for the list, that starts nothing."""
+        return {"finished": self._finished, "level": self._level}
 
     def lights(self) -> dict[str, str]:
         """The colour of each dongle in the list: the worst of its networks."""

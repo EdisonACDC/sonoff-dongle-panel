@@ -29,6 +29,7 @@ import analysis
 import discovery
 import donation
 import pages
+import radio_page
 import relay
 import router
 import router_page
@@ -483,14 +484,18 @@ class Panel:
         ingress_path, lang = self._context(request)
         items = await self._items(request, 0.7)
         donated = self.keeper.key is not None
-        box = ""
+        boxes = ""
+        if self.analysis and self.analysis.is_admin(request):
+            boxes = radio_page.box(lang, ingress_path, self.analysis.last()) + "\n"
         if self.router.is_admin(request):
-            box = router_page.box(lang, ingress_path, await self.router.state(1))
-        return self._html(pages.list_page(lang, ingress_path, items, donated, box))
+            boxes += router_page.box(lang, ingress_path, await self.router.state(1))
+        return self._html(pages.list_page(lang, ingress_path, items, donated, boxes))
 
     async def handle_list(self, request: web.Request) -> web.Response:
         items = await self._items(request, None)
         data = {"items": items, "donated": self.keeper.key is not None}
+        if self.analysis and self.analysis.is_admin(request):
+            data["analysis"] = self.analysis.last()
         if self.router.is_admin(request):
             data["router"] = await self.router.state()
         return web.json_response(

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.3
+
+**Italiano**
+
+- **Analisi radio:** ora ha un suo riquadro sotto le antenne, con la data e l'esito dell'ultima analisi. Il pulsante in alto non c'è più. Resta gratuita e senza codice
+
+**English**
+
+- **Radio analysis:** it now has its own box under the dongles, with the date and the result of the last analysis. The button at the top is gone. It is still free and needs no code
+
+**Deutsch**
+
+- **Funkanalyse:** Sie hat jetzt ein eigenes Feld unter den Dongles, mit Datum und Ergebnis der letzten Analyse. Der Knopf oben ist weg. Sie bleibt kostenlos und braucht keinen Code
+
 ## 1.5.2
 
 **Italiano**
