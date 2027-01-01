@@ -62,10 +62,18 @@
       part("light").className = "light " + item.light;
       set(part("light"), TEXT["light_" + item.light]);
     }
-    const note = off ? TEXT.off_note : item.manage ? TEXT.manage_note : "";
+    const note = off ? TEXT.off_note : item.details ? TEXT.unknown_note : item.manage ? TEXT.manage_note : "";
     set(part("note"), note);
     part("note").hidden = !note;
+    part("note").classList.toggle("unknown", Boolean(item.details) && !off);
     link(part("open"), off ? null : item.open);
+    part("open").hidden = Boolean(item.details);
+    part("copy").hidden = !item.details;
+    if (part("details").value !== item.details) {
+      part("details").value = item.details;
+      part("details").hidden = true;
+      set(part("copied"), "");
+    }
     part("manage").hidden = !item.manage;
     if (item.manage) link(part("manage"), item.manage);
   }
@@ -119,6 +127,33 @@
       { type: "home-assistant/navigate", path: manage.getAttribute("href") },
       location.origin
     );
+  });
+
+  // The old way first: it also works without https and inside the phone app.
+  list.addEventListener("click", async event => {
+    const button = event.target.closest('[data-part="copy"]');
+    if (!button) return;
+    const card = button.closest(".card");
+    const box = card.querySelector('[data-part="details"]');
+    const said = card.querySelector('[data-part="copied"]');
+    const select = () => {
+      box.hidden = false;
+      box.focus({ preventScroll: true });
+      box.select();
+      box.setSelectionRange(0, box.value.length);
+    };
+    let done = false;
+    said.textContent = "";
+    select();
+    try { done = document.execCommand("copy"); } catch {}
+    if (!done) try {
+      await navigator.clipboard.writeText(box.value);
+      done = true;
+    } catch {}
+    if (done) button.focus({ preventScroll: true });
+    else select();
+    // What was copied stays readable.
+    said.textContent = done ? TEXT.details_copied : TEXT.mail_manual;
   });
 
   render(DATA);

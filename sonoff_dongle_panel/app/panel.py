@@ -48,6 +48,7 @@ PAGE_PORT = 8098
 ZIGBEE_PORTS = (6638, 7638)  # used by the Zigbee network: never touch them
 CHECK_SECONDS = 15  # a dongle is checked at most this often, and only if listed
 RETRY_SECONDS = 15
+RECHECK_SECONDS = 60  # an unknown console, maybe updated meanwhile
 RENEW_SECONDS = 600  # at most one automatic login after a disconnection in this time
 MAX_PAGES = 200
 CALM_SECONDS = 120  # no message about donations this long after a firmware or a backup
@@ -62,6 +63,7 @@ INGRESS_RE = re.compile(r"^/api/hassio_ingress/[A-Za-z0-9_-]+$")
 
 
 # Brands whose console can be opened here, by discovery.Brand.id.
+VERSION = "1.7.2"  # as in config.yaml
 MIRRORS = (discovery.SONOFF.id, discovery.SMLIGHT.id)
 
 
@@ -372,17 +374,28 @@ class Panel:
 
     async def _verify(self, dongle: Dongle) -> None:
         try:
-            page = await sonoff.fetch(self.session, dongle.ip, self.options.port)
+            answer = await sonoff.read(self.session, dongle.ip, self.options.port)
         except sonoff.ConsoleError as err:
             LOG.info("%s at %s is not ready (%s)", dongle.name, dongle.ip, err)
             return
-        if model := sonoff.model_of(page):
-            dongle.verified = True
-            dongle.model = dongle.model or model
+        if failed := sonoff.failed_checks(answer):
+            self._unsupported(dongle, answer, failed)
+        else:
+            dongle.verified, dongle.details = True, ""
+            dongle.model = dongle.model or sonoff.model_of(answer.text)
             LOG.info("Found %s at %s", dongle.name, dongle.ip)
-        elif not dongle.verified:
-            dongle.rejected = True
-            LOG.warning("%s does not look like the expected console, ignored", dongle.ip)
+
+    @staticmethod
+    def _unsupported(dongle: Dongle, answer: sonoff.Answer, failed: list[str]) -> None:
+        """Keep it in the list, without its console, and look again later."""
+        found = sonoff.details(answer, failed, dongle, VERSION)
+        if found != dongle.details:
+            LOG.warning(
+                "%s at %s is listed, but its console is not supported (%s)",
+                dongle.name, dongle.ip, ", ".join(failed),
+            )
+        dongle.verified, dongle.details = False, found
+        dongle.retry_at = time.monotonic() + RECHECK_SECONDS
 
     async def track(self) -> None:
         """Verify announced dongles, or follow the address in the options."""
@@ -391,10 +404,7 @@ class Panel:
             if self.options.host:
                 if ip := await self._resolve(self.options.host):
                     self.registry.set_manual(self.options.host, ip)
-                    if not (dongle := self.registry.listed()[0]).model:
-                        await self._verify(dongle)  # only to show the model
-            else:
-                await asyncio.gather(*map(self._verify, self.registry.unverified()))
+            await asyncio.gather(*map(self._verify, self.registry.unverified()))
             try:
                 await asyncio.wait_for(self.registry.changed.wait(), RETRY_SECONDS)
             except TimeoutError:
@@ -633,6 +643,8 @@ class Panel:
         if dongle := self.registry.find(dongle_id):
             return await self._console(request, dongle)
         url = f"{ingress_path}/d/{dongle_id}/status"
+        if any(d.id == dongle_id and d.details for d in self.registry.listed()):
+            return self._html(pages.message_page(lang, "unsupported", url))
         return self._html(pages.message_page(lang, "offline", url))
 
     async def _console(self, request: web.Request, dongle: Dongle) -> web.Response:
@@ -645,11 +657,15 @@ class Panel:
             raise web.HTTPFound(f"{ingress_path}/d/{dongle.id}/elsewhere")
         page_id = secrets.token_hex(8)
         try:
-            page = await sonoff.fetch(self.session, dongle.ip, self.options.port)
-            page = sonoff.adapt(page, ingress_path, dongle, page_id)
-        except sonoff.UnsupportedConsole as err:
-            LOG.error("Console not supported: %s", err)
-            return self._html(pages.message_page(lang, "unsupported"))
+            answer = await sonoff.read(self.session, dongle.ip, self.options.port)
+            if answer.status != 200:
+                raise sonoff.ConsoleError(f"HTTP status {answer.status}")
+            if failed := sonoff.failed_checks(answer):
+                # It changed since it was verified: the list must say so too.
+                self._unsupported(dongle, answer, failed)
+                url = f"{ingress_path}/d/{dongle.id}/status"
+                return self._html(pages.message_page(lang, "unsupported", url))
+            page = sonoff.adapt(answer.text, ingress_path, dongle, page_id)
         except sonoff.ConsoleError as err:
             LOG.info("The dongle did not respond (%s)", err)
             url = f"{ingress_path}/d/{dongle.id}/status"

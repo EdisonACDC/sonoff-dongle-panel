@@ -5,6 +5,7 @@ import hashlib
 import ipaddress
 import logging
 import re
+import time
 from collections.abc import Collection
 from dataclasses import dataclass
 
@@ -66,7 +67,8 @@ class Dongle:
     present: bool = True
     brand: Brand = SONOFF
     model: str = ""
-    rejected: bool = False  # it answered, but with something else
+    details: str = ""  # it answered with a page that is not a known console: what it was
+    retry_at: float = 0.0  # when to look at that page again
 
     @property
     def id(self) -> str:
@@ -106,7 +108,7 @@ class Registry:
         self._names[service] = key
         known = self._dongles.get(key)
         if known and known.ip == ip and known.name == match[1]:
-            known.present, known.rejected = True, False
+            known.present, known.retry_at = True, 0.0  # maybe restarted or updated
         else:
             # Whoever had this address before is no longer there.
             for old in [d for d in self._dongles.values() if d.ip == ip]:
@@ -125,10 +127,10 @@ class Registry:
         self.changed.set()
 
     def set_manual(self, host: str, ip: str) -> None:
-        """The address written in the options is trusted as it is."""
+        """The address written in the options: always listed, verified like the others."""
         known = self._dongles.get("manual")
         if not known or known.ip != ip:
-            self._dongles = {"manual": Dongle("manual", host, ip, verified=True)}
+            self._dongles = {"manual": Dongle("manual", host, ip)}
 
     def connection_lost(self) -> None:
         for dongle in self._dongles.values():
@@ -138,16 +140,17 @@ class Registry:
         return dongle.brand.id in self._mirrored
 
     def unverified(self) -> list[Dongle]:
+        """Dongles whose page must be looked at now."""
+        now = time.monotonic()
         return [
             d
             for d in self._dongles.values()
-            if not d.verified and d.present and not d.rejected and self._can_mirror(d)
+            if not d.verified and d.present and d.retry_at <= now and self._can_mirror(d)
         ]
 
     def listed(self) -> list[Dongle]:
         """Everything worth showing, reachable or not."""
-        shown = [d for d in self._dongles.values() if not d.rejected]
-        return sorted(shown, key=lambda d: (BRANDS.index(d.brand), d.name.lower(), d.key))
+        return sorted(self._dongles.values(), key=lambda d: (BRANDS.index(d.brand), d.name.lower(), d.key))
 
     def usable(self) -> list[Dongle]:
         """Dongles whose console can be opened here."""

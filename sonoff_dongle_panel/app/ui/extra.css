@@ -14,6 +14,11 @@
 .framed iframe{flex:1;min-height:0;width:100%;border:0}
 .found{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 .found p{margin:2px 0 0;color:var(--soft)}
+/* A dongle whose console is not known yet. */
+.note.unknown{font-weight:600;color:var(--ink)}
+.details{width:100%;padding:10px;font:13px/1.4 ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:10px;resize:vertical}
+.details:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+[data-part=copied]:empty{display:none}
 /* The invitation to donate: above the list, as a message, and the page to turn it off. */
 .donate{flex-direction:row;align-items:center;gap:12px 20px;padding:16px 20px;margin-bottom:24px;border-left:6px solid var(--brand)}
 .donate>div:first-child{flex:1;min-width:0}

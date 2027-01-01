@@ -291,7 +291,7 @@ class Relay:
                 if self._signed_in:
                     break  # the console reconnects by itself, then the rules apply
                 if self._login and _can_answer(data):
-                    if not await self._sign_in(data):
+                    if not await self._sign_in(data, msg.type):
                         self._login = None
                         return True
                     continue
@@ -304,7 +304,7 @@ class Relay:
         self._ended_by = "dongle"
         return False
 
-    async def _sign_in(self, challenge: dict) -> bool:
+    async def _sign_in(self, challenge: dict, kind: WSMsgType) -> bool:
         """Try the password once. The browser only learns that no login is needed."""
         login = self._login
         if self._returning:
@@ -337,7 +337,7 @@ class Relay:
             return False
         self._signed_in = True
         LOG.info("Automatic login done")
-        await self._browser.send_json(
+        welcome = json.dumps(
             {
                 "method": CHALLENGE,
                 "data": {
@@ -347,6 +347,11 @@ class Relay:
                 },
             }
         )
+        # As the dongle does: firmware 1.0.5 only reads text, 1.0.6 to 1.0.8 only binary.
+        if kind is WSMsgType.TEXT:
+            await self._browser.send_str(welcome)
+        else:
+            await self._browser.send_bytes(welcome.encode())
         for msg in held:
             await self._send(self._browser, msg)
         return True

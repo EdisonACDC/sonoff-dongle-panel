@@ -11,6 +11,10 @@ from discovery import Dongle
 
 TEXTS = {
     "it": {
+        "auto_unsupported": "Quando la riconosce, la console si apre da sola.",
+        "unknown_note": "Trovata, ma la sua console non è ancora supportata. L'app ricontrolla da sola.",
+        "copy_details": "Copia i dettagli tecnici",
+        "details_copied": "Dettagli copiati. L'app non li invia a nessuno.",
         "light_red": "Rete Zigbee: c'è un problema", "light_yellow": "Rete Zigbee: da controllare",
         "light_green": "Rete Zigbee: tutto bene", "light_grey": "Rete Zigbee: dati insufficienti",
         "manage_note": "Riavvio e aggiornamenti si trovano anche in Home Assistant.",
@@ -148,6 +152,10 @@ TEXTS = {
         "retry": "Riprova",
     },
     "en": {
+        "auto_unsupported": "When it is recognised, the console opens by itself.",
+        "unknown_note": "Found, but its console is not supported yet. The app checks again by itself.",
+        "copy_details": "Copy the technical details",
+        "details_copied": "Details copied. The app does not send them to anyone.",
         "light_red": "Zigbee network: there is a problem", "light_yellow": "Zigbee network: to check",
         "light_green": "Zigbee network: all well", "light_grey": "Zigbee network: not enough data",
         "manage_note": "Restart and updates are also in Home Assistant.",
@@ -282,6 +290,10 @@ TEXTS = {
         "retry": "Retry",
     },
     "de": {
+        "auto_unsupported": "Sobald sie erkannt wird, öffnet sich die Konsole von selbst.",
+        "unknown_note": "Gefunden, aber die Konsole wird noch nicht unterstützt. Die App prüft es von selbst erneut.",
+        "copy_details": "Technische Details kopieren",
+        "details_copied": "Details kopiert. Die App sendet sie an niemanden.",
         "light_red": "Zigbee-Netz: es gibt ein Problem", "light_yellow": "Zigbee-Netz: zu prüfen",
         "light_green": "Zigbee-Netz: alles in Ordnung", "light_grey": "Zigbee-Netz: zu wenig Daten",
         "manage_note": "Neustart und Updates findest du auch in Home Assistant.",
@@ -479,6 +491,15 @@ def _message(
     )
 
 
+def _reopen(status_url: str) -> str:
+    """Open the console as soon as the dongle is ready."""
+    return (
+        f"<script>const u={script_json(status_url)};setInterval(async()=>{{try{{"
+        "const r=await fetch(u,{cache:'no-store'});"
+        "if(r.ok&&(await r.json()).ready)location.reload()}catch{}},5000)</script>"
+    )
+
+
 def message_page(
     lang: str,
     kind: str,
@@ -493,7 +514,9 @@ def message_page(
     """
     text = {key: html.escape(value) for key, value in TEXTS[lang].items()}
     body = f"<p>{text[kind + '_text']}</p>"
-    if status_url:
+    if status_url and kind == "unsupported":
+        body += f'<p class="note">{text["auto_unsupported"]}</p>' + _reopen(status_url)
+    elif status_url:
         checks = "".join(
             f"<li>{text[key]}</li>" for key in ("check_power", "check_network", "check_wait")
         )
@@ -501,10 +524,7 @@ def message_page(
             f"<div><strong>{text['checks']}</strong><ul>{checks}</ul></div>"
             f'<p class="note">{text["auto"]}</p><div class="act">'
             '<button class="btn" type="button" onclick="location.reload()">'
-            f"{text['retry']}</button></div>"
-            f"<script>const u={script_json(status_url)};setInterval(async()=>{{try{{"
-            "const r=await fetch(u,{cache:'no-store'});"
-            "if(r.ok&&(await r.json()).ready)location.reload()}catch{}},5000)</script>"
+            f"{text['retry']}</button></div>{_reopen(status_url)}"
         )
     if dongle:
         path = html.escape(dongle.brand.manage)
@@ -558,8 +578,9 @@ def list_items(
                 "light": (lights or {}).get(dongle.id, ""),
                 "radio": f"{ingress_path}/radio" if analysis else unlock_url(ingress_path, "radio"),
                 "photo": f"{ingress_path}/images/{photo}" if photo else "",
-                "open": f"{ingress_path}/d/{dongle.id}/",
+                "open": "" if dongle.details else f"{ingress_path}/d/{dongle.id}/",
                 "manage": dongle.brand.manage,
+                "details": dongle.details,
             }
         )
     return items
@@ -800,7 +821,10 @@ def list_page(
 <a class="net" data-part="net"><span class="light" data-part="light"></span></a>
 <p class="note" data-part="note"></p>
 <div class="act"><a class="btn" data-part="open">{text["open"]}</a>
-<a class="btn alt" data-part="manage" target="_top">{text["manage"]}</a></div>
+<a class="btn alt" data-part="manage" target="_top">{text["manage"]}</a>
+<button class="btn alt" type="button" data-part="copy" hidden>{text["copy_details"]}</button></div>
+<textarea class="details" data-part="details" rows="9" readonly hidden aria-label="{text["copy_details"]}"></textarea>
+<p class="note" data-part="copied" role="status"></p>
 </div></li></template>
 <main><header><h1>{NAME}</h1><p>{text["tagline"]}</p></header>
 <section class="card donate" id="donate"{" hidden" if donated else ""}><div><h2>{text["donate"]}</h2>

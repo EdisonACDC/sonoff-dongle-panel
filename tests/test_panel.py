@@ -105,6 +105,7 @@ def test_config_and_translations():
     config = yaml.safe_load((ROOT / "config.yaml").read_text("utf-8"))
     assert config["options"]["auto_login"] == []
     assert config["schema"]["auto_login"][0]["password"] == "password"
+    assert panel.VERSION == config["version"]
     assert f"## {config['version']}" in (ROOT / "CHANGELOG.md").read_text("utf-8")
     for lang in ("it", "en", "de"):
         text = yaml.safe_load((ROOT / "translations" / f"{lang}.yaml").read_text("utf-8"))
@@ -337,8 +338,10 @@ async def serve(app, ip, port):
 class FakeDongle:
     """Same login protocol as the real one, plus an echo."""
 
-    def __init__(self, password=""):
+    def __init__(self, password="", console=CONSOLE, *, text_frames=False):
         self.password = password
+        self.console, self.status = console, 200
+        self.text_frames = text_frames  # as firmware 1.0.5
         self.open: list[web.WebSocketResponse] = []
         self.most_open = 0
         self.logins: list[bool] = []
@@ -354,7 +357,8 @@ class FakeDongle:
     async def page(self, request):
         self.seen.append((request.method, request.path_qs, dict(request.headers)))
         return web.Response(  # the real dongle always answers with gzip
-            body=gzip.compress(CONSOLE.encode()),
+            body=gzip.compress(self.console.encode()),
+            status=self.status,
             headers={"Content-Type": "text/html", "Content-Encoding": "gzip"},
         )
 
@@ -367,6 +371,8 @@ class FakeDongle:
         nonce = os.urandom(8).hex()
 
         async def send(data):  # binary, like the real one
+            if self.text_frames:
+                return await ws.send_str(json.dumps(data))
             await ws.send_bytes(json.dumps(data).encode())
 
         try:
@@ -400,7 +406,8 @@ class FakeDongle:
 class House:
     """The app behind a real nginx, with fake dongles and a fake Home Assistant."""
 
-    def __init__(self, tmp_path, dongles, logins=None):
+    def __init__(self, tmp_path, dongles, logins=None, host=""):
+        self.host = host
         self.tmp_path, self.dongles, self.logins = tmp_path, dongles, logins or {}
         self.commands, self.ha_clients = [], []
         self.headers = {
@@ -462,7 +469,7 @@ class House:
             folder.mkdir(exist_ok=True)
         self.keeper = donation.Keeper(folders)
         self.app = panel.Panel(
-            panel.Options(port=self.port, logins=self.logins), out, self.keeper
+            panel.Options(host=self.host, port=self.port, logins=self.logins), out, self.keeper
         )
         self.runner = await serve(self.app.application(), "127.0.0.1", page_port)
         self.stack.push_async_callback(self.runner.cleanup)

@@ -16,6 +16,9 @@
   Ko-fi la riga già pronta, poi incolla nell'app il codice che ricevi. Hai pagato senza la riga? Invia l'email già pronta.
 - Compatibile con SONOFF Dongle-M e con SMLIGHT SLZB con SLZB-OS 3.4 (la 3.5 non è ancora
   supportata). SONOFF Dongle-MP10: non ancora verificata.
+- Dongle-M, firmware ESP32: 2.0.0 provato su un'antenna vera. Da 1.0.5 a 1.0.10 e 2.1.0 beta verificati solo sulla
+  console ufficiale estratta dal firmware. Se la console non è riconosciuta, l'antenna resta nell'elenco: premi
+  **Copia i dettagli tecnici**. L'app copia soltanto, non invia niente.
   **Progetto non ufficiale**, non affiliato a SONOFF o SMLIGHT.
 - Da fuori casa serve un accesso remoto a Home Assistant, per esempio Nabu Casa.
 - Avvia l'app e apri **Remote Dongle Mirror** dalla barra laterale: vedi l'elenco
@@ -52,6 +55,9 @@
   line into the message on Ko-fi, then paste the code you receive into the app. Paid without the line? Send the prepared e-mail.
 - Compatible with SONOFF Dongle-M and with SMLIGHT SLZB with SLZB-OS 3.4 (3.5 is not supported
   yet). SONOFF Dongle-MP10: not verified yet.
+- Dongle-M, ESP32 firmware: 2.0.0 tried on a real dongle. 1.0.5 to 1.0.10 and 2.1.0 beta only verified on the official
+  console extracted from the firmware. If the console is not recognised, the dongle stays in the list: press **Copy the
+  technical details**. The app only copies, it sends nothing.
   **Unofficial project**, not affiliated with SONOFF or SMLIGHT.
 - Away from home you need remote access to Home Assistant, for example Nabu Casa.
 - Start the app and open **Remote Dongle Mirror** from the sidebar to see the dongles
@@ -82,6 +88,9 @@
 - **Spenden**, auf <https://ko-fi.com/edisonacdc>: 5 € schalten den Spendenhinweis aus, je weitere 5 € die **Funkanalyse** und
   **Remote Router Mirror** frei, 15 € alles. Die
   Konsolen funktionieren immer.
+- **Dongle-M, ESP32-Firmware:** 2.0.0 an einem echten Dongle getestet. 1.0.5 bis 1.0.10 und 2.1.0 Beta nur an der offiziellen
+  Konsole aus der Firmware geprüft. Wird die Konsole nicht erkannt, bleibt der Dongle in der Liste: Tippe auf **Technische
+  Details kopieren**. Die App kopiert nur und sendet nichts.
 - **Funkanalyse**, unter den Dongles, **mit einer Spende von 5 €**: sucht, was das Zigbee-Netz stört, ohne es anzuhalten. Nur für
   Administratoren. Sie nutzt die Berechtigung `manager` nur, um WLAN-Netze und das Protokoll von
   Zigbee2MQTT zu lesen.

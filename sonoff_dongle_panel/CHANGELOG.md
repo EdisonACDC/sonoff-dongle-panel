@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.7.2
+
+**Italiano**
+
+- **SONOFF Dongle-M con firmware ESP32 dalla 1.0.5 alla 1.0.9:** la console ora viene riconosciuta e aperta. Ha un titolo e un indirizzo di collegamento diversi dalla 2.x, quindi l'antenna veniva ignorata
+- **Nessuna antenna ignorata in silenzio:** se la console non è riconosciuta, l'antenna resta nell'elenco con un avviso. Stato della rete e analisi radio funzionano, e l'app ricontrolla da sola
+- **Copia i dettagli tecnici**, su quell'antenna: un testo senza password, numero di serie, MAC, IP o contenuto della pagina. L'app non lo invia
+
+**English**
+
+- **SONOFF Dongle-M with ESP32 firmware 1.0.5 to 1.0.9:** the console is now recognised and opened. Its title and connection address differ from 2.x, so the dongle was ignored
+- **No dongle is silently ignored:** if the console is not recognised, the dongle stays in the list with a notice. The state of the network and the radio analysis work, and the app checks again by itself
+- **Copy the technical details**, on that dongle: a text without password, serial number, MAC, IP or content of the page. The app does not send it
+
+**Deutsch**
+
+- **SONOFF Dongle-M mit ESP32-Firmware 1.0.5 bis 1.0.9:** Die Konsole wird jetzt erkannt und geöffnet. Titel und Verbindungsadresse unterscheiden sich von 2.x, deshalb wurde der Dongle ignoriert
+- **Kein Dongle wird stillschweigend ignoriert:** Wird die Konsole nicht erkannt, bleibt der Dongle mit einem Hinweis in der Liste. Netzstatus und Funkanalyse funktionieren, und die App prüft von selbst erneut
+- **Technische Details kopieren**, bei diesem Dongle: ein Text ohne Passwort, Seriennummer, MAC, IP oder Seiteninhalt. Die App sendet ihn nicht
+
 ## 1.7.1
 
 **Italiano**

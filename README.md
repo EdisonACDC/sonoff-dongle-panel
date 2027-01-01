@@ -36,10 +36,27 @@ rispettivi proprietari e servono solo a indicare i modelli compatibili.
 
 | Modello | Nell'elenco | Console qui | Stato |
 |---|---|---|---|
-| SONOFF Dongle-M (Dongle Max) | Sì | Sì | Compatibile |
+| SONOFF Dongle-M (Dongle Max) | Sì | Sì | Compatibile, vedi [firmware](#firmware-della-dongle-m) |
+| SONOFF Dongle-M con altre console | Sì | No | Avviso con "Copia i dettagli tecnici" |
 | SONOFF Dongle-MP10 | Sì | Sì | Non ancora verificata |
 | SMLIGHT SLZB con SLZB-OS 3.4 | Sì | Sì | Compatibile |
 | SMLIGHT SLZB con altre versioni | Sì | No | Avviso con "Gestisci" e "Apri pagina" |
+
+### Firmware della Dongle-M
+
+Conta la versione del firmware **ESP32**, quella della console.
+
+| Firmware ESP32 | Verifica |
+|---|---|
+| 2.0.0 | Console provata su un'antenna vera |
+| 1.0.5, 1.0.7, 1.0.10 e beta 1.0.6, 1.0.8, 1.0.9, 2.1.0 | Console ufficiale estratta dal firmware SONOFF e riconosciuta dall'app, **non provata su un'antenna vera** |
+| 1.0.4 e precedenti | Non verificate: SONOFF non ne pubblica più i file |
+
+Se la console non è riconosciuta, l'antenna resta nell'elenco con "Trovata, ma la sua console non è ancora
+supportata". Lo stato della rete e l'analisi radio funzionano lo stesso, e l'app ricontrolla da sola circa ogni minuto.
+**Copia i dettagli tecnici** copia un breve testo in inglese: versione dell'app, stato HTTP, `Server`, `Content-Type`,
+dimensione, titolo, nomi dei file script e controlli falliti. Niente password, numero di serie, MAC, IP o contenuto
+della pagina. L'app lo copia soltanto: se vuoi, lo mandi tu.
 
 ### Antenne SMLIGHT
 
@@ -304,10 +321,27 @@ their respective owners and are only used to name the compatible models.
 
 | Model | In the list | Console here | Status |
 |---|---|---|---|
-| SONOFF Dongle-M (Dongle Max) | Yes | Yes | Compatible |
+| SONOFF Dongle-M (Dongle Max) | Yes | Yes | Compatible, see [firmware](#dongle-m-firmware) |
+| SONOFF Dongle-M with other consoles | Yes | No | Notice with "Copy the technical details" |
 | SONOFF Dongle-MP10 | Yes | Yes | Not verified yet |
 | SMLIGHT SLZB with SLZB-OS 3.4 | Yes | Yes | Compatible |
 | SMLIGHT SLZB with other versions | Yes | No | Notice with "Manage" and "Open page" |
+
+### Dongle-M firmware
+
+What matters is the version of the **ESP32** firmware, the one of the console.
+
+| ESP32 firmware | Check |
+|---|---|
+| 2.0.0 | Console tried on a real dongle |
+| 1.0.5, 1.0.7, 1.0.10 and betas 1.0.6, 1.0.8, 1.0.9, 2.1.0 | Official console extracted from the SONOFF firmware and recognised by the app, **not tried on a real dongle** |
+| 1.0.4 and earlier | Not verified: SONOFF no longer publishes the files |
+
+If the console is not recognised, the dongle stays in the list with "Found, but its console is not supported yet". The
+state of the network and the radio analysis still work, and the app checks again by itself about every minute. **Copy the
+technical details** copies a short text in English: app version, HTTP status, `Server`, `Content-Type`, size, title,
+names of the script files and failed checks. No password, serial number, MAC, IP or content of the page. The app only
+copies it: you send it, if you want.
 
 ### SMLIGHT dongles
 
@@ -559,6 +593,16 @@ Summe und füge bei Ko-fi die vorbereitete Zeile in die Nachricht ein, die du au
 dann den erhaltenen Code in die App ein. Schon ohne die Zeile bezahlt? Sende die vorbereitete E-Mail. Ein neuer Code enthält auch die schon aktiven
 Komponenten. Ein ungültiger Code oder einer mit weniger Komponenten entfernt den aktiven nicht. Die E-Mail enthält nur
 Instanzcode, Komponenten und Summe: Namen und E-Mail-Adresse ergänzt du selbst, und die App sendet nichts von selbst.
+
+## Deutsch: Firmware der Dongle-M
+
+Es zählt die Version der **ESP32**-Firmware. 2.0.0 wurde an einem echten Dongle getestet. Bei 1.0.5, 1.0.7, 1.0.10 und den
+Betas 1.0.6, 1.0.8, 1.0.9 und 2.1.0 wurde die offizielle Konsole aus der SONOFF-Firmware geprüft, **nicht an einem echten
+Dongle**. 1.0.4 und älter sind nicht geprüft: SONOFF veröffentlicht die Dateien nicht mehr.
+
+Wird die Konsole nicht erkannt, bleibt der Dongle in der Liste. Netzstatus und Funkanalyse funktionieren trotzdem, und die
+App prüft etwa jede Minute erneut. **Technische Details kopieren** kopiert einen kurzen Text ohne Passwort, Seriennummer,
+MAC, IP oder Seiteninhalt. Die App sendet ihn nicht.
 
 ## Deutsch: Funkanalyse und Berechtigungen
 
